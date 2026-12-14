@@ -13,6 +13,7 @@ AccessModifierOffset: -2
 DerivePointerAlignment: false
 PointerAlignment: Left
 AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: Empty
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false
 # Includes in three groups: ours, third-party libraries, the standard library.

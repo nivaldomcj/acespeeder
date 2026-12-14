@@ -1,0 +1,29 @@
+#pragma once
+
+#include <chrono>
+
+namespace ace::game {
+
+  // Turns the real time between frames into whole simulation ticks of a
+  // fixed length, so the game runs at the same speed on any display rate.
+  class FixedTimestep {
+  public:
+    // tickLength must be positive and maxTicksPerFrame at least 1.
+    FixedTimestep(std::chrono::nanoseconds tickLength, int maxTicksPerFrame);
+
+    // Adds the time since the last frame and returns how many ticks to run.
+    // After a long stall (a debugger, a slow frame) at most maxTicksPerFrame
+    // ticks run and the rest of the backlog is dropped, instead of the game
+    // racing to catch up.
+    int Advance(std::chrono::nanoseconds frameTime);
+
+    // Forgets the time that has not made a whole tick yet.
+    void Reset();
+
+  private:
+    std::chrono::nanoseconds tickLength;
+    int maxTicksPerFrame;
+    std::chrono::nanoseconds pending{0};
+  };
+
+}  // namespace ace::game

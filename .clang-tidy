@@ -2,7 +2,9 @@
 # - magic numbers: ported code carries the original's constants;
 # - identifier length: short names (x, y, dt) are fine in game math;
 # - trailing return types: not the project's style;
-# - easily swappable parameters: flags every (x, y) or (min, max) pair.
+# - easily swappable parameters: flags every (x, y) or (min, max) pair;
+# - C-style varargs: SDL's logging (SDL_Log) is printf-style;
+# - math parentheses: game math is full of a + b * c, which reads fine.
 Checks: >
   -*,
   bugprone-*,
@@ -15,10 +17,14 @@ Checks: >
   -cppcoreguidelines-avoid-magic-numbers,
   -readability-magic-numbers,
   -readability-identifier-length,
-  -modernize-use-trailing-return-type
+  -modernize-use-trailing-return-type,
+  -cppcoreguidelines-pro-type-vararg,
+  -readability-math-missing-parentheses
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/(src|tests)/.*'
 CheckOptions:
+  # Uppercase only where it matters (L, not 1); 0.5f stays lowercase.
+  readability-uppercase-literal-suffix.NewSuffixes: 'L;LL;UL;ULL'
   readability-identifier-naming.NamespaceCase: lower_case
   readability-identifier-naming.ClassCase: CamelCase
   readability-identifier-naming.StructCase: CamelCase
@@ -34,8 +40,8 @@ CheckOptions:
   readability-identifier-naming.StaticConstantCase: UPPER_CASE
   readability-identifier-naming.ClassConstantCase: UPPER_CASE
   readability-identifier-naming.MacroDefinitionCase: UPPER_CASE
-  readability-identifier-naming.FunctionCase: camelBack
-  readability-identifier-naming.MethodCase: camelBack
+  readability-identifier-naming.FunctionCase: CamelCase
+  readability-identifier-naming.MethodCase: CamelCase
   readability-identifier-naming.VariableCase: camelBack
   readability-identifier-naming.LocalConstantCase: camelBack
   readability-identifier-naming.ParameterCase: camelBack

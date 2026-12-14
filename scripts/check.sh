@@ -71,6 +71,22 @@ fullyStaged() {
   return $ok
 }
 
+# Configures and builds one preset: build <configure preset> [build preset].
+build() {
+  cmake --preset "$1" >/dev/null && cmake --build --preset "${2:-$1}"
+}
+
+# clang-tidy on our sources, with the flags of the dev build. CMake does not
+# put the SDK path in the compile commands on macOS, so it is passed here.
+tidy() {
+  local extra=()
+  if [[ $(uname) == Darwin ]]; then
+    extra=("--extra-arg=-isysroot$(xcrun --show-sdk-path)")
+  fi
+  onFiles 'src/*.cpp' 'tests/*.cpp' -- \
+    $TOOLS/clang-tidy -p build/dev --quiet ${extra[@]+"${extra[@]}"}
+}
+
 readonly CPP=('*.cpp' '*.hpp' '*.h' '*.mm')
 readonly SHELL_FILES=('*.sh' 'scripts/hooks/*')
 
@@ -89,7 +105,14 @@ step "shellcheck" onFiles "${SHELL_FILES[@]}" -- $TOOLS/shellcheck
 step "rumdl" onFiles '*.md' -- $TOOLS/rumdl check --no-cache
 
 if [[ $mode == full ]]; then
-  : # Build and test steps arrive with the CMake project.
+  step "build (dev)" build dev
+  step "tests (dev)" ctest --preset dev
+  step "clang-tidy" tidy
+  step "build (asan)" build asan
+  step "tests (asan)" ctest --preset asan
+  if [[ $(uname) == Darwin ]]; then
+    step "build (iOS simulator)" build ios ios-simulator
+  fi
 fi
 
 if ((${#failed[@]})); then

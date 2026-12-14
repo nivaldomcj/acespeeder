@@ -28,7 +28,7 @@ The repository is private and stays free of copyrighted material anyway.
 ## Code
 
 - Clang only, latest version: the latest Xcode's Clang on macOS and iOS, the latest LLVM elsewhere. No GCC or MSVC support.
-- Names: `camelCase` for variables, parameters, members, functions and methods; `PascalCase` for classes, structs, enums, type aliases and template parameters; `UPPER_SNAKE_CASE` for constants and enum values. No prefixes (`k`, `m_`) or suffixes. Use `this->` where a parameter has a member's name.
+- Names: `camelCase` for variables, parameters and members; `PascalCase` for classes, structs, enums, type aliases, template parameters, functions and methods (`car.TakeScreenshot()`); `UPPER_SNAKE_CASE` for constants and enum values. No prefixes (`k`, `m_`) or suffixes. Use `this->` where a parameter has a member's name.
 - Files are named after their main class (`CarPhysics.hpp`, `CarPhysics.cpp`); folders are lowercase.
 - When a name collides with a system macro (Windows `ERROR`, X11 `None`), rename it to something more specific; a trailing underscore only if no better name exists.
 - Addresses in the original go in comments only: `// Original: 0x4197c0, save write`.
