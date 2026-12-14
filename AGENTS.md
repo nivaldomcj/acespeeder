@@ -34,6 +34,15 @@ The repository is private and stays free of copyrighted material anyway.
 - Addresses in the original go in comments only: `// Original: 0x4197c0, save write`.
 - No copyright or license header lines in files: `LICENSE` and `AUTHORS` cover them.
 
+## Skills
+
+Procedures in `.claude/skills/`: Claude Code loads them; other agents read the `SKILL.md` files when a task matches.
+
+- `port-function`: port one function of the original: decompile it with REA, rewrite it as clean C++20, test it.
+- `feel-check`: compare how the port plays with the original, on the measured feel list.
+
+Reviews use `/port:review`; the binary is read with REA (`reverse-engineer-anything`).
+
 ## Docs
 
 - `README.md`, this file, and in `docs/`: `original.md` (how the original works), `formats.md` (its file formats), `dev.md` (building and tools), `decisions.md` (one line per decision).
