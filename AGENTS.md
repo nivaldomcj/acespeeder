@@ -1,0 +1,41 @@
+# AceSpeeder port: rules for agents
+
+A port of AceSpeeder! (the 2005 rebuild of version 1.00, Windows) to macOS, iOS/iPadOS, Windows, Linux and Android, in that order of priority. C++20 and SDL3, written from scratch. The goal is a game that plays like the original: responsive, never sluggish, with the same feel. It is not a 1:1 copy; its numbers may differ from the original's, but the platforms should not drift apart from each other.
+
+Before any work, read `TODO.md` (local, never committed): progress, decisions and the next step.
+
+## Never commit game material
+
+The repository is private and stays free of copyrighted material anyway.
+
+- Never commit, push or upload the game's files or anything made from them: executables, DLLs, models, textures, sounds, music, replays, save files, text or data tables taken from the game, decompiler output, recordings or traces of the original, screenshots of it.
+- They live in git-ignored folders: `originals/` (the player's copy), `extracted/`, `analysis/`, `captures/`, `private/`.
+- The game reads what it needs from the player's own copy, at build or run time.
+- Constants we write while porting the logic (a top speed, a timer length) may live in code.
+- Don't read or use other AceSpeeder ports or reimplementations. Our references are the original binary and its behaviour.
+
+## Work
+
+- `TODO.md` is the only board. Steps carry ladder numbers (4.2, 4.2.1), one line each, never renumbered; a dropped step stays on the board marked "dropped" and its number is not reused.
+- A task is one board line: it fits one session and ends in one result that can be seen or tested. Split a bigger task into numbered steps before starting it.
+- The user names the next task (or says "next"). Never start one unasked.
+- A task is done when the checks pass, the new behaviour has tests, `/port:review` has reviewed the diff and the findings the user picked are fixed, `TODO.md` holds the result and the next step, and the docs changed only if a lasting fact changed.
+- One branch per task (`task/<number>-<slug>`), squash-merged into `main` as one commit when the user says. Push only when the user says.
+- Commit messages follow Conventional Commits, with a short body saying what changed and why: they are the project's changelog.
+- No tags, releases, issue trackers or changelog files.
+- Improvements that change the game's behaviour (widescreen, higher resolutions, key remapping) wait until the game is playable; list them in `TODO.md`.
+
+## Code
+
+- Clang only, latest version: the latest Xcode's Clang on macOS and iOS, the latest LLVM elsewhere. No GCC or MSVC support.
+- Names: `camelCase` for variables, parameters, members, functions and methods; `PascalCase` for classes, structs, enums, type aliases and template parameters; `UPPER_SNAKE_CASE` for constants and enum values. No prefixes (`k`, `m_`) or suffixes. Use `this->` where a parameter has a member's name.
+- Files are named after their main class (`CarPhysics.hpp`, `CarPhysics.cpp`); folders are lowercase.
+- When a name collides with a system macro (Windows `ERROR`, X11 `None`), rename it to something more specific; a trailing underscore only if no better name exists.
+- Addresses in the original go in comments only: `// Original: 0x4197c0, save write`.
+- No copyright or license header lines in files: `LICENSE` and `AUTHORS` cover them.
+
+## Docs
+
+- `README.md`, this file, and in `docs/`: `original.md` (how the original works), `formats.md` (its file formats), `dev.md` (building and tools), `decisions.md` (one line per decision).
+- Write only what the code can't say. No per-step docs: progress and results go to `TODO.md`.
+- Markdown is never hard-wrapped: one paragraph per line.
