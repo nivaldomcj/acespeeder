@@ -1,0 +1,31 @@
+# Not a Python package: this file pins the development tools (installed
+# with `uv sync`) and holds ruff's settings for the Python tools.
+[project]
+name = "acespeeder-devtools"
+version = "0"
+requires-python = ">=3.13"
+
+[dependency-groups]
+dev = [
+  "clang-format==23.1.5",
+  "clang-tidy==23.1.7",
+  "ruff==0.17.7",
+  "rumdl==0.4.2",
+  "shellcheck-py==0.11.0.1",
+  "shfmt-py==4.3.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 80
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.rumdl]
+# Markdown is never hard-wrapped: one paragraph per line.
+disable = ["MD013"]
+respect-gitignore = true
