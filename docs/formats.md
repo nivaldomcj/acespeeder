@@ -19,8 +19,8 @@ Static, from the 205 files extracted by cabextract (2026-12-15). Each format get
 | 57 `.x` models | DirectX text format: 36 version 3.2 (`xof 0302txt 0064`), 21 version 3.3 (`xof 0303txt 0032`) |
 | 84 `.bmp` textures | Windows BMP, 40-byte header, 24 bits per pixel, uncompressed, bottom-up; from 8 x 8 to 420 x 180 pixels |
 | 36 `.dat` replays | text with LF line ends (see Replays below) |
-| 12 `.wav` effects | PCM, mono, 22,050 Hz: 11 of 8 bits, 1 of 16 bits |
-| 8 `.mid` tunes | Standard MIDI files, 480 ticks per quarter note: 5 of type 1 (18 tracks), 3 of type 0 |
+| 12 `.wav` effects | PCM, mono, 22,050 Hz: 11 of 8 bits, 1 of 16 bits (see Sounds below) |
+| 8 `.mid` tunes | Standard MIDI files, 480 ticks per quarter note: 5 of type 1 (18 tracks), 3 of type 0 (see Music below) |
 
 ## Replays
 
@@ -69,3 +69,19 @@ Static, from the 57 `.x` files (a tokenizer that parses each one and checks ever
 - Materials name their textures by file name: 69 references to 63 names, all BMP; every one that ships is a power-of-two size. The program gives Retained Mode no texture callback, so it loads them from the game folder by name. Five models name a texture that doesn't ship. Three are effect models whose faces the game reads and textures itself; one is loaded through Retained Mode without it (how it looks then is not checked yet); the fifth is the unused model below.
 - One model is never named by the program and seems unused.
 - A loader needs the mesh, normals, texture coordinates, material list, materials, texture names and material references; it can skip the template declarations, the header and the face wraps.
+
+## Sounds
+
+Static, from the 12 WAV files (a script that reads every chunk), the sound library's loader in `PDS.dll` and the game's calls to it, 2026-12-15.
+
+- Each file is RIFF/WAVE with uncompressed PCM, mono, at 22,050 Hz: 8-bit unsigned samples in 11 files, 16-bit signed in one. Three files have an 18-byte format chunk followed by a `fact` chunk; a loader reads the format and data chunks and skips the rest. The library accepts uncompressed PCM only.
+- The game loops three of them: the engine and the low-power warning, which both end close to the value they start with and so loop without a click, and a file of pure silence.
+
+## Music
+
+Static, from the 8 MIDI files (a script that decodes every event) and from the MIDI library's player in `kbgm32.dll`, 2026-12-15.
+
+- Standard MIDI files at 480 ticks per quarter note: five of type 1 with 18 tracks over all 16 channels, three of type 0. Each file keeps one tempo throughout.
+- They use notes, program changes with bank select, controllers (volume, pan, expression, modulation, the reverb and chorus sends, and in the type-1 files two sound controllers and a variation send) and, in one file, pitch bend at the default range. Every file starts with a General MIDI System On message; the type-1 files send a Yamaha XG System On half a beat later. There is no other SysEx, and no RPN or NRPN. At most 16 notes sound at once.
+- Drums play on channel 10, with the kit chosen by program number. The three type-0 files also select bank 127 for their drums, and one of them uses bank 127 on another channel for a second drum part, which only an XG synthesizer plays as drums.
+- The type-1 files hold two markers, 'Setup' at the start and 'Start' one bar in; their first notes come two beats in, inside that bar. The player ignores the markers: when the last track ends, every track starts again from the beginning of the file, so each pass replays the silence before the first note (one and a half to four beats). Every file's last note ends within a few hundredths of a second of its end of track.
