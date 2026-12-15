@@ -12,12 +12,60 @@ Static, from `acespeeder.exe` (2026-12-15).
 
 ## The game's files
 
-Static, from the 205 files extracted by cabextract (2026-12-15). Each format gets its own section when we read its contents.
+Static, from the 205 files extracted by cabextract (2026-12-15). Each format gets its own section below once we have read its contents.
 
 | Files | Format |
 |---|---|
 | 57 `.x` models | DirectX text format: 36 version 3.2 (`xof 0302txt 0064`), 21 version 3.3 (`xof 0303txt 0032`) |
 | 84 `.bmp` textures | Windows BMP, 40-byte header, 24 bits per pixel, uncompressed, bottom-up; from 8 x 8 to 420 x 180 pixels |
-| 36 `.dat` files, named as replays | text with CRLF line ends |
+| 36 `.dat` replays | text with LF line ends (see Replays below) |
 | 12 `.wav` effects | PCM, mono, 22,050 Hz: 11 of 8 bits, 1 of 16 bits |
 | 8 `.mid` tunes | Standard MIDI files, 480 ticks per quarter note: 5 of type 1 (18 tracks), 3 of type 0 |
+
+## Replays
+
+Static, from `AceSpeeder_window.exe` (the code that reads, writes, records and plays replays, read with REA and Ghidra 12.2 and checked in the disassembly) and a script that decodes all 36 shipped replays by those rules; 2026-12-15.
+
+- Besides the machine and the race time, a replay holds only the player's inputs, one entry per race tick: no positions, no opponents, no random seed. Playing one back runs the race again with those inputs in place of the player's, so it shows the same race only if the simulation does exactly what the original did.
+- The name is `replay_<stage>_<course>.dat`, both counted from 1. Saving a replay after a race writes the same name, so it replaces the replay that shipped for that course.
+- The file is text, one whole number per line, except the second line, which is a decimal with six places. The program writes it in binary mode, so lines end in LF; all 36 shipped files do. The lines are:
+  1. the machine, 0 to 7; playback uses it instead of the player's choice;
+  2. the race time in seconds;
+  3. the number of runs that follow;
+  4. the runs, one per line: run length × 10 + input code.
+- The input code packs the only three inputs the car reads: code = 4 × button + 2 × right + left, each 0 or 1. Steering left and right together never occurs in the shipped files.
+- The runs add up to one tick more than the race time counts, because the tick that crosses the finish line is recorded but not timed.
+- The reader trusts the file. There is room for 10,000 ticks (330 seconds) and the unpacking goes through room for 1,002 runs, and neither limit is checked; a run longer than 3,276 ticks doesn't fit its number. The shipped files stay far inside these limits. A missing file loads as an empty replay.
+
+## The save file
+
+Static, from `AceSpeeder_window.exe` (the code that sets the defaults, reads and writes `savedata.dat`, and the code that uses each field), 2026-12-15. No save file ships; the game makes one at its first start.
+
+- `savedata.dat` is text, one number per line, 86 lines, written in text mode (CRLF on Windows). In order:
+  1. 36 pairs, stage by stage and course by course: the best race time, then the best lap time, in seconds with six decimals; 999.99 means none yet.
+  2. The best rank of each of the 6 stages: 0 is rank A, 5 is rank F, 6 means the stage was never finished.
+  3. The attract mode's machine, then its course (0 to 35).
+  4. The options: graphic detail (which of sky, scenery and lighting are drawn), music on or off, sound effects on or off, one value nothing reads, the screen size in use, and the screen size chosen (0 for 320 × 240, 1 for 640 × 480, 2 for 800 × 600). A new choice takes effect at the next start.
+- Without a file the game uses its defaults (no times, no ranks, all options on, 640 × 480) and writes them out. The reader doesn't check what it reads. At start-up the game loads the file once before setting the defaults and then writes it back, so the fields a short file lacks end up as 0 (no best time can be beaten, missing stage ranks become rank A, sound and music off, 320 × 240), and are saved that way.
+- Each whole number is read into a field of two bytes with a store of four, so each store spills into the next field. Because the attract mode's course is read after its machine and right before it in memory, the machine always loads as 0. Nothing else is lost.
+- The full-game flag and the password of the shareware edition are not saved; the reader always sets the flag.
+
+## Courses
+
+Static, from `AceSpeeder_window.exe` (the code that sets up a race and its callers, and a script over the disassembly of all 72 course functions), 2026-12-15.
+
+- No course file ships. Each of the 36 courses is compiled into the program as two functions, which write the course from constants in their code; a switch on stage and course picks them.
+- The first function builds the track. Each course is a closed loop of control points, at most 30. Each point has a position on a coarse grid (scaled to world units), a height, a bank angle in steps of about 5 degrees (the code takes pi as 3.14), and a cross-section kind that sets the shape of the floor and walls and the kind of each surface. The function then marks zones on the track (at most 16, each a stretch of track and a strip across it, of a few kinds, one of which adds a ramp) and sets the course's laps, its base time (the time limit is 1.5 times it, and the race ends 2 seconds after the limit), two values used with the laps and point count whose meaning is not traced yet, its scenery set (one of three skies, grounds and track textures), its music and its camera.
+- The second function places scenery beside the track: up to 16 gates and up to 24 buildings, each with its model, a position along the track, a sideways offset, a scale with one axis stretched, and a flag (gates) or a height offset (buildings).
+- The visible course mesh, collision and car physics all use these points, cross-sections and zones. The game builds the mesh itself; an unused branch of that code would instead load prebuilt course meshes, which don't ship.
+- For a build-time tool, these functions are not regular: the compiler laid out each one differently (36 different instruction sequences among the 36 track functions, constants often passed through registers), and 8 of the 72 do extra work (computed values, one course built with sine and cosine). The code uses only 36 different x86 instructions, so an interpreter for that small set, which runs each function and records what it writes and passes to the builders, could read every course. The port's build does this (`docs/decisions.md`).
+
+## Models
+
+Static, from the 57 `.x` files (a tokenizer that parses each one and checks every count it declares) and from how the program loads them, 2026-12-15.
+
+- Each file is DirectX text format and holds exactly one mesh, with normals, texture coordinates and a material list; 21 also have face wraps, all off. Version 3.2 files end lines in CRLF, version 3.3 files in LF. Every declared count matches what follows. One file defines a material at the top level and refers to it by name.
+- Faces are polygons with 3 to 8 corners, mostly triangles and quads, so a loader has to split them into triangles.
+- Materials name their textures by file name: 69 references to 63 names, all BMP; every one that ships is a power-of-two size. The program gives Retained Mode no texture callback, so it loads them from the game folder by name. Five models name a texture that doesn't ship. Three are effect models whose faces the game reads and textures itself; one is loaded through Retained Mode without it (how it looks then is not checked yet); the fifth is the unused model below.
+- One model is never named by the program and seems unused.
+- A loader needs the mesh, normals, texture coordinates, material list, materials, texture names and material references; it can skip the template declarations, the header and the face wraps.
