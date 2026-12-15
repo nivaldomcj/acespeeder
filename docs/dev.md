@@ -4,6 +4,16 @@
 
 Put your copy of the installer at `originals/acespeeder.exe`. The folder is git-ignored; nothing in it is ever committed.
 
+## Looking at the game's files
+
+To study the original, unpack the installer into the git-ignored `extracted/` folder with [cabextract](https://www.cabextract.org.uk/) (`brew install cabextract`):
+
+```sh
+cabextract -d extracted/acespeeder originals/acespeeder.exe
+```
+
+It prints `can't find package.cab`, which is harmless (see `docs/formats.md`). The game's own build will read the installer with our own extractor; cabextract is only for this.
+
 ## Setup
 
 You need macOS with the latest Xcode, CMake, Ninja and [uv](https://docs.astral.sh/uv/). Then, once per clone:

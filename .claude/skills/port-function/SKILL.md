@@ -5,7 +5,7 @@ description: Port one function of the original AceSpeeder_window.exe to the C++ 
 
 # Port a function from the original
 
-The original is the windowed program extracted from the player's installer (Phase 1.1 puts it under `extracted/`). Everything REA and Ghidra produce stays in git-ignored `analysis/`; decompiler output never goes into the repo, a commit message or a doc.
+The original is the windowed program extracted from the player's installer (`extracted/acespeeder/AceSpeeder_window.exe`, unpacked as `docs/dev.md` says). Everything REA and Ghidra produce stays in git-ignored `analysis/`; decompiler output never goes into the repo, a commit message or a doc.
 
 1. Understand it. Open the program with REA (`open_binary`; a saved Ghidra checkpoint brings back earlier names). Read the function's pseudo-code, and its assembly where the pseudo-code is unclear. Follow callers and callees until you know what it does, when it runs and which state it reads and writes.
 2. Name what you learned in Ghidra (functions, globals, struct fields), so the next session starts from it.

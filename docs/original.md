@@ -18,7 +18,7 @@ The other installer we know, `acespeederremix.exe` (2,710,580 bytes, SHA-256 `03
 
 Static, from both installers (cabextract 1.12, file hashes and the programs' PE headers, 2026-12-15).
 
-- The installer is an EXEpress CX self-extractor with one embedded CAB of 205 files: 84 BMP textures, 57 `.x` models, 36 `.dat` files named as replays by stage and course (6 by 6), 12 WAV effects, 8 MIDI tunes, both programs, `PDS.dll`, `kbgm32.dll`, English and Japanese HTML manuals, a text file and a web link.
+- The installer is an EXEpress CX self-extractor with one embedded CAB of 205 files: models, textures, sounds and music (counted by type in `docs/formats.md`), 36 `.dat` files named as replays by stage and course (6 by 6), both programs, `PDS.dll`, `kbgm32.dll`, English and Japanese HTML manuals, a text file and a web link.
 - The English manuals give the counts: 8 machines and 36 courses in this installer, 8 machines and 12 courses in the remix.
 - Both programs were built on 2005-10-09. They are the same size (331,776 bytes), with the same sections and the same imports: DirectDraw, Direct3D Retained Mode (`d3drm.dll`), DirectInput, `PDS.dll`, `kbgm32.dll`, and Windows' kernel, user, GDI and multimedia libraries.
 
