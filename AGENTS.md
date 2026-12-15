@@ -31,6 +31,7 @@ The repository is private and stays free of copyrighted material anyway.
 - Names: `camelCase` for variables, parameters and members; `PascalCase` for classes, structs, enums, type aliases, template parameters, functions and methods (`car.TakeScreenshot()`); `UPPER_SNAKE_CASE` for constants and enum values. No prefixes (`k`, `m_`) or suffixes. Use `this->` where a parameter has a member's name.
 - Files are named after their main class (`CarPhysics.hpp`, `CarPhysics.cpp`); folders are lowercase.
 - When a name collides with a system macro (Windows `ERROR`, X11 `None`), rename it to something more specific; a trailing underscore only if no better name exists.
+- The simulation gives the same results on every platform, so game logic uses only what is exact everywhere: `float`, `double` and integers (no `long double`); `+ - * /`, `sqrt`, and the exact functions `floor`, `ceil`, `trunc`, `round`, `fmod`, `abs`, `fmin`, `fmax`. Everything else (trigonometry, `pow`, `exp`, `log`, `hypot`...) comes from our own `ace::math`, written or taken from a portable library when first needed, because each platform's C library rounds it differently. Random numbers come from our own generator and distributions, never `<random>`'s distributions, which differ between standard libraries. The build keeps `-ffp-contract=off` and no fast-math flags, and game logic uses no explicit fused multiply-add (`std::fma`, FMA intrinsics).
 - Addresses in the original go in comments only: `// Original: 0x4197c0, save write`.
 - No copyright or license header lines in files: `LICENSE` and `AUTHORS` cover them.
 
@@ -40,6 +41,12 @@ Procedures in `.claude/skills/`: Claude Code loads them; other agents read the `
 
 - `port-function`: port one function of the original: decompile it with REA, rewrite it as clean C++20, test it.
 - `feel-check`: compare how the port plays with the original, on the measured feel list.
+- `git-commit`: a Conventional Commits commit on the task branch, when the maintainer says so.
+- `verification-before-completion`: no claim that something is done, fixed or passing without fresh evidence.
+- `systematic-debugging`: root cause before any fix; stop and ask after three failed fixes.
+- `tdd`: test-first work outside porting.
+
+The last four are adapted from other projects (GitHub's `awesome-copilot`, `obra/superpowers`, `mattpocock/skills`); each folder keeps its MIT `LICENSE`. Change them freely to fit the project, but keep that file. Read a third-party skill in full before adding it.
 
 Reviews use `/port:review`; the binary is read with REA (`reverse-engineer-anything`).
 
