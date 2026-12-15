@@ -9,6 +9,7 @@ captures/
 # Local-only notes, machine settings and the progress board
 private/
 .vm/
+AGENTS.local.md
 CLAUDE.local.md
 TODO.md
 

@@ -2,7 +2,7 @@
 
 A port of AceSpeeder! (the 2005 rebuild of version 1.00, Windows) to macOS, iOS/iPadOS, Windows, Linux and Android, in that order of priority. C++20 and SDL3, written from scratch. The goal is a game that plays like the original: responsive, never sluggish, with the same feel. It is not a 1:1 copy; its numbers may differ from the original's, but the platforms should not drift apart from each other.
 
-Before any work, read `TODO.md` (local, never committed): progress, decisions and the next step. In a new clone, run `scripts/setup.sh` once (docs/dev.md).
+Before any work, read `TODO.md` (local, never committed): progress, decisions and the next step. Read `AGENTS.local.md` too (local, never committed): notes about our own machines. Working for the maintainer, whom `AUTHORS` names, in a clone or worktree that lacks it, ask for it before running anything; other clones don't need it. In a new clone, run `scripts/setup.sh` once (docs/dev.md).
 
 ## Never commit game material
 
@@ -18,9 +18,9 @@ The repository is private and stays free of copyrighted material anyway.
 
 - `TODO.md` is the only board. Steps carry ladder numbers (4.2, 4.2.1), one line each, never renumbered; a dropped step stays on the board marked "dropped" and its number is not reused.
 - A task is one board line: it fits one session and ends in one result that can be seen or tested. Split a bigger task into numbered steps before starting it.
-- The user names the next task (or says "next"). Never start one unasked.
-- A task is done when `scripts/check.sh` passes, the new behaviour has tests, `/port:review` has reviewed the diff and the findings the user picked are fixed, `TODO.md` holds the result and the next step, and the docs changed only if a lasting fact changed.
-- One branch per task (`task/<number>-<slug>`), squash-merged into `main` as one commit when the user says. Push only when the user says.
+- The maintainer names the next task (or says "next"). Never start one unasked.
+- A task is done when `scripts/check.sh` passes, the new behaviour has tests, `/port:review` has reviewed the diff and the picked findings are fixed, `TODO.md` holds the result and the next step, and the docs changed only if a lasting fact changed.
+- One branch per task (`task/<number>-<slug>`), squash-merged into `main` as one commit. An agent commits, merges and pushes only when the maintainer says so.
 - Commit messages follow Conventional Commits, with a short body saying what changed and why: they are the project's changelog.
 - No tags, releases, issue trackers or changelog files.
 - Improvements that change the game's behaviour (widescreen, higher resolutions, key remapping) wait until the game is playable; list them in `TODO.md`.
@@ -46,5 +46,6 @@ Reviews use `/port:review`; the binary is read with REA (`reverse-engineer-anyth
 ## Docs
 
 - `README.md`, this file, and in `docs/`: `original.md` (how the original works), `formats.md` (its file formats), `dev.md` (building and tools), `decisions.md` (one line per decision).
+- Nothing about our own machines (their security, network, VMs or accounts) goes in a committed file: it goes in `AGENTS.local.md`.
 - Write only what the code can't say. No per-step docs: progress and results go to `TODO.md`.
 - Markdown is never hard-wrapped: one paragraph per line.
