@@ -17,7 +17,7 @@ Static, from the 205 files extracted by cabextract (2026-12-15). Each format get
 | Files | Format |
 |---|---|
 | 57 `.x` models | DirectX text format: 36 version 3.2 (`xof 0302txt 0064`), 21 version 3.3 (`xof 0303txt 0032`) |
-| 84 `.bmp` textures | Windows BMP, 40-byte header, 24 bits per pixel, uncompressed, bottom-up; from 8 x 8 to 420 x 180 pixels |
+| 84 `.bmp` textures and pictures | Windows BMP, 40-byte header, 24 bits per pixel, uncompressed, bottom-up; from 8 x 8 to 420 x 180 pixels (see Pictures below) |
 | 36 `.dat` replays | text with LF line ends (see Replays below) |
 | 12 `.wav` effects | PCM, mono, 22,050 Hz: 11 of 8 bits, 1 of 16 bits (see Sounds below) |
 | 8 `.mid` tunes | Standard MIDI files, 480 ticks per quarter note: 5 of type 1 (18 tracks), 3 of type 0 (see Music below) |
@@ -69,6 +69,14 @@ Static, from the 57 `.x` files (a tokenizer that parses each one and checks ever
 - Materials name their textures by file name: 69 references to 63 names, all BMP; every one that ships is a power-of-two size. The program gives Retained Mode no texture callback, so it loads them from the game folder by name. Five models name a texture that doesn't ship. Three are effect models whose faces the game reads and textures itself; one is loaded through Retained Mode without it (how it looks then is not checked yet); the fifth is the unused model below.
 - One model is never named by the program and seems unused.
 - A loader needs the mesh, normals, texture coordinates, material list, materials, texture names and material references; it can skip the template declarations, the header and the face wraps.
+
+## Pictures
+
+Static, from the program's picture loader and the nine BMP files it loads as 2D pictures, 2026-12-15.
+
+- Nine BMP files are 2D pictures rather than textures: they are copied onto the screen, not mapped onto models, and their sizes need not be powers of two. The program loads each at a size it chooses, which matches the file except for two small one-colour pictures that it stretches.
+- Five are sheets of cells of equal size in one row or one column; the program defines the cells, the file doesn't.
+- The program draws seven of them with black as the transparent colour. Six hold pure black and one other colour each, with nothing in between, so keying exact black is enough; the seventh, a bar, has no black at all.
 
 ## Sounds
 
