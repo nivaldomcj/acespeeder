@@ -1,6 +1,6 @@
 # The original game
 
-What we port, and what we know about it. Facts here are checked, or marked as not yet checked.
+What we port, and what we know about it. Facts here are checked, marked as not yet checked, or say where they come from.
 
 ## The reference copy
 
@@ -11,6 +11,8 @@ What we port, and what we know about it. Facts here are checked, or marked as no
 | Format | PE32 executable, Windows GUI, Intel 80386 |
 
 From this installer we port only `AceSpeeder_window.exe`, the windowed program. The fullscreen program in the same installer is compared with it, not ported on its own. No other version of the game is supported.
+
+The version number comes from the game's listing on freegame-mugen.jp, a Japanese free-game site (read on 2026-12-16): version 1.00, last updated on 2005-10-10, the date the installer gives its two programs. Neither the programs, the two manuals nor the installer's text file carry a version number. The listing gives no first release date; most of the installer's other files are dated 1999 and 2000 (the replays 2000-06-30), so the game existed by 2000 and the 2005 programs are a later rebuild.
 
 The other installer we know, `acespeederremix.exe` (2,710,580 bytes, SHA-256 `03c992c847712a63a8399ae666cfb3ef507acc4b74b469269200aa4af46f6390`), is a different edition on the same engine: 12 courses (3 stages of 4) instead of 36, three textures redrawn in 2002, and programs built on 2005-09-25 with less code. Of the 169 files both installers hold, 162 are identical, all models included; neither installer is a superset of the other.
 
@@ -72,9 +74,3 @@ Static, from `AceSpeeder_window.exe` (every call to its two text functions and t
 - The numbers and labels of the race display (time left, position, lap, machines left), three of the menu's page titles and the power bar are 2D pictures, not text: two sets of digits, large and small, and the labels are cut from sheets into equal cells, and all are drawn with black as the transparent colour, shrunk or stretched for the resolution (files in `docs/formats.md`). The race display shows the time left in seconds and hundredths, the position out of 8, the lap out of the course's laps, a power gauge that slides a window along a two-colour bar, and, in the Racing mode, the machines left. In a replay there is no gauge; two text labels alternate in the bottom-right corner instead. Times drawn as text are seconds and hundredths, without minutes.
 - The big race messages (start, goal, out of the course, time out, game over and others) are words in a texture that the 3D effects load, so most likely shown by them (which effect shows which word is not traced yet). Every word baked into a 2D picture or a texture is English, so none depends on the language. At start-up, once the window and the display are set up, a two-line message appears in green while the input, the sounds and the music load; unlike the rest it uses plain Arial at a fixed size, upright, smoothed only if the user's setting asks, and is drawn on the window itself rather than on the game's frame.
 - English text is plain ASCII. The Japanese text uses about 100 distinct Japanese characters (hiragana, katakana, about 40 kanji and a full-width question mark) and a few ASCII ones.
-
-## Not yet checked
-
-From a quick static look made before the project started. Phase 1 checks each item.
-
-- The programs are a rebuild of version 1.00, first released on 2000-07-13.
