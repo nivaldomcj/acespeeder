@@ -1,3 +1,4 @@
+#include "GamePlayer.hpp"
 #include "MadeCourse.hpp"
 #include "game/Game.hpp"
 
@@ -33,7 +34,7 @@ namespace {
       game.Advance(held);
       if (const auto number = game.NeededCourse()) {
         asked.push_back(*number);
-        game.GiveCourse(ace::tests::RingCourse());
+        game.GiveCourse(ace::tests::WideRing());
       }
     }
 
@@ -76,6 +77,18 @@ namespace {
       }
       Press(Control::BUTTON);
       WaitFor<RaceScreen>();
+    }
+
+    // Drives the race to its end.
+    void FinishRace() {
+      constexpr int LONGEST = 1000;
+      const CourseNumber course = game.Setup().course;
+      for (int tick = 0; IsOn<RaceScreen>() && game.Setup().course == course;
+           ++tick) {
+        REQUIRE(tick < LONGEST);
+        Tick(ace::tests::AroundTheRing(tick));
+      }
+      Tick();
     }
 
     [[nodiscard]] const Game& Played() const {
@@ -135,7 +148,7 @@ TEST_CASE("a race waits for its course") {
   run(10, {Control::BUTTON});
   CHECK(game.StateFingerprint() == before);
   CHECK(std::holds_alternative<MenuScreen>(game.CurrentScreen()));
-  game.GiveCourse(ace::tests::RingCourse());
+  game.GiveCourse(ace::tests::WideRing());
   CHECK_FALSE(game.NeededCourse().has_value());
   CHECK(std::holds_alternative<RaceScreen>(game.CurrentScreen()));
 }
@@ -150,7 +163,7 @@ TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
     REQUIRE(player.IsOn<RaceScreen>());
     CHECK(player.Played().Setup().course ==
           CourseNumber{.stage = 1, .course = course});
-    player.Press(Control::BUTTON);
+    player.FinishRace();
   }
   CHECK(player.Asked().size() == 6);
   CHECK(player.IsOn<ClosingScreen>());
@@ -161,7 +174,7 @@ TEST_CASE("a race that fails in Racing is run again, five times") {
   Player player;
   player.OpenMenu();
   player.StartRace(0);
-  player.Press(Control::BUTTON);
+  player.FinishRace();
   const CourseNumber second{.course = 1};
   for (int retries = 5; retries >= 0; --retries) {
     REQUIRE(player.IsOn<RaceScreen>());
@@ -192,7 +205,12 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
   CHECK(player.Played().Setup().course ==
         CourseNumber{.stage = 1, .course = 2});
   SECTION("finished") {
-    player.Press(Control::BUTTON);
+    if (choice == PRACTICE) {
+      player.FinishRace();
+    } else {
+      // Nothing is played back yet, and the button leaves a replay.
+      player.Press(Control::BUTTON);
+    }
   }
   SECTION("quit") {
     player.Press(Control::BACK);

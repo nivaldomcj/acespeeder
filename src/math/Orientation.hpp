@@ -15,11 +15,16 @@ namespace ace::math {
   };
 
   // A vector given in something's own directions, in the world's.
+  // Original: 0x41dd20.
   Vector3 ToWorld(const Vector3& vector, const Orientation& orientation);
+
+  // The way back: a vector of the world's, in something's own directions.
+  // Original: 0x41dd90.
+  Vector3 ToLocal(const Vector3& vector, const Orientation& orientation);
 
   // The first orientation, given in the second one's own directions, in the
   // world's: turn * facing turns something that faces facing about its own
-  // axes.
+  // axes. Original: 0x41d680.
   Orientation operator*(const Orientation& inner, const Orientation& outer);
 
   // Turns by an angle in radians about the x, y or z axis.

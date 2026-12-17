@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/CameraBehind.hpp"
+#include "game/CarPicture.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
 #include "game/Fingerprint.hpp"
@@ -7,9 +9,9 @@
 
 namespace ace::game {
 
-  // Stands in for the cars and the cameras until they are ported: a machine
-  // that follows the middle of the road at a steady speed, and a camera
-  // behind it.
+  // Stands in for a car that drives itself, until those are ported: a
+  // machine that follows the middle of the road at a steady speed, and a
+  // camera behind it.
   class RoadRide {
   public:
     // Starts where the player's car does.
@@ -19,14 +21,15 @@ namespace ace::game {
 
     [[nodiscard]] const Motion& Machine() const;
     [[nodiscard]] const Motion& Camera() const;
+    [[nodiscard]] CarPicture At(float part) const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
     // Segment + how far along it.
     float along;
-    int view = 1;
     Motion machine;
-    Motion camera;
+    Motion shadow;
+    CameraBehind camera;
   };
 
 }  // namespace ace::game

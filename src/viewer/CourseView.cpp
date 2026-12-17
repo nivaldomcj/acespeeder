@@ -163,7 +163,12 @@ namespace ace::viewer {
   render::Scene CourseView::MakeScene() {
     render::Scene scene = drawn->MakeScene(position, orientation, ticks);
     if (machine != 0) {
-      AddMachine(scene.items, models, machine, machinePlacement, 0.0f, ticks);
+      // The road is not looked for: the shadow lies where one would be.
+      constexpr float SHADOW_BELOW = 2.0f;
+      render::Placement shadow = machinePlacement;
+      shadow.position = shadow.position - SHADOW_BELOW * shadow.orientation.up;
+      AddMachine(scene.items, models, machine, machinePlacement, shadow, 0.0f,
+                 ticks);
     }
     drawn->AddSearchlights(scene, ticks);
     return scene;

@@ -26,9 +26,12 @@ namespace ace::render {
                  Effect effect, const Placement& placement, float progress,
                  float ticks, const std::optional<Fog>& fog = std::nullopt);
 
-  // Adds a machine (number 1 to 8) with its shadow and its flame, which is
-  // as large as the machine pushes hard (0 to 1).
+  // Adds a machine (number 1 to 8) with its flame, which is as large as the
+  // machine pushes hard: 1 is its best. Its shadow, if there is one, has a
+  // place of its own on the road. The placements' scales are not used.
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
-                  const Placement& placement, float push, float ticks);
+                  const Placement& placement,
+                  const std::optional<Placement>& shadow, float push,
+                  float ticks);
 
 }  // namespace ace::render

@@ -42,7 +42,7 @@ namespace {
           .startBank = 0.2f,
           .controlBank = -0.7f,
           .length = 21,
-          .kind = 4,
+          .kind = ace::game::RoadKind::KERBS,
           .surfaces = {0, 1, 2, 3, 4, 5, 6, 10},
           .startsDifferent = true,
       });
@@ -122,6 +122,8 @@ TEST_CASE("a damaged course is refused, with the place") {
   CHECK_THROWS_AS(ReadCourse(Replaced(text, "1.25", "1.25.1"), "c"), DataError);
   CHECK_THROWS_AS(ReadCourse(Replaced(text, "zone jump", "zone hop"), "c"),
                   DataError);
+  CHECK_THROWS_WITH(ReadCourse(Replaced(text, "segment 4 ", "segment 7 "), "c"),
+                    ContainsSubstring("an unknown kind of road"));
   CHECK_THROWS_AS(ReadCourse(Replaced(text, "gates 1", "gates -1"), "c"),
                   DataError);
   CHECK_THROWS_AS(ReadCourse(text + "more\n", "c"), DataError);

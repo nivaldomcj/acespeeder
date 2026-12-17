@@ -17,6 +17,7 @@ namespace ace::assets {
     using game::CourseSegment;
     using game::CrossSection;
     using game::Gate;
+    using game::RoadKind;
     using game::RoadPlace;
     using game::TrackZone;
     using game::ZoneKind;
@@ -146,10 +147,17 @@ namespace ace::assets {
       };
     }
 
+    RoadKind ToRoadKind(const TextLines& lines, int number) {
+      if (number < 0 || number > static_cast<int>(RoadKind::GAP)) {
+        lines.Fail("an unknown kind of road");
+      }
+      return static_cast<RoadKind>(number);
+    }
+
     CourseSegment ReadSegment(TextLines& lines) {
       CourseSegment segment;
       LineReader road(lines, "segment", 4);
-      segment.kind = road.Int();
+      segment.kind = ToRoadKind(lines, road.Int());
       segment.length = road.Int();
       segment.startsDifferent = road.Flag();
       segment.endsDifferent = road.Flag();
@@ -211,7 +219,7 @@ namespace ace::assets {
     out.Line("segments").Add(static_cast<int>(course.segments.size()));
     for (const CourseSegment& segment : course.segments) {
       out.Line("segment")
-          .Add(segment.kind)
+          .Add(static_cast<int>(segment.kind))
           .Add(segment.length)
           .Add(static_cast<int>(segment.startsDifferent))
           .Add(static_cast<int>(segment.endsDifferent));

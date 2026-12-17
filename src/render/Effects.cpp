@@ -99,21 +99,22 @@ namespace ace::render {
   }
 
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
-                  const Placement& placement, float push, float ticks) {
+                  const Placement& placement,
+                  const std::optional<Placement>& shadow, float push,
+                  float ticks) {
     constexpr float MACHINE_SIZE = 18.0f;
     constexpr float SHADOW_SIZE = 20.0f;
-    constexpr float SHADOW_BELOW = 2.0f;
     constexpr float FULL_FLAME = 3.5f;
-    const auto sized = [&](float size) {
-      Placement result = placement;
-      result.scale = {.x = size, .y = size, .z = size};
-      return result;
+    const auto sized = [](Placement place, float size) {
+      place.scale = {.x = size, .y = size, .z = size};
+      return place;
     };
-    Placement shadow = sized(SHADOW_SIZE);
-    shadow.position = shadow.position - SHADOW_BELOW * placement.orientation.up;
-    models.Get(std::format("shadow{}.x", number)).AddTo(items, shadow);
+    if (shadow) {
+      models.Get(std::format("shadow{}.x", number))
+          .AddTo(items, sized(*shadow, SHADOW_SIZE));
+    }
     models.Get(std::format("machine{}.x", number))
-        .AddTo(items, sized(MACHINE_SIZE));
+        .AddTo(items, sized(placement, MACHINE_SIZE));
     AddEffect(items, models, Effect::BACKFIRE, placement, FULL_FLAME * push,
               ticks, RaceFog());
   }

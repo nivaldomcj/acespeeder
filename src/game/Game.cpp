@@ -131,7 +131,7 @@ namespace ace::game {
   void Game::Start() {
     switch (destination) {
       case Destination::RACE:
-        screen = RaceScreen(course);
+        screen = RaceScreen(course, setup);
         break;
       case Destination::COURSE_DEMO:
         screen = CourseDemoScreen(course);

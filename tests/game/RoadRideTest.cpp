@@ -7,8 +7,6 @@
 
 #include <algorithm>
 
-using ace::game::Control;
-using ace::game::Controls;
 using ace::game::Course;
 using ace::game::Motion;
 using ace::game::RoadRide;
@@ -21,10 +19,6 @@ namespace {
     return Length(motion.Now().position - motion.At(0.0f).position);
   }
 
-  float ViewDistance(const RoadRide& ride) {
-    return Length(ride.Camera().Now().position - ride.Machine().Now().position);
-  }
-
 }  // namespace
 
 TEST_CASE("the ride goes around the course at a steady speed") {
@@ -33,10 +27,11 @@ TEST_CASE("the ride goes around the course at a steady speed") {
   CHECK(LastStep(ride.Machine()) == 0.0f);
   const ace::math::Vector3 start = ride.Machine().Now().position;
   float farthest = 0.0f;
-  // Once around and on: the ring is some 6,600 units long.
+  // Once around and on: the ring is some 6,600 units long. Where it leans,
+  // the machine is nearer to its middle than the road.
   for (int tick = 0; tick < 200; ++tick) {
     ride.Advance(course, {});
-    CHECK_THAT(LastStep(ride.Machine()), WithinRel(45.8, 0.1));
+    CHECK_THAT(LastStep(ride.Machine()), WithinRel(45.8, 0.2));
     farthest =
         std::max(farthest, Length(ride.Machine().Now().position - start));
   }
@@ -61,26 +56,4 @@ TEST_CASE("the ride jumps only where a course's road does") {
       }
     }
   }
-}
-
-TEST_CASE("a new view takes effect at once") {
-  const Course course = ace::tests::RingCourse();
-  RoadRide ride(course);
-  Controls controls;
-  controls.Advance({});
-  ride.Advance(course, controls);
-  CHECK_THAT(ViewDistance(ride), WithinRel(100.0, 0.001));
-  CHECK(LastStep(ride.Camera()) > 0.0f);
-
-  controls.Advance({Control::VIEW_4});
-  ride.Advance(course, controls);
-  CHECK_THAT(ViewDistance(ride), WithinRel(300.0, 0.001));
-  // The camera jumps: no picture shows it on the way. The machine doesn't.
-  CHECK(LastStep(ride.Camera()) == 0.0f);
-  CHECK(LastStep(ride.Machine()) > 0.0f);
-
-  // Held, the key does nothing more.
-  controls.Advance({Control::VIEW_4});
-  ride.Advance(course, controls);
-  CHECK(LastStep(ride.Camera()) > 0.0f);
 }

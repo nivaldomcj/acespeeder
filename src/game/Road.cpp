@@ -26,33 +26,129 @@ namespace ace::game {
       };
     }
 
-    // How strongly the curve is pulled from its control point towards the
-    // two ends of the stretch.
-    struct Weights {
-      float start = 0.0f;
-      float end = 0.0f;
+    // Along one axis, how far the two ends of the stretch are from the
+    // curve's control point.
+    struct Ends {
+      double start = 0.0;
+      double end = 0.0;
     };
 
+    Ends EndsFrom(float control, float start, float end) {
+      return {.start = double{start} - control, .end = double{end} - control};
+    }
+
+    Ends Rounded(const Ends& ends) {
+      return {
+          .start = static_cast<float>(ends.start),
+          .end = static_cast<float>(ends.end),
+      };
+    }
+
     // A point of the curve: control, pulled towards both ends.
-    Weights CurveWeights(float along) {
-      const float left = 1.0f - along;
-      return {.start = left * left, .end = along * along};
+    float OnCurve(float control, const Ends& ends, float along) {
+      const double left = 1.0 - along;
+      return static_cast<float>(ends.start * static_cast<float>(left * left) +
+                                ends.end * (along * along) + control);
     }
 
     // The curve's direction, not yet one unit long.
-    Vector3 Direction(const Stretch& stretch, float along) {
-      const Vector3& control = stretch.from->control;
-      return 2.0f * along * (stretch.to->start - control) -
-             2.0f * (1.0f - along) * (stretch.from->start - control);
+    double SlopeOfCurve(const Ends& ends, float along) {
+      const float left = 1.0f - along;
+      return 2.0 * (ends.end * along) - 2.0 * (ends.start * left);
     }
 
-    // Looks along a direction, without leaning to a side. Where the
-    // direction has no length the axes stay the world's.
-    Orientation Along(const Vector3& direction) {
-      if (Length(direction) == 0.0f) {
+    // Looks along a direction of this length, without leaning to a side.
+    // Where it has no length the axes stay the world's.
+    Orientation Along(const Vector3& direction, double length) {
+      if (length == 0.0) {
         return {};
       }
-      return math::Facing({}, direction);
+      const Vector3 forward{
+          .x = static_cast<float>(direction.x / length),
+          .y = static_cast<float>(direction.y / length),
+          .z = static_cast<float>(direction.z / length),
+      };
+      const double flat = std::sqrt(double{forward.z} * forward.z +
+                                    double{forward.x} * forward.x);
+      const Vector3 right{
+          .x = static_cast<float>(forward.z / flat),
+          .z = static_cast<float>(-(forward.x / flat)),
+      };
+      return {
+          .right = right,
+          .up = Cross(forward, right),
+          .forward = forward,
+      };
+    }
+
+    // Which way the road runs and leans. The bank turns the other way round
+    // from AroundZ.
+    Orientation OrientationOn(const Stretch& stretch, float along,
+                              const Vector3& direction, double length) {
+      const float control = stretch.from->controlBank;
+      const Ends banks =
+          EndsFrom(control, stretch.from->startBank, stretch.to->startBank);
+      const float bank = OnCurve(control, banks, along);
+      return math::AroundZ(-bank) * Along(direction, length);
+    }
+
+    // The three axes of a stretch.
+    struct Curve {
+      Vector3 control;
+      Ends x;
+      Ends y;
+      Ends z;
+
+      explicit Curve(const Stretch& stretch) : control(stretch.from->control) {
+        const Vector3& start = stretch.from->start;
+        const Vector3& end = stretch.to->start;
+        x = EndsFrom(control.x, start.x, end.x);
+        y = EndsFrom(control.y, start.y, end.y);
+        z = EndsFrom(control.z, start.z, end.z);
+      }
+
+      [[nodiscard]] Vector3 Direction(float along) const {
+        return {
+            .x = static_cast<float>(SlopeOfCurve(x, along)),
+            .y = static_cast<float>(SlopeOfCurve(y, along)),
+            .z = static_cast<float>(SlopeOfCurve(z, along)),
+        };
+      }
+    };
+
+    // How far a corner of the road's outline is from the road's middle,
+    // in double: between the outlines at the segment's two ends.
+    double CornerAt(const std::array<float, CrossSection::CORNERS>& start,
+                    const std::array<float, CrossSection::CORNERS>& end,
+                    std::size_t corner, float along) {
+      const float left = 1.0f - along;
+      return double{end.at(corner)} * along + double{start.at(corner)} * left;
+    }
+
+    // How wide the road is: along + left = 1, how far it is from the
+    // segment's start and to its end.
+    double WidthOf(const CourseSegment& segment, float along, float left) {
+      const auto width = [](const CrossSection& section) {
+        return double{section.x.at(ROAD_LANE + 1)} - section.x.at(ROAD_LANE);
+      };
+      return width(segment.endSection) * along +
+             width(segment.startSection) * left;
+    }
+
+    // The place of a point across the road in another segment whose lane is
+    // not as wide, or not at the same height, where the two meet.
+    void MoveOver(RoadPlace& place, const CrossSection& from,
+                  const CrossSection& to) {
+      const auto lane = static_cast<std::size_t>(place.lane);
+      const auto width = [&](const CrossSection& section) {
+        return double{section.x.at(lane + 1)} - section.x.at(lane);
+      };
+      const auto x =
+          static_cast<float>(width(from) * place.across + from.x.at(lane));
+      place.across =
+          static_cast<float>((double{x} - to.x.at(lane)) / width(to));
+      place.height = static_cast<float>(double{place.height} - to.y.at(lane) +
+                                        from.y.at(lane));
     }
 
   }  // namespace
@@ -71,48 +167,128 @@ namespace ace::game {
 
   Orientation RoadOrientation(const Course& course, const RoadPlace& place) {
     const Stretch stretch = StretchAt(course, place);
-    const Weights weights = CurveWeights(place.along);
-    const float control = stretch.from->controlBank;
-    const float bank = control +
-                       (stretch.from->startBank - control) * weights.start +
-                       (stretch.to->startBank - control) * weights.end;
-    // The bank turns the other way round from AroundZ.
-    return math::AroundZ(-bank) * Along(Direction(stretch, place.along));
+    const Curve curve(stretch);
+    const Vector3 direction = curve.Direction(place.along);
+    // Rounded as in the original: the length, but not all that goes into it.
+    const auto length = static_cast<float>(std::sqrt(
+        SlopeOfCurve(curve.z, place.along) * direction.z +
+        double{direction.y} * direction.y + double{direction.x} * direction.x));
+    return OrientationOn(stretch, place.along, direction, length);
   }
 
   Orientation UprightOrientation(const Course& course, const RoadPlace& place) {
-    Vector3 direction = Direction(StretchAt(course, place), place.along);
+    Vector3 direction = Curve(StretchAt(course, place)).Direction(place.along);
     direction.y = 0.0f;
-    return Along(direction);
+    Orientation upright = Along(direction, Length(direction));
+    upright.up = {.y = 1.0f};
+    return upright;
   }
 
   Vector3 PositionInWorld(const Course& course, const RoadPlace& place) {
     const Stretch stretch = StretchAt(course, place);
-    const Weights weights = CurveWeights(place.along);
-    const Vector3& control = stretch.from->control;
-    const Vector3 middle = control +
-                           weights.start * (stretch.from->start - control) +
-                           weights.end * (stretch.to->start - control);
 
-    // Between two corners of the outline, and between the outlines at the
-    // segment's two ends.
+    // The same curve and direction as in RoadOrientation, rounded in other
+    // places, as in the original: it shows where a course's points are not
+    // whole numbers.
+    Curve curve(stretch);
+    curve.y.end = Rounded(curve.y).end;
+    curve.z.end = Rounded(curve.z).end;
+    const Vector3 middle{
+        .x = OnCurve(curve.control.x, curve.x, place.along),
+        .y = OnCurve(curve.control.y, curve.y, place.along),
+        .z = OnCurve(curve.control.z, curve.z, place.along),
+    };
+    curve.y = Rounded(curve.y);
+    curve.z = Rounded(curve.z);
+    const Vector3 direction = curve.Direction(place.along);
+    const auto [right, up, forward] =
+        OrientationOn(stretch, place.along, direction,
+                      std::sqrt(DoubleDot(direction, direction)));
+
+    // Between two corners of the outline.
     const auto lane = static_cast<std::size_t>(place.lane);
     // The right edge is the last corner itself.
     const std::size_t next = std::min(lane + 1, CrossSection::CORNERS - 1);
-    const auto blend = [&](const auto& start, const auto& end) {
-      const auto at = [&](std::size_t corner) {
-        return start.at(corner) * (1.0f - place.along) +
-               end.at(corner) * place.along;
-      };
-      return at(lane) * (1.0f - place.across) + at(next) * place.across;
-    };
     const CrossSection& start = stretch.from->startSection;
     const CrossSection& end = stretch.from->endSection;
-    const float sideways = blend(start.x, end.x);
-    const float above = blend(start.y, end.y) + place.height;
+    const float left = 1.0f - place.across;
+    const double sideways =
+        CornerAt(start.x, end.x, next, place.along) * place.across +
+        CornerAt(start.x, end.x, lane, place.along) * left;
+    const double above =
+        CornerAt(start.y, end.y, next, place.along) * place.across +
+        CornerAt(start.y, end.y, lane, place.along) * left + place.height;
+    return {
+        .x = static_cast<float>(above * up.x + sideways * right.x + middle.x),
+        .y = static_cast<float>(above * up.y + sideways * right.y + middle.y),
+        .z = static_cast<float>(above * up.z + sideways * right.z + middle.z),
+    };
+  }
+
+  double RoadWidth(const Course& course, const RoadPlace& place) {
+    return WidthOf(*StretchAt(course, place).from, place.along,
+                   1.0f - place.along);
+  }
+
+  RoadPlace Moved(const Course& course, const RoadPlace& place,
+                  const Vector3& move) {
+    // The length of the segment at this place, from a twentieth of it.
+    constexpr double PART = 0.05;
+    constexpr double PARTS = 20.0;
+    RoadPlace ahead = place;
+    ahead.along = static_cast<float>(place.along + PART);
+    const Vector3 here = PositionInWorld(course, place);
+    const Vector3 there = PositionInWorld(course, ahead);
+    const auto squared = [](float from, float to) {
+      return (double{to} - from) * (double{to} - from);
+    };
+    const double length =
+        std::sqrt(squared(here.z, there.z) + squared(here.y, there.y) +
+                  squared(here.x, there.x)) *
+        PARTS;
+    // Not always the same float as before.
+    const auto along = static_cast<float>(ahead.along - PART);
+    const auto width = static_cast<float>(
+        WidthOf(*StretchAt(course, place).from, along, 1.0f - place.along));
 
     const Orientation road = RoadOrientation(course, place);
-    return middle + sideways * road.right + above * road.up;
+    RoadPlace moved = place;
+    moved.height = static_cast<float>(DoubleDot(road.up, move) + place.height);
+    moved.along =
+        static_cast<float>(DoubleDot(road.forward, move) / length + along);
+    moved.across =
+        static_cast<float>(DoubleDot(road.right, move) / width + place.across);
+    return moved;
+  }
+
+  int ChangeSegment(const Course& course, RoadPlace& place) {
+    // The last segment only closes the loop.
+    const int segments = static_cast<int>(course.segments.size()) - 1;
+    const auto segment = [&]() -> const CourseSegment& {
+      return course.segments.at(static_cast<std::size_t>(place.segment));
+    };
+    int laps = 0;
+    if (place.along >= 1.0f) {
+      const CrossSection& from = segment().endSection;
+      place.along -= 1.0f;
+      ++place.segment;
+      if (place.segment == segments) {
+        place.segment = 0;
+        ++laps;
+      }
+      MoveOver(place, from, segment().startSection);
+    }
+    if (place.along <= 0.0f) {
+      const CrossSection& from = segment().startSection;
+      place.along += 1.0f;
+      --place.segment;
+      if (place.segment < 0) {
+        place.segment = segments - 1;
+        --laps;
+      }
+      MoveOver(place, from, segment().endSection);
+    }
+    return laps;
   }
 
   float AlongRoad(const Course& course, float position, float distance) {

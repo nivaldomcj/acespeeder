@@ -17,6 +17,7 @@ namespace ace::assets::extractor {
     using game::CourseSegment;
     using game::CrossSection;
     using game::Gate;
+    using game::RoadKind;
     using game::RoadPlace;
     using game::TrackZone;
     using game::ZoneKind;
@@ -87,6 +88,14 @@ namespace ace::assets::extractor {
 
     // The closing segment has no length and no marks: the original leaves
     // them to what the memory held before.
+    RoadKind ReadRoadKind(const ProgramMemory& memory, std::uint32_t at) {
+      const int kind = ReadShort(memory, at);
+      if (kind < 0 || kind > static_cast<int>(RoadKind::GAP)) {
+        throw DataError("a course has a road of an unknown kind");
+      }
+      return static_cast<RoadKind>(kind);
+    }
+
     CourseSegment ReadSegment(const ProgramMemory& memory, std::uint32_t i,
                               bool closing) {
       const std::uint32_t at = WORD * i;
@@ -106,7 +115,7 @@ namespace ace::assets::extractor {
               },
           .startBank = ReadFloat(memory, START_BANK + at),
           .controlBank = ReadFloat(memory, CONTROL_BANK + at),
-          .kind = ReadShort(memory, KIND + SHORT * i),
+          .kind = ReadRoadKind(memory, KIND + SHORT * i),
           .startSection = ReadSection(memory, START_SECTION_X + sectionAt,
                                       START_SECTION_Y + sectionAt),
           .endSection = ReadSection(memory, END_SECTION_X + sectionAt,

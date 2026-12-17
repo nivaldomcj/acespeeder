@@ -12,6 +12,21 @@ namespace ace::game {
   constexpr int STAGES = 6;
   constexpr int COURSES_PER_STAGE = 6;
 
+  enum class RoadKind : std::uint8_t {
+    LOW_WALLS,
+    // No walls: cars can fall off its sides.
+    SLAB,
+    // Two rails with nothing in between. They pull cars towards them, from
+    // above and from below.
+    RAILS,
+    // Closed above too.
+    TUNNEL,
+    KERBS,
+    HIGH_WALLS,
+    // No road at all, only the way to the next segment.
+    GAP,
+  };
+
   // The outline of the road at one place, from left to right, in world
   // units from the road's middle.
   struct CrossSection {
@@ -33,7 +48,7 @@ namespace ace::game {
     // About the length in road units; zones and speeds use it.
     int length = 0;
     // The kind of road the two outlines and the surfaces were made for.
-    int kind = 0;
+    RoadKind kind = RoadKind::LOW_WALLS;
     CrossSection startSection;
     CrossSection endSection;
     // What each edge of the outline is made of.

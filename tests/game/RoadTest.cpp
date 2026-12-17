@@ -59,10 +59,10 @@ TEST_CASE("the road runs through its segments' ends and leans in between") {
                Vector3{.x = -750.0f, .y = 200.0f, .z = 750.0f}) < 0.001f);
 
   // Where it is level, it runs along the ring's side: the left edge is
-  // outside, with the top of its wall 50 up.
-  const RoadPlace edge = PlaceOnRoad(2.0f, 0.0f, 0.0f);
-  CHECK(Length(PositionInWorld(course, edge) -
-               Vector3{.x = 1150.0f, .y = 50.0f}) < 0.001f);
+  // outside, with the top of its wall 20 up and 60 further out.
+  const RoadPlace wall = PlaceOnRoad(2.0f, 2.0f, 0.0f);
+  CHECK(Length(PositionInWorld(course, wall) -
+               Vector3{.x = 1210.0f, .y = 20.0f}) < 0.001f);
 
   const RoadPlace hump = PlaceOnRoad(0.5f, ROAD_MIDDLE, 0.0f);
   const Orientation road = RoadOrientation(course, hump);
@@ -73,6 +73,68 @@ TEST_CASE("the road runs through its segments' ends and leans in between") {
   CHECK(Apart(upright, {.right = {.x = 0.70710678f, .z = -0.70710678f},
                         .forward = {.x = 0.70710678f, .z = 0.70710678f}}) <
         1.0e-5f);
+}
+
+TEST_CASE("a move in the world is a move along, across and above the road") {
+  const Course course = ace::tests::StraightCourse();
+  const RoadPlace from = PlaceOnRoad(1.2f, 3.5f, 20.0f);
+  const RoadPlace to =
+      Moved(course, from, {.x = 30.0f, .y = 5.0f, .z = 100.0f});
+  CHECK(to.segment == 1);
+  CHECK(std::abs(to.along - 0.21f) < 1.0e-5f);
+  CHECK(std::abs(to.across - 0.6f) < 1.0e-5f);
+  CHECK(std::abs(to.height - 25.0f) < 1.0e-5f);
+
+  // In a bend it goes along the road there, and stays in its segment.
+  const Course ring = ace::tests::RingCourse();
+  const RoadPlace last = PlaceOnRoad(1.99f, 3.5f, 20.0f);
+  const RoadPlace past = Moved(ring, last, {.z = -60.0f});
+  CHECK(past.segment == 1);
+  CHECK(past.along > 1.0f);
+}
+
+TEST_CASE("a place goes over into the next segment and back") {
+  Course course = ace::tests::StraightCourse();
+  // The second segment is half as wide, and lies 100 higher.
+  for (float& x : course.segments.at(1).startSection.x) {
+    x *= 0.5f;
+  }
+  for (float& y : course.segments.at(1).startSection.y) {
+    y += 100.0f;
+  }
+  const RoadPlace before{
+      .along = 1.01f,
+      .lane = 3,
+      .across = 0.6f,
+      .height = 130.0f,
+  };
+  RoadPlace place = before;
+  CHECK(ChangeSegment(course, place) == 0);
+  CHECK(place.segment == 1);
+  CHECK(std::abs(place.along - 0.01f) < 1.0e-6f);
+  // As far from the middle and as high in the world as before.
+  CHECK(std::abs(place.across - 0.7f) < 1.0e-6f);
+  CHECK(place.height == 30.0f);
+
+  place.along = -0.01f;
+  CHECK(ChangeSegment(course, place) == 0);
+  CHECK(place.segment == 0);
+  CHECK(std::abs(place.across - before.across) < 1.0e-6f);
+  CHECK(place.height == before.height);
+
+  // Over the course's start, both ways.
+  place = {.segment = 2, .along = 1.0f, .lane = 3, .across = 0.5f};
+  place.along = 1.002f;
+  CHECK(ChangeSegment(course, place) == 1);
+  CHECK(place.segment == 0);
+  place.along = -0.002f;
+  CHECK(ChangeSegment(course, place) == -1);
+  CHECK(place.segment == 2);
+  // Anywhere else nothing changes.
+  const RoadPlace middle = PlaceOnRoad(1.5f, 3.5f, 20.0f);
+  place = middle;
+  CHECK(ChangeSegment(course, place) == 0);
+  CHECK(place == middle);
 }
 
 TEST_CASE("the game's roads lie where the original puts them") {

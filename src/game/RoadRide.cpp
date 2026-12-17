@@ -1,54 +1,21 @@
 #include "game/RoadRide.hpp"
 
+#include "game/CarLook.hpp"
 #include "game/Road.hpp"
-#include "math/Orientation.hpp"
-#include "math/Trigonometry.hpp"
+#include "game/Walls.hpp"
 
-#include <array>
 #include <cmath>
-#include <cstddef>
-#include <iterator>
 
 namespace ace::game {
 
   namespace {
 
-    // The race's camera at rest (docs/original.md, Feel): how far it is
-    // from the car, and how far down it looks, in radians.
-    struct View {
-      Control control = Control::VIEW_1;
-      float distance = 0.0f;
-      float pitch = 0.0f;
-    };
-    constexpr std::array VIEWS{
-        View{.control = Control::VIEW_1, .distance = 75.0f, .pitch = 0.419f},
-        View{.control = Control::VIEW_2, .distance = 100.0f, .pitch = 0.488f},
-        View{.control = Control::VIEW_3, .distance = 150.0f, .pitch = 0.454f},
-        View{.control = Control::VIEW_4, .distance = 300.0f, .pitch = 0.523f},
-    };
-
-    math::Pose MachineAt(const Course& course, float along) {
-      constexpr float HEIGHT = 5.0f;
-      const RoadPlace place = PlaceOnRoad(along, ROAD_MIDDLE, HEIGHT);
+    math::Pose PoseAt(const Course& course, float along, float height) {
+      const RoadPlace place = PlaceOnRoad(along, ROAD_MIDDLE, height);
       return {
           .position = PositionInWorld(course, place),
           .orientation = RoadOrientation(course, place),
       };
-    }
-
-    math::Pose CameraFor(const math::Pose& machine, const View& view) {
-      const auto up = static_cast<float>(math::Sin(view.pitch));
-      const auto back = static_cast<float>(math::Cos(view.pitch));
-      return {
-          .position = machine.position +
-                      view.distance * (up * machine.orientation.up -
-                                       back * machine.orientation.forward),
-          .orientation = math::AroundX(view.pitch) * machine.orientation,
-      };
-    }
-
-    const View& ViewAt(int index) {
-      return VIEWS.at(static_cast<std::size_t>(index));
     }
 
   }  // namespace
@@ -56,8 +23,9 @@ namespace ace::game {
   RoadRide::RoadRide(const Course& course)
       : along(std::fmod(course.playerStart,
                         static_cast<float>(course.segments.size() - 1))),
-        machine(MachineAt(course, along)),
-        camera(CameraFor(machine.Now(), ViewAt(view))) {}
+        machine(PoseAt(course, along, DRIVING_HEIGHT)),
+        shadow(PoseAt(course, along, SHADOW_HEIGHT)),
+        camera(machine.Now()) {}
 
   void RoadRide::Advance(const Course& course, const Controls& controls) {
     // World units a tick, what the original's opponents settle at.
@@ -66,28 +34,18 @@ namespace ace::game {
     // higher or lower from one segment to the next.
     constexpr float LONGEST_STEP = 1.5f * SPEED;
     along = AlongRoad(course, along, SPEED);
-    const math::Pose next = MachineAt(course, along);
-    const bool isCut =
+    const math::Pose next = PoseAt(course, along, DRIVING_HEIGHT);
+    const math::Pose nextShadow = PoseAt(course, along, SHADOW_HEIGHT);
+    const bool hasJumped =
         Length(next.position - machine.Now().position) > LONGEST_STEP;
-    if (isCut) {
+    if (hasJumped) {
       machine.JumpTo(next);
+      shadow.JumpTo(nextShadow);
     } else {
       machine.MoveTo(next);
+      shadow.MoveTo(nextShadow);
     }
-
-    int newView = view;
-    for (int i = 0; i < std::ssize(VIEWS); ++i) {
-      if (controls.IsPressed(ViewAt(i).control)) {
-        newView = i;
-      }
-    }
-    const math::Pose pose = CameraFor(machine.Now(), ViewAt(newView));
-    if (isCut || newView != view) {
-      camera.JumpTo(pose);
-    } else {
-      camera.MoveTo(pose);
-    }
-    view = newView;
+    camera.Advance(next, controls, hasJumped);
   }
 
   const Motion& RoadRide::Machine() const {
@@ -95,13 +53,21 @@ namespace ace::game {
   }
 
   const Motion& RoadRide::Camera() const {
-    return camera;
+    return camera.Place();
+  }
+
+  CarPicture RoadRide::At(float part) const {
+    return {
+        .machine = machine.At(part),
+        .shadow = shadow.At(part),
+        .push = 1.0f,
+    };
   }
 
   void RoadRide::AddTo(Fingerprint& fingerprint) const {
     fingerprint.Add(along);
-    fingerprint.Add(view);
     machine.AddTo(fingerprint);
+    shadow.AddTo(fingerprint);
     camera.AddTo(fingerprint);
   }
 

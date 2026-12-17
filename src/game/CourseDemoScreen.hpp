@@ -1,8 +1,10 @@
 #pragma once
 
+#include "game/CarPicture.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
 #include "game/Fingerprint.hpp"
+#include "game/Motion.hpp"
 #include "game/RoadRide.hpp"
 
 namespace ace::game {
@@ -17,7 +19,9 @@ namespace ace::game {
     bool Advance(const Course& course, const Controls& controls);
 
     [[nodiscard]] int Ticks() const;
-    [[nodiscard]] const RoadRide& Ride() const;
+    [[nodiscard]] const Motion& Camera() const;
+    // The car part of the way (0 to 1) to the last tick.
+    [[nodiscard]] CarPicture PictureOfCar(float part) const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:

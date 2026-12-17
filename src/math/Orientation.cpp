@@ -5,8 +5,20 @@
 namespace ace::math {
 
   Vector3 ToWorld(const Vector3& vector, const Orientation& orientation) {
-    return vector.x * orientation.right + vector.y * orientation.up +
-           vector.z * orientation.forward;
+    const auto& [right, up, forward] = orientation;
+    return {
+        .x = Dot(vector, {.x = right.x, .y = up.x, .z = forward.x}),
+        .y = Dot(vector, {.x = right.y, .y = up.y, .z = forward.y}),
+        .z = Dot(vector, {.x = right.z, .y = up.z, .z = forward.z}),
+    };
+  }
+
+  Vector3 ToLocal(const Vector3& vector, const Orientation& orientation) {
+    return {
+        .x = Dot(vector, orientation.right),
+        .y = Dot(vector, orientation.up),
+        .z = Dot(vector, orientation.forward),
+    };
   }
 
   Orientation operator*(const Orientation& inner, const Orientation& outer) {

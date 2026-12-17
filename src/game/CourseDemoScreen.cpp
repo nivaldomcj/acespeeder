@@ -23,8 +23,12 @@ namespace ace::game {
     return ticks;
   }
 
-  const RoadRide& CourseDemoScreen::Ride() const {
-    return ride;
+  const Motion& CourseDemoScreen::Camera() const {
+    return ride.Camera();
+  }
+
+  CarPicture CourseDemoScreen::PictureOfCar(float part) const {
+    return ride.At(part);
   }
 
   void CourseDemoScreen::AddTo(Fingerprint& fingerprint) const {

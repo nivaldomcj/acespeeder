@@ -16,6 +16,7 @@ namespace ace::render {
     using game::CourseSegment;
     using game::PlaceOnRoad;
     using game::ROAD_MIDDLE;
+    using game::RoadKind;
     using math::Orientation;
     using math::Vector3;
 
@@ -104,26 +105,19 @@ namespace ace::render {
         },
     };
 
-    // The kinds of road (CourseSegment::kind). The other kinds are gaps that
-    // cars fly over.
-    constexpr int LOW_WALLS = 0;
-    constexpr int SLAB = 1;
-    constexpr int RAILS = 2;
-    constexpr int TUNNEL = 3;
-    constexpr int KERBS = 4;
-    constexpr int HIGH_WALLS = 5;
-
-    std::span<const EndTriangle> EndOf(int kind) {
+    // A tunnel's end is a funnel instead.
+    std::span<const EndTriangle> EndOf(RoadKind kind) {
       switch (kind) {
-        case LOW_WALLS:
-        case KERBS:
-        case HIGH_WALLS:
+        case RoadKind::LOW_WALLS:
+        case RoadKind::KERBS:
+        case RoadKind::HIGH_WALLS:
           return TROUGH_END;
-        case SLAB:
+        case RoadKind::SLAB:
           return SLAB_END;
-        case RAILS:
+        case RoadKind::RAILS:
           return RAILS_END;
-        default:
+        case RoadKind::TUNNEL:
+        case RoadKind::GAP:
           return {};
       }
     }
@@ -242,8 +236,8 @@ namespace ace::render {
 
       void AddEnd(std::size_t index, float along) {
         constexpr float DARK = 0.4f;
-        const int kind = course->segments.at(index).kind;
-        if (kind == TUNNEL) {
+        const RoadKind kind = course->segments.at(index).kind;
+        if (kind == RoadKind::TUNNEL) {
           AddFunnel(index, along);
           return;
         }

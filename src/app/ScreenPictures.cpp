@@ -37,6 +37,10 @@ namespace ace::app {
           std::ceil(static_cast<float>(ticks) / game::TICKS_PER_SECOND));
     }
 
+    render::Placement PlacementOf(const math::Pose& pose) {
+      return {.position = pose.position, .orientation = pose.orientation};
+    }
+
     std::string_view NameOf(RaceMode mode) {
       switch (mode) {
         case RaceMode::RACING:
@@ -75,20 +79,23 @@ namespace ace::app {
     // Brings its models over now, while time stands still, not with the
     // first picture.
     std::vector<render::SceneItem> unused;
-    AddMachine(unused, models, machine + 1, {}, 0.0f, 0.0f);
+    AddMachine(unused, models, machine + 1, {}, render::Placement{}, 0.0f,
+               0.0f);
   }
 
   render::Scene ScreenPictures::Draw(const game::Game& game, float part) {
     const auto drive = [&](const auto& screen) {
       const float ticks = game::TicksAt(screen.Ticks(), part);
-      const math::Pose camera = screen.Ride().Camera().At(part);
-      const math::Pose machine = screen.Ride().Machine().At(part);
+      const math::Pose camera = screen.Camera().At(part);
+      const game::CarPicture car = screen.PictureOfCar(part);
       render::Scene scene =
           course->MakeScene(camera.position, camera.orientation, ticks);
-      AddMachine(
-          scene.items, models, game.Setup().machine + 1,
-          {.position = machine.position, .orientation = machine.orientation},
-          1.0f, ticks);
+      std::optional<render::Placement> shadow;
+      if (car.shadow) {
+        shadow = PlacementOf(*car.shadow);
+      }
+      AddMachine(scene.items, models, game.Setup().machine + 1,
+                 PlacementOf(car.machine), shadow, car.push, ticks);
       return scene;
     };
     return std::visit(

@@ -17,6 +17,7 @@ using ace::math::Vector3;
 using ace::render::Blend;
 using ace::render::DrawnCourse;
 using ace::render::ModelCache;
+using ace::render::Placement;
 using ace::render::Scene;
 using ace::render::SceneItem;
 using ace::tests::MadeData;
@@ -108,18 +109,24 @@ TEST_CASE("the course is fogged and the searchlights shine") {
   CHECK(scene.items.back().placement.position.y == 0.0f);
 }
 
-TEST_CASE("a machine has its shadow under it and its flame behind it") {
+TEST_CASE("a machine has its shadow below and its flame behind it") {
   const TestGpu gpu;
   const MadeData data({"shadow3.x", "machine3.x", "backfire.x"});
   ModelCache models(gpu.Get(), data.Path());
   std::vector<SceneItem> items;
-  AddMachine(items, models, 3, {.position = {.y = 50.0f}}, 1.0f, 0.0f);
+  AddMachine(items, models, 3, {.position = {.y = 50.0f}},
+             Placement{.position = {.y = 18.0f}}, 1.0f, 0.0f);
   REQUIRE(items.size() == 3);
-  CHECK(items.at(0).placement.position == Vector3{.y = 48.0f});
+  CHECK(items.at(0).placement.position == Vector3{.y = 18.0f});
   CHECK(items.at(0).look.tint == ace::render::Color{});
   CHECK(items.at(1).placement.position == Vector3{.y = 50.0f});
   CHECK(items.at(1).placement.scale ==
         Vector3{.x = 18.0f, .y = 18.0f, .z = 18.0f});
   CHECK(items.at(2).placement.position == Vector3{.y = 58.0f, .z = -18.0f});
   CHECK(items.at(2).look.blend == Blend::ADD);
+
+  // Where there is no road below it, it has none.
+  items.clear();
+  AddMachine(items, models, 3, {}, std::nullopt, 1.0f, 0.0f);
+  CHECK(items.size() == 2);
 }

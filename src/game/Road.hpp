@@ -9,12 +9,31 @@ namespace ace::game {
   // The middle of the road, from its left edge (0) to its right one (7).
   constexpr float ROAD_MIDDLE = 3.5f;
 
+  // The lane between the outline's two middle corners is the whole road the
+  // cars drive on. Its walls stand on the lanes next to it.
+  constexpr int ROAD_LANE = 3;
+
   // The place this far along the course (segment + how far along it) and
   // across the road, at this height above it. Original: 0x41d8c0.
   RoadPlace PlaceOnRoad(float position, float across, float height);
 
   // The place in the world. Original: 0x4079c0.
   math::Vector3 PositionInWorld(const Course& course, const RoadPlace& place);
+
+  // How wide the road between the walls is there.
+  double RoadWidth(const Course& course, const RoadPlace& place);
+
+  // Where a move in world units takes something from a place on the road, as
+  // the road runs there. It stays in its segment: the result can lie before
+  // its start or past its end. Original: 0x4083f0.
+  RoadPlace Moved(const Course& course, const RoadPlace& place,
+                  const math::Vector3& move);
+
+  // Goes over into the next or the previous segment when a place has left
+  // its own. It stays where it is in the world, even where the road changes
+  // its outline. Returns 1 when it passed the course's start, -1 when it
+  // went back over it, or else 0. Original: 0x406a22, in the car's update.
+  int ChangeSegment(const Course& course, RoadPlace& place);
 
   // How far along the course something is that was at position (segment +
   // how far along it) and followed the middle of the road for a distance in

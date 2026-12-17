@@ -29,6 +29,10 @@ target_link_libraries(ace_math PRIVATE ace_options)
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
   src/game/AttractMode.cpp
+  src/game/CameraBehind.cpp
+  src/game/Car.cpp
+  src/game/CarLook.cpp
+  src/game/CarState.cpp
   src/game/ClosingScreen.cpp
   src/game/CourseDemoScreen.cpp
   src/game/FixedTimestep.cpp
@@ -39,6 +43,8 @@ add_library(ace_game STATIC
   src/game/RaceScreen.cpp
   src/game/Road.cpp
   src/game/RoadRide.cpp
+  src/game/Walls.cpp
+  src/game/Zones.cpp
 )
 target_include_directories(ace_game PUBLIC src)
 target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
@@ -53,6 +59,7 @@ add_library(ace_assets STATIC
   src/assets/GameText.cpp
   src/assets/Model.cpp
   src/assets/Picture.cpp
+  src/assets/ReplayFile.cpp
   src/assets/TextLines.cpp
   src/assets/TextureFiles.cpp
 )
@@ -168,6 +175,10 @@ if(ACE_TESTS)
   # them for another processor too.
   add_executable(ace_game_tests
     tests/game/AttractModeTest.cpp
+    tests/game/CameraBehindTest.cpp
+    tests/game/CarLookTest.cpp
+    tests/game/CarReferenceTest.cpp
+    tests/game/CarTest.cpp
     tests/game/ControlsTest.cpp
     tests/game/FixedTimestepTest.cpp
     tests/game/GameRunnerTest.cpp
@@ -175,10 +186,13 @@ if(ACE_TESTS)
     tests/game/MenuScreenTest.cpp
     tests/game/MotionTest.cpp
     tests/game/PlayedGameTest.cpp
+    tests/game/RaceScreenTest.cpp
     tests/game/RandomTest.cpp
     tests/game/RoadRideTest.cpp
     tests/game/RoadTest.cpp
     tests/game/ScreenLengthTest.cpp
+    tests/game/WallsTest.cpp
+    tests/game/ZonesTest.cpp
     tests/math/OrientationTest.cpp
     tests/math/PoseTest.cpp
     tests/math/TrigonometryTest.cpp
@@ -191,6 +205,7 @@ if(ACE_TESTS)
     tests/assets/GameTextTest.cpp
     tests/assets/ModelTest.cpp
     tests/assets/PictureTest.cpp
+    tests/assets/ReplayFileTest.cpp
     tests/assets/TextureFilesTest.cpp
     tests/assets/extractor/CabinetTest.cpp
     tests/assets/extractor/CourseReaderTest.cpp

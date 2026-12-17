@@ -1,4 +1,5 @@
 #include "app/ScreenPictures.hpp"
+#include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "render/MadeData.hpp"
 #include "render/TestGpu.hpp"
@@ -60,7 +61,7 @@ TEST_CASE("the window's title names the screen and the choice") {
   CHECK(ScreenName(game) == "Practice: course 1-2");
 }
 
-TEST_CASE("a race shows its course and its machine, from the ride's camera") {
+TEST_CASE("a race shows its course and its machine, from its camera") {
   const TestGpu gpu;
   const MadeData data({
       "sky1.x",
@@ -79,20 +80,20 @@ TEST_CASE("a race shows its course and its machine, from the ride's camera") {
   game.GiveCourse(ace::tests::RingCourse());
   Run(game, 10);
 
-  const auto& ride = std::get<RaceScreen>(game.CurrentScreen()).Ride();
+  const auto& race = std::get<RaceScreen>(game.CurrentScreen());
   const Scene last = pictures.Draw(game, 1.0f);
-  CHECK(last.camera.position == ride.Camera().Now().position);
+  CHECK(last.camera.position == race.Camera().Now().position);
   // The machine comes last: its shadow, itself and its flame.
   REQUIRE(last.items.size() > 3);
   CHECK(last.items.at(last.items.size() - 2).placement.position ==
-        ride.Machine().Now().position);
+        race.PictureOfCar(1.0f).machine.position);
 
   // Halfway between two ticks both are halfway.
   const Scene half = pictures.Draw(game, 0.5f);
-  CHECK(half.camera.position == ride.Camera().At(0.5f).position);
+  CHECK(half.camera.position == race.Camera().At(0.5f).position);
   CHECK(half.camera.position != last.camera.position);
   CHECK(half.items.at(half.items.size() - 2).placement.position ==
-        ride.Machine().At(0.5f).position);
+        race.PictureOfCar(0.5f).machine.position);
 }
 
 TEST_CASE("every screen has the picture and the name of its kind") {
@@ -112,8 +113,8 @@ TEST_CASE("every screen has the picture and the name of its kind") {
     for (int i = 0; i < ticks; ++i) {
       game.Advance(held);
       if (game.NeededCourse()) {
-        pictures.Prepare(ace::tests::RingCourse(), game.Setup().machine);
-        game.GiveCourse(ace::tests::RingCourse());
+        pictures.Prepare(ace::tests::WideRing(), game.Setup().machine);
+        game.GiveCourse(ace::tests::WideRing());
       }
     }
   };
@@ -143,7 +144,13 @@ TEST_CASE("every screen has the picture and the name of its kind") {
   for (int course = 1; course <= 6; ++course) {
     CHECK(ScreenName(game) == std::format("Racing: course 1-{}", course));
     CHECK_FALSE(pictures.Draw(game, 0.5f).items.empty());
-    run(1, {Control::BUTTON});
+    for (int tick = 0;
+         std::holds_alternative<RaceScreen>(game.CurrentScreen()) &&
+         game.Setup().course.course == course - 1;
+         ++tick) {
+      REQUIRE(tick < 1000);
+      run(1, ace::tests::AroundTheRing(tick));
+    }
     run(1);
   }
   checkPlain("Closing sequence, 54 s left");

@@ -119,8 +119,8 @@ namespace {
       REQUIRE(file.ReadU32() == pieces.size());
       for (std::size_t i = 0; i < pieces.size(); ++i) {
         const RoadPiece& piece = pieces.at(i);
-        constexpr int TUNNEL = 3;
-        const bool tunnel = course.segments.at(i).kind == TUNNEL;
+        const bool tunnel =
+            course.segments.at(i).kind == ace::game::RoadKind::TUNNEL;
         const std::size_t textured = file.ReadU32();
         const std::size_t plain = file.ReadU32();
         REQUIRE(piece.textured.size() == 3 * textured);
@@ -149,7 +149,7 @@ TEST_CASE("a road has rows of two triangles in every lane") {
   constexpr std::size_t FLOOR = std::size_t{2} * 4 * 2;
   CHECK(Length(Front(flat, FLOOR) - Vector3{.y = 1.0f}) < 0.001f);
   CHECK(Length(Front(flat, FLOOR + 1) - Vector3{.y = 1.0f}) < 0.001f);
-  CHECK(Length(flat.at(3 * FLOOR).position - Vector3{.y = 0.0f, .z = 1030.0f}) <
+  CHECK(Length(flat.at(3 * FLOOR).position - Vector3{.y = 0.0f, .z = 1150.0f}) <
         0.001f);
   // Large cell 9, the lower left quarter of the picture.
   CHECK(std::abs(flat.at(3 * FLOOR).u - 0.0025f) < 1.0e-6f);

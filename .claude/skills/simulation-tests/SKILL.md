@@ -44,4 +44,11 @@ A frame rate must never reach the simulation. `GameRunner` turns time into ticks
 - In a loop, write `CHECK(!x)`, not `CHECK_FALSE(x)`: clang-tidy's analyzer reports Catch2's own code there.
 - A test tagged `[.name]` is hidden: it runs only when asked for by its tag. `[.fingerprints]` prints what `compare-builds.sh` compares. Tests run in random order: give `--order decl` when the order of what they print matters.
 
-The shipped replays become test data when replays are ported; add here how they are checked.
+## Next to the original
+
+`tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how.
+
+- `recorded.bin`: pairs of ticks from recordings of the running game. `emulated.bin`: the same from the original's code in an emulator, with the car thrown about on all 36 courses, for what no recording shows (falls, gaps, odd hits). Each pair is a test of one tick, so a difference can't grow: the first pair that differs says where to look.
+- `races.bin`: whole races with the inputs of the shipped replays, the player's car alone.
+- When a change to the car makes pairs differ, look at the rounding first: which values the original keeps in `double` and which it stores as `float`, and in which order it adds.
+- For new code that moves cars, let `car.py` run that code too and write pairs for it before porting it.

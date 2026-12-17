@@ -24,20 +24,36 @@ namespace ace::math {
     return {.x = factor * a.x, .y = factor * a.y, .z = factor * a.z};
   }
 
+  // With a factor that float can't hold exactly.
+  constexpr Vector3 operator*(double factor, const Vector3& a) {
+    return {
+        .x = static_cast<float>(factor * a.x),
+        .y = static_cast<float>(factor * a.y),
+        .z = static_cast<float>(factor * a.z),
+    };
+  }
+
+  // Sums of products are worked out in double and rounded once at the end,
+  // and from z to x, both as the original does: then a race goes the same
+  // way as in the original, down to the last bit.
+  constexpr double DoubleDot(const Vector3& a, const Vector3& b) {
+    return double{a.z} * b.z + double{a.y} * b.y + double{a.x} * b.x;
+  }
+
   constexpr float Dot(const Vector3& a, const Vector3& b) {
-    return a.x * b.x + a.y * b.y + a.z * b.z;
+    return static_cast<float>(DoubleDot(a, b));
   }
 
   constexpr Vector3 Cross(const Vector3& a, const Vector3& b) {
     return {
-        .x = a.y * b.z - a.z * b.y,
-        .y = a.z * b.x - a.x * b.z,
-        .z = a.x * b.y - a.y * b.x,
+        .x = static_cast<float>(double{a.y} * b.z - double{a.z} * b.y),
+        .y = static_cast<float>(double{a.z} * b.x - double{a.x} * b.z),
+        .z = static_cast<float>(double{a.x} * b.y - double{a.y} * b.x),
     };
   }
 
   inline float Length(const Vector3& a) {
-    return std::sqrt(Dot(a, a));
+    return static_cast<float>(std::sqrt(DoubleDot(a, a)));
   }
 
   // The same direction, one unit long. The vector must have a length.
