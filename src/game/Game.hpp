@@ -1,0 +1,90 @@
+#pragma once
+
+#include "game/AttractMode.hpp"
+#include "game/ClosingScreen.hpp"
+#include "game/Controls.hpp"
+#include "game/Course.hpp"
+#include "game/CourseDemoScreen.hpp"
+#include "game/Fingerprint.hpp"
+#include "game/MenuScreen.hpp"
+#include "game/OpeningScreen.hpp"
+#include "game/RaceScreen.hpp"
+#include "game/RaceSetup.hpp"
+#include "game/Random.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <variant>
+
+namespace ace::game {
+
+  // The player has left the game.
+  struct ExitScreen {
+    void AddTo(Fingerprint& /*fingerprint*/) const {}
+  };
+
+  using Screen = std::variant<OpeningScreen, MenuScreen, RaceScreen,
+                              CourseDemoScreen, ClosingScreen, ExitScreen>;
+
+  // The whole game: which screen it is on and all that the screens hand on
+  // to each other. It knows nothing of windows, files or real time: whoever
+  // runs it calls Advance once for each tick, with the controls held then,
+  // and brings the courses it asks for. Original: 0x41cc20.
+  class Game {
+  public:
+    // seed: for the random numbers; the same seed and controls give the
+    // same game. replays: the courses that have one.
+    explicit Game(std::uint64_t seed, const CourseSet& replays = {});
+
+    // Runs one tick. Nothing happens while the game needs a course.
+    void Advance(const ControlSet& held);
+
+    // The course the next screen takes place on, while the game doesn't
+    // have it yet. The last screen stays until then.
+    [[nodiscard]] std::optional<CourseNumber> NeededCourse() const;
+
+    // Brings that course and starts the screen that needs it.
+    void GiveCourse(Course needed);
+
+    [[nodiscard]] const Screen& CurrentScreen() const;
+
+    // The race that is on, or else the last one.
+    [[nodiscard]] const RaceSetup& Setup() const;
+
+    // Stands for everything that decides how the game goes on, except the
+    // course's own data.
+    [[nodiscard]] std::uint64_t StateFingerprint() const;
+
+  private:
+    enum class Destination : std::uint8_t { RACE, COURSE_DEMO };
+
+    // Each runs one tick of a screen and goes to the next one when it is
+    // over. The screen passed in is gone then.
+    void Run(OpeningScreen& opening);
+    void Run(MenuScreen& menu);
+    void Run(RaceScreen& race);
+    void Run(CourseDemoScreen& demo);
+    void Run(ClosingScreen& closing);
+    void Run(ExitScreen& exit);
+    void ShowAttractMode();
+    void FinishRace(RaceScreen::End end);
+    // Goes to a screen that takes place on setup's course, as soon as the
+    // game has that course.
+    void GoTo(Destination next);
+    void Start();
+
+    Screen screen;
+    Controls controls;
+    RaceSetup setup;
+    Random random;
+    CourseSet replays;
+    AttractMode attractMode;
+    // Where the game is going, and whether it needs a course first.
+    Destination destination = Destination::RACE;
+    bool isWaiting = false;
+    Course course;
+    // Which one course is.
+    std::optional<CourseNumber> courseNumber;
+  };
+
+}  // namespace ace::game

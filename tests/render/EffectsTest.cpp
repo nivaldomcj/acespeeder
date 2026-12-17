@@ -1,6 +1,7 @@
 #include "Differences.hpp"
 #include "PlayerFiles.hpp"
 #include "assets/Model.hpp"
+#include "game/Ticks.hpp"
 #include "render/Effects.hpp"
 #include "render/ModelLook.hpp"
 #include "render/Scenery.hpp"
@@ -103,8 +104,8 @@ TEST_CASE("effects are the triangles the original draws") {
   while (lines >> std::dec >> number >> progress >> time >> cornerCount) {
     ++frames;
     const Known& known = knownEffects.at(number);
-    const EffectFrame frame = FrameOf(known.effect, progress,
-                                      time / ace::render::SCREEN_TIME_PER_TICK);
+    const EffectFrame frame =
+        FrameOf(known.effect, progress, time / ace::game::SCREEN_TIME_PER_TICK);
     const Model& model = models.at(number);
     REQUIRE(model.triangles.size() * 3 == cornerCount);
     for (const ModelTriangle& triangle : model.triangles) {

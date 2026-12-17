@@ -42,6 +42,14 @@ build/dev/ace_viewer 1-1 --along 2.5 --picture view.png
 
 In the window, left and right go to the next model or course, M and C switch between models and courses, and dragging turns the view. In a course, F follows the road or stops, W, A, S, D, Q and E fly, and Shift flies faster. `--picture` writes a picture without opening a window; `--help` lists the rest, such as the exact camera and machine for a comparison with the original.
 
+## Playing what there is
+
+The game runs from the opening through the menu to a race and back, with stand-ins for what is not ported yet: plain colors for the screens, whose names are in the window's title, and in a race a machine that follows the road by itself. In the menu, up and down change what to do and left and right the course. Enter goes on and Backspace goes back. The opening is a plain blue window for 45 seconds, as long as the original's; from its third second on, Enter skips to its last 7. Enter on the title opens the menu. In a race, Enter finishes it, Backspace quits it, and it fails when the time is up. F1 to F4 change the camera.
+
+## The same game on every platform
+
+`scripts/compare-builds.sh` plays the same games in the development build and in an optimized build for Intel Macs, which Rosetta runs, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta.
+
 ## Shaders
 
 The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs two tools that nothing else does: `brew install glslang spirv-cross`.
@@ -79,6 +87,7 @@ CMake presets (`CMakePresets.json`); every build folder is under `build/`.
 | `dev` | macOS debug build, warnings as errors; the game is `build/dev/acespeeder` |
 | `asan` | the same with AddressSanitizer and UBSan |
 | `release` | optimized build, no tests |
+| `x86` | only the simulation's tests, optimized, for Intel Macs |
 | `ios` | an Xcode project for iPhone and iPad, `build/ios/AceSpeeder.xcodeproj` |
 
 ```sh

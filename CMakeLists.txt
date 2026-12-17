@@ -20,6 +20,7 @@ include(cmake/Dependencies.cmake)
 # Math that gives the same bits on every platform.
 add_library(ace_math STATIC
   src/math/Orientation.cpp
+  src/math/Pose.cpp
   src/math/Trigonometry.cpp
 )
 target_include_directories(ace_math PUBLIC src)
@@ -27,8 +28,17 @@ target_link_libraries(ace_math PRIVATE ace_options)
 
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
+  src/game/AttractMode.cpp
+  src/game/ClosingScreen.cpp
+  src/game/CourseDemoScreen.cpp
   src/game/FixedTimestep.cpp
+  src/game/Game.cpp
+  src/game/GameRunner.cpp
+  src/game/MenuScreen.cpp
+  src/game/OpeningScreen.cpp
+  src/game/RaceScreen.cpp
   src/game/Road.cpp
+  src/game/RoadRide.cpp
 )
 target_include_directories(ace_game PUBLIC src)
 target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
@@ -48,8 +58,17 @@ add_library(ace_assets STATIC
 )
 target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 
+# What differs from device to device: the keys, where the files are.
+add_library(ace_platform STATIC
+  src/platform/DataPlace.cpp
+  src/platform/Keyboard.cpp
+)
+target_link_libraries(ace_platform
+  PUBLIC ace_game SDL3::SDL3
+  PRIVATE ace_options
+)
+
 # Draws the game's models, courses and effects on the graphics processor.
-# Besides the programs, only this sees SDL.
 add_library(ace_render STATIC
   src/render/CourseMesh.cpp
   src/render/DrawnCourse.cpp
@@ -99,24 +118,25 @@ endif()
 add_executable(acespeeder
   src/app/App.cpp
   src/app/Main.cpp
-  src/platform/DataPlace.cpp
+  src/app/ScreenPictures.cpp
 )
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
 target_link_libraries(acespeeder
-  PRIVATE ace_render ace_options
+  PRIVATE ace_platform ace_render ace_options
 )
 
 # For development: shows the game's models and courses. Not part of what
 # the player builds (docs/dev.md).
 if(NOT IOS AND NOT ANDROID)
   add_executable(ace_viewer
-    src/platform/DataPlace.cpp
     src/viewer/CourseView.cpp
     src/viewer/Main.cpp
     src/viewer/ModelView.cpp
     src/viewer/Options.cpp
   )
-  target_link_libraries(ace_viewer PRIVATE ace_render ace_options)
+  target_link_libraries(ace_viewer
+    PRIVATE ace_platform ace_render ace_options
+  )
 endif()
 
 if(IOS)
@@ -144,7 +164,28 @@ endif()
 
 if(ACE_TESTS)
   enable_testing()
+  # The simulation's tests, without SDL: scripts/compare-builds.sh builds
+  # them for another processor too.
+  add_executable(ace_game_tests
+    tests/game/AttractModeTest.cpp
+    tests/game/ControlsTest.cpp
+    tests/game/FixedTimestepTest.cpp
+    tests/game/GameRunnerTest.cpp
+    tests/game/GameTest.cpp
+    tests/game/MenuScreenTest.cpp
+    tests/game/MotionTest.cpp
+    tests/game/PlayedGameTest.cpp
+    tests/game/RandomTest.cpp
+    tests/game/RoadRideTest.cpp
+    tests/game/RoadTest.cpp
+    tests/game/ScreenLengthTest.cpp
+    tests/math/OrientationTest.cpp
+    tests/math/PoseTest.cpp
+    tests/math/TrigonometryTest.cpp
+    tests/math/Vector3Test.cpp
+  )
   add_executable(ace_tests
+    tests/app/ScreenPicturesTest.cpp
     tests/assets/CourseFileTest.cpp
     tests/assets/DataFolderTest.cpp
     tests/assets/GameTextTest.cpp
@@ -157,11 +198,7 @@ if(ACE_TESTS)
     tests/assets/extractor/Sha256Test.cpp
     tests/assets/extractor/X86InterpreterTest.cpp
     tests/DifferencesTest.cpp
-    tests/game/FixedTimestepTest.cpp
-    tests/game/RoadTest.cpp
-    tests/math/OrientationTest.cpp
-    tests/math/TrigonometryTest.cpp
-    tests/math/Vector3Test.cpp
+    tests/platform/KeyboardTest.cpp
     tests/render/CourseMeshTest.cpp
     tests/render/DrawnCourseTest.cpp
     tests/render/DrawnModelTest.cpp
@@ -170,18 +207,22 @@ if(ACE_TESTS)
     tests/render/RendererTest.cpp
     tests/render/SceneryTest.cpp
     tests/viewer/OptionsTest.cpp
+    src/app/ScreenPictures.cpp
     src/viewer/Options.cpp
   )
-  target_include_directories(ace_tests PRIVATE tests)
-  # Where the tests look for the player's copy; they skip without it.
-  target_compile_definitions(ace_tests
-    PRIVATE ACE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
-  )
-  target_link_libraries(ace_tests
-    PRIVATE ace_extractor ace_render ace_options Catch2::Catch2WithMain
-  )
   include(Catch)
-  catch_discover_tests(ace_tests)
+  foreach(tests ace_game_tests ace_tests)
+    target_include_directories(${tests} PRIVATE tests)
+    # Where the tests look for the player's copy; they skip without it.
+    target_compile_definitions(${tests}
+      PRIVATE ACE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    )
+    target_link_libraries(${tests}
+      PRIVATE ace_extractor ace_options Catch2::Catch2WithMain
+    )
+    catch_discover_tests(${tests})
+  endforeach()
+  target_link_libraries(ace_tests PRIVATE ace_platform ace_render)
   # The command line itself, on the player's copy when it is there.
   if(EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
     add_test(NAME "ace_extract lists the installer's files"

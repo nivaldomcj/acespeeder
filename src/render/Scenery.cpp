@@ -1,6 +1,7 @@
 #include "render/Scenery.hpp"
 
 #include "game/Road.hpp"
+#include "game/Ticks.hpp"
 #include "math/Trigonometry.hpp"
 
 #include <array>
@@ -123,8 +124,9 @@ namespace ace::render {
 
   Look PadLook(float ticks) {
     constexpr float TIME_PER_PICTURE = 12.0f;
-    const int picture =
-        static_cast<int>(ticks * SCREEN_TIME_PER_TICK / TIME_PER_PICTURE) % 16;
+    const int picture = static_cast<int>(ticks * game::SCREEN_TIME_PER_TICK /
+                                         TIME_PER_PICTURE) %
+                        16;
     const int row = picture / 4;
     return {
         .blend = Blend::ADD,

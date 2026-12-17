@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <sstream>
 #include <string>
@@ -30,6 +31,19 @@ TEST_CASE("a place on the road is a segment, a lane and the rest") {
                                                      .lane = 3,
                                                      .across = 0.5f,
                                                      .height = 10.0f});
+}
+
+TEST_CASE("following the road goes around the loop") {
+  const Course course = ace::tests::RingCourse();
+  const float next = ace::game::AlongRoad(course, 2.5f, 20.0f);
+  const auto middleAt = [&](float position) {
+    return PositionInWorld(course, PlaceOnRoad(position, ROAD_MIDDLE, 0.0f));
+  };
+  CHECK(next > 2.5f);
+  CHECK(std::abs(Length(middleAt(next) - middleAt(2.5f)) - 20.0f) < 0.5f);
+  CHECK(ace::game::AlongRoad(course, 2.5f, 0.0f) == 2.5f);
+  const float around = ace::game::AlongRoad(course, 3.999f, 20.0f);
+  CHECK(around < 0.1f);
 }
 
 TEST_CASE("the road runs through its segments' ends and leans in between") {

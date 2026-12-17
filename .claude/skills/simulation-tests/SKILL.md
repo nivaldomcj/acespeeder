@@ -1,0 +1,47 @@
+---
+name: simulation-tests
+description: Test the game's simulation as a whole: played games, recorded fingerprints and the same bits on every platform. Use when adding or changing state in src/game, when "a played game goes the same way on every platform" fails, when two builds or machines disagree, or when a test needs a whole race.
+---
+
+# Test the simulation as a whole
+
+The simulation gives the same bits on every platform (AGENTS.md, "Code"), so a whole game can be boiled down to one number and compared exactly. Unit tests say what a rule does; these say that nothing else changed and that no build differs.
+
+## The parts
+
+- `game::Game` runs without SDL, files or real time: `Advance` once for each tick with the controls held, `GiveCourse` when `NeededCourse` asks.
+- `Game::StateFingerprint()` stands for everything that decides how the game goes on. Each class with state has an `AddTo(Fingerprint&)`.
+- `game::GameRunner` turns real time into ticks, controls and loaded courses. The app and the tests share it.
+- `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
+- `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy.
+- `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor and in an optimized build for Intel, and compares them. `scripts/check.sh` runs it.
+
+## When you add state
+
+1. Add every new field to its class's `AddTo`, one by one. Never add raw memory: the gaps between fields hold anything. Leave out only what merely shows (nothing the simulation reads). A field forgotten here is a difference nobody sees.
+2. Put tests of simulation code in `ace_game_tests`, not `ace_tests`: it builds without SDL, which is what makes the Intel build quick.
+3. Extend the script in `PlayedGameTest.cpp` so that the new logic runs in it, and check that it does (`Played::screens`, or a check of your own). A recording that never reaches the new code proves nothing.
+
+## When the recorded fingerprint changes
+
+1. Say why before touching the number. Expected: the game's logic, the state or the script changed. Anything else (a refactoring, a compiler update) is a bug: find the first tick that differs by printing `StateFingerprint()` at every tick in both versions, then the field.
+2. If it is expected, run `scripts/compare-builds.sh` first, then record the new number. Never record a number that only one build gives.
+3. Never record from a build with a failing unit test.
+
+A recording guards against drift; it doesn't say the game is right. What is right comes from the original: use its measured values (`docs/original.md`, "Feel") with their tolerances in a test of their own, as `ScreenLengthTest.cpp` does.
+
+## When two builds disagree
+
+The usual causes, most likely first: a function outside the allowlist in AGENTS.md (`std::sin`, `std::pow`, `std::hypot`), a `<random>` distribution, an uninitialized field, the order of an unordered container or of two calls in one expression, a conversion from a float too large for the integer, a fused multiply-add. Compare tick by tick as above.
+
+## Frame rate
+
+A frame rate must never reach the simulation. `GameRunner` turns time into ticks, so anything that depends on real time belongs there and not in the app, where no test sees it. Pictures between two ticks come from `Motion::At`, which only reads. Every tick calls `MoveTo` or `JumpTo` on everything that moves, even when it stands still. Use `JumpTo` for a cut: a new camera view, a car put back on the road.
+
+## Catch2
+
+- Don't put `SECTION` in a loop: only the first round runs all of them. Use `GENERATE`.
+- In a loop, write `CHECK(!x)`, not `CHECK_FALSE(x)`: clang-tidy's analyzer reports Catch2's own code there.
+- A test tagged `[.name]` is hidden: it runs only when asked for by its tag. `[.fingerprints]` prints what `compare-builds.sh` compares. Tests run in random order: give `--order decl` when the order of what they print matters.
+
+The shipped replays become test data when replays are ported; add here how they are checked.

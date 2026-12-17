@@ -1,5 +1,6 @@
 #include "render/Effects.hpp"
 
+#include "game/Ticks.hpp"
 #include "math/Trigonometry.hpp"
 #include "render/Scenery.hpp"
 
@@ -32,7 +33,7 @@ namespace ace::render {
       case Effect::BACKFIRE: {
         // It flickers fast: about 3 radians a tick.
         const auto flicker = static_cast<float>(
-            math::Sin(ticks * SCREEN_TIME_PER_TICK * 1.81818f));
+            math::Sin(ticks * game::SCREEN_TIME_PER_TICK * 1.81818f));
         frame.scale = {.x = 24.0f, .y = 24.0f, .z = 32.0f};
         frame.move = {.y = 8.0f, .z = -18.0f};
         ZoomTexture(frame.look,

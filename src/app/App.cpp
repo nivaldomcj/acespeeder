@@ -1,12 +1,15 @@
 #include "app/App.hpp"
 
-#include "assets/DataError.hpp"
+#include "assets/CourseFile.hpp"
+#include "assets/Files.hpp"
 #include "platform/DataPlace.hpp"
 
 #include <chrono>
-#include <cstdint>
+#include <cstddef>
 #include <filesystem>
+#include <format>
 #include <optional>
+#include <variant>
 
 namespace ace::app {
 
@@ -15,67 +18,56 @@ namespace ace::app {
     constexpr int WINDOW_WIDTH = 640;
     constexpr int WINDOW_HEIGHT = 480;
 
-    // The original's tick rate is unknown until Phase 1 finds it; 60 per
-    // second until then.
-    constexpr std::chrono::nanoseconds TICK_LENGTH{16'666'667};
-    constexpr int MAX_TICKS_PER_FRAME = 5;
+    assets::DataFolder OpenData() {
+      const std::optional<std::filesystem::path> place = platform::DataPlace();
+      if (!place) {
+        throw render::RenderError("finding the program's folder");
+      }
+      return assets::DataFolder(*place);
+    }
 
-    // A slow colour cycle driven by the game's ticks, not by frames, so it
-    // takes the same time on any display. Placeholder until there is a game
-    // to draw.
-    render::Color BackgroundColor(std::uint64_t ticks) {
-      constexpr std::uint64_t CYCLE_TICKS = 240;
-      const float phase = static_cast<float>(ticks % CYCLE_TICKS) /
-                          static_cast<float>(CYCLE_TICKS);
-      return {
-          .red = 0.1f + 0.3f * phase,
-          .green = 0.1f,
-          .blue = 0.4f - 0.3f * phase,
-      };
+    render::Gpu StartVideo() {
+      if (!SDL_Init(SDL_INIT_VIDEO)) {
+        throw render::RenderError("SDL_Init");
+      }
+      return {};
+    }
+
+    // The courses whose replay is in the data folder.
+    game::CourseSet FindReplays(const std::filesystem::path& data) {
+      game::CourseSet replays;
+      for (int i = 0; i < game::COURSES; ++i) {
+        const game::CourseNumber number = game::CourseNumber::At(i);
+        const std::string name = std::format(
+            "replay_{}_{}.dat", number.stage + 1, number.course + 1);
+        replays.set(static_cast<std::size_t>(i),
+                    std::filesystem::exists(data / "replays" / name));
+      }
+      return replays;
+    }
+
+    // Another number in every run.
+    std::uint64_t MakeSeed() {
+      SDL_Time now = 0;
+      SDL_GetCurrentTime(&now);
+      return static_cast<std::uint64_t>(now);
     }
 
   }  // namespace
 
-  App::App() : timestep(TICK_LENGTH, MAX_TICKS_PER_FRAME) {}
-
-  bool App::OpenData() {
-    const std::optional<std::filesystem::path> place = platform::DataPlace();
-    if (!place) {
-      return false;
-    }
-    try {
-      data.emplace(*place);
-    } catch (const assets::DataError& error) {
-      SDL_SetError("AceSpeeder cannot start: %s.", error.what());
-      return false;
-    }
-    return true;
-  }
-
-  bool App::Start() {
-    if (!OpenData()) {
-      SDL_Log("%s", SDL_GetError());
-      return false;
-    }
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-      SDL_Log("SDL_Init failed: %s", SDL_GetError());
-      return false;
-    }
-    try {
-      gpu.emplace();
-      window.emplace(*gpu, "AceSpeeder", WINDOW_WIDTH, WINDOW_HEIGHT);
-      renderer.emplace(*gpu, window->ColorFormat());
-    } catch (const render::RenderError& error) {
-      SDL_Log("%s", error.what());
-      SDL_SetError("%s", error.what());
-      return false;
-    }
-    SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu->Device()));
-    lastFrameNs = SDL_GetTicksNS();
-    return true;
+  App::App()
+      : data(OpenData()),
+        gpu(StartVideo()),
+        window(gpu, "AceSpeeder", WINDOW_WIDTH, WINDOW_HEIGHT),
+        renderer(gpu, window.ColorFormat()),
+        pictures(gpu, data.Path()),
+        game(MakeSeed(), FindReplays(data.Path())) {
+    SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
+    RestartClock();
   }
 
   SDL_AppResult App::HandleEvent(const SDL_Event& event) {
+    keyboard.HandleEvent(event);
     switch (event.type) {
       case SDL_EVENT_QUIT:
         return SDL_APP_SUCCESS;
@@ -85,8 +77,7 @@ namespace ace::app {
       case SDL_EVENT_DID_ENTER_FOREGROUND:
         // The time spent in the background is not game time.
         inBackground = false;
-        timestep.Reset();
-        lastFrameNs = SDL_GetTicksNS();
+        RestartClock();
         break;
       default:
         break;
@@ -104,19 +95,46 @@ namespace ace::app {
     if (inBackground) {
       return SDL_APP_CONTINUE;
     }
-    ticks += static_cast<std::uint64_t>(timestep.Advance(frameTime));
+    const bool hasLoaded = runner.Advance(
+        game, frameTime, [this] { return keyboard.TakeControls(); },
+        [this](const game::CourseNumber& number) {
+          return LoadCourse(number);
+        });
+    if (hasLoaded) {
+      RestartClock();
+    }
+    if (std::holds_alternative<game::ExitScreen>(game.CurrentScreen())) {
+      return SDL_APP_SUCCESS;
+    }
     Draw();
     return SDL_APP_CONTINUE;
   }
 
+  game::Course App::LoadCourse(const game::CourseNumber& number) {
+    const std::string name =
+        assets::CourseFileName(number.stage, number.course);
+    game::Course course =
+        assets::ReadCourse(assets::ReadTextFile(data.Path() / name), name);
+    pictures.Prepare(course, game.Setup().machine);
+    return course;
+  }
+
+  void App::RestartClock() {
+    runner.Reset();
+    lastFrameNs = SDL_GetTicksNS();
+  }
+
   void App::Draw() {
-    if (!renderer || !window) {
-      return;
+    const std::string name = ScreenName(game);
+    if (name != screenName) {
+      screenName = name;
+      SDL_SetWindowTitle(window.Handle(), ("AceSpeeder - " + name).c_str());
     }
-    const render::Scene scene{.background = BackgroundColor(ticks)};
+    const render::Scene scene = pictures.Draw(game, runner.Fraction());
     try {
-      renderer->DrawTo(*window, scene);
+      renderer.DrawTo(window, scene);
     } catch (const render::RenderError& error) {
+      // One picture less; the next one may do.
       SDL_Log("%s", error.what());
     }
   }

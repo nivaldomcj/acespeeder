@@ -1,0 +1,150 @@
+#include "app/ScreenPictures.hpp"
+#include "game/MadeCourse.hpp"
+#include "render/MadeData.hpp"
+#include "render/TestGpu.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <format>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+using ace::app::ScreenName;
+using ace::app::ScreenPictures;
+using ace::game::Control;
+using ace::game::ControlSet;
+using ace::game::Game;
+using ace::game::RaceScreen;
+using ace::render::Scene;
+using ace::tests::MadeData;
+using ace::tests::TestGpu;
+
+namespace {
+
+  void Run(Game& game, int ticks, const ControlSet& held = {}) {
+    for (int i = 0; i < ticks; ++i) {
+      game.Advance(held);
+    }
+  }
+
+  // From the start to Practice on course 1-1, which the game then needs.
+  void GoToPractice(Game& game) {
+    Run(game, 1400);
+    Run(game, 1, {Control::BUTTON});
+    Run(game, 1, {Control::DOWN});
+    Run(game, 1, {Control::BUTTON});
+    Run(game, 100);
+  }
+
+}  // namespace
+
+TEST_CASE("the window's title names the screen and the choice") {
+  Game game(1);
+  CHECK(ScreenName(game) == "Opening, 45 s left (Enter skips)");
+  // Skipped: only its last 210 ticks are left.
+  Run(game, 100);
+  Run(game, 1, {Control::BUTTON});
+  CHECK(ScreenName(game) == "Opening, 7 s left (Enter skips)");
+  Run(game, 250);
+  CHECK(ScreenName(game) == "Title (press Enter)");
+  Run(game, 1, {Control::BUTTON});
+  CHECK(ScreenName(game) == "Menu: Racing, course 1-1");
+  Run(game, 1, {Control::DOWN, Control::RIGHT});
+  CHECK(ScreenName(game) == "Menu: Practice, course 1-2");
+  Run(game, 1, {Control::BUTTON});
+  Run(game, 100);
+  game.GiveCourse(ace::tests::RingCourse());
+  CHECK(ScreenName(game) == "Practice: course 1-2");
+}
+
+TEST_CASE("a race shows its course and its machine, from the ride's camera") {
+  const TestGpu gpu;
+  const MadeData data({
+      "sky1.x",
+      "ground1.x",
+      "title.x",
+      "titbar.x",
+      "machine1.x",
+      "shadow1.x",
+      "backfire.x",
+  });
+  ScreenPictures pictures(gpu.Get(), data.Path());
+  Game game(1);
+  GoToPractice(game);
+  REQUIRE(game.NeededCourse().has_value());
+  pictures.Prepare(ace::tests::RingCourse(), 0);
+  game.GiveCourse(ace::tests::RingCourse());
+  Run(game, 10);
+
+  const auto& ride = std::get<RaceScreen>(game.CurrentScreen()).Ride();
+  const Scene last = pictures.Draw(game, 1.0f);
+  CHECK(last.camera.position == ride.Camera().Now().position);
+  // The machine comes last: its shadow, itself and its flame.
+  REQUIRE(last.items.size() > 3);
+  CHECK(last.items.at(last.items.size() - 2).placement.position ==
+        ride.Machine().Now().position);
+
+  // Halfway between two ticks both are halfway.
+  const Scene half = pictures.Draw(game, 0.5f);
+  CHECK(half.camera.position == ride.Camera().At(0.5f).position);
+  CHECK(half.camera.position != last.camera.position);
+  CHECK(half.items.at(half.items.size() - 2).placement.position ==
+        ride.Machine().At(0.5f).position);
+}
+
+TEST_CASE("every screen has the picture and the name of its kind") {
+  const TestGpu gpu;
+  // Every machine: the attract mode picks one at random.
+  std::vector<std::string> names{
+      "sky1.x", "ground1.x", "title.x", "titbar.x", "backfire.x",
+  };
+  for (int machine = 1; machine <= 8; ++machine) {
+    names.push_back(std::format("machine{}.x", machine));
+    names.push_back(std::format("shadow{}.x", machine));
+  }
+  const MadeData data(names);
+  ScreenPictures pictures(gpu.Get(), data.Path());
+  Game game(1);
+  const auto run = [&](int ticks, const ControlSet& held = {}) {
+    for (int i = 0; i < ticks; ++i) {
+      game.Advance(held);
+      if (game.NeededCourse()) {
+        pictures.Prepare(ace::tests::RingCourse(), game.Setup().machine);
+        game.GiveCourse(ace::tests::RingCourse());
+      }
+    }
+  };
+  std::vector<ace::render::Color> colors;
+  const auto checkPlain = [&](std::string_view name) {
+    CHECK(ScreenName(game) == name);
+    const Scene scene = pictures.Draw(game, 0.5f);
+    CHECK(scene.items.empty());
+    // Not the color of any screen before it.
+    CHECK(std::ranges::find(colors, scene.background) == colors.end());
+    colors.push_back(scene.background);
+  };
+
+  checkPlain("Opening, 45 s left (Enter skips)");
+  run(1400);
+  checkPlain("Title (press Enter)");
+  // Left alone, the title goes to the course demo.
+  run(400);
+  CHECK(ScreenName(game) == "Course demo: course 1-1");
+  CHECK_FALSE(pictures.Draw(game, 0.5f).items.empty());
+  run(2050);
+  run(1, {Control::BUTTON});
+  run(1);
+  checkPlain("Menu: Racing, course 1-1");
+  run(1, {Control::BUTTON});
+  run(100);
+  for (int course = 1; course <= 6; ++course) {
+    CHECK(ScreenName(game) == std::format("Racing: course 1-{}", course));
+    CHECK_FALSE(pictures.Draw(game, 0.5f).items.empty());
+    run(1, {Control::BUTTON});
+    run(1);
+  }
+  checkPlain("Closing sequence, 54 s left");
+}

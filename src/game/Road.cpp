@@ -115,4 +115,20 @@ namespace ace::game {
     return middle + sideways * road.right + above * road.up;
   }
 
+  float AlongRoad(const Course& course, float position, float distance) {
+    // The last segment only closes the loop.
+    const auto last = static_cast<float>(course.segments.size() - 1);
+    // How long a segment is for the speed here, measured over a hundredth
+    // of it that stays inside it: the next one's road can start higher or
+    // lower.
+    constexpr float PART = 0.01f;
+    const float from =
+        std::min(position, std::floor(position) + 1.0f - 2.0f * PART);
+    const auto at = [&](float place) {
+      return PositionInWorld(course, PlaceOnRoad(place, ROAD_MIDDLE, 0.0f));
+    };
+    const float length = Length(at(from + PART) - at(from)) / PART;
+    return std::fmod(position + distance / std::max(length, 100.0f), last);
+  }
+
 }  // namespace ace::game

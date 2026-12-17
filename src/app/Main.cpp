@@ -5,20 +5,32 @@
 
 #include <SDL3/SDL_main.h>
 
+#include <exception>
 #include <memory>
+#include <string>
 
 using ace::app::App;
 
-SDL_AppResult SDL_AppInit(void** appState, int /*argc*/, char* /*argv*/[]) {
-  auto app = std::make_unique<App>();
-  if (!app->Start()) {
-    // Say why instead of closing silently (on a phone there is no log).
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "AceSpeeder", SDL_GetError(),
-                             nullptr);
+namespace {
+
+  // Says why instead of closing silently (on a phone there is no log).
+  SDL_AppResult Fail(const std::string& what, const std::exception& error) {
+    const std::string message = what + ": " + error.what() + ".";
+    SDL_Log("%s", message.c_str());
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "AceSpeeder",
+                             message.c_str(), nullptr);
     return SDL_APP_FAILURE;
   }
-  *appState = app.release();
-  return SDL_APP_CONTINUE;
+
+}  // namespace
+
+SDL_AppResult SDL_AppInit(void** appState, int /*argc*/, char* /*argv*/[]) {
+  try {
+    *appState = std::make_unique<App>().release();
+    return SDL_APP_CONTINUE;
+  } catch (const std::exception& error) {
+    return Fail("AceSpeeder cannot start", error);
+  }
 }
 
 SDL_AppResult SDL_AppEvent(void* appState, SDL_Event* event) {
@@ -26,7 +38,11 @@ SDL_AppResult SDL_AppEvent(void* appState, SDL_Event* event) {
 }
 
 SDL_AppResult SDL_AppIterate(void* appState) {
-  return static_cast<App*>(appState)->Iterate();
+  try {
+    return static_cast<App*>(appState)->Iterate();
+  } catch (const std::exception& error) {
+    return Fail("AceSpeeder has to stop", error);
+  }
 }
 
 void SDL_AppQuit(void* appState, SDL_AppResult /*result*/) {

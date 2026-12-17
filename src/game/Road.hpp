@@ -16,6 +16,12 @@ namespace ace::game {
   // The place in the world. Original: 0x4079c0.
   math::Vector3 PositionInWorld(const Course& course, const RoadPlace& place);
 
+  // How far along the course something is that was at position (segment +
+  // how far along it) and followed the middle of the road for a distance in
+  // world units, small against a segment's length. Past the end it goes on
+  // from the start.
+  float AlongRoad(const Course& course, float position, float distance);
+
   // Which way the road runs and leans at a place along it.
   // Original: 0x407d50.
   math::Orientation RoadOrientation(const Course& course,

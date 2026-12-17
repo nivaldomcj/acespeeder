@@ -32,6 +32,21 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "ACE_TESTS": "OFF" }
     },
     {
+      "name": "x86",
+      "displayName": "The simulation's tests for Intel Macs, to compare",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "x86_64",
+        "ACE_WERROR": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
       "name": "ios",
       "displayName": "iPhone and iPad: Xcode project",
       "generator": "Xcode",
@@ -53,6 +68,11 @@
     { "name": "dev", "configurePreset": "dev" },
     { "name": "asan", "configurePreset": "asan" },
     { "name": "release", "configurePreset": "release" },
+    {
+      "name": "x86",
+      "configurePreset": "x86",
+      "targets": ["ace_game_tests"]
+    },
     {
       "name": "ios-simulator",
       "configurePreset": "ios",

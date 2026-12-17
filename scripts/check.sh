@@ -112,6 +112,10 @@ step "rumdl" onFiles '*.md' -- $TOOLS/rumdl check --no-cache
 if [[ $mode == full ]]; then
   step "build (dev)" build dev
   step "tests (dev)" ctest --preset dev
+  if [[ $(uname -sm) == "Darwin arm64" ]] &&
+    arch -x86_64 /usr/bin/true 2>/dev/null; then
+    step "the same on another processor" scripts/compare-builds.sh
+  fi
   step "clang-tidy" tidy
   step "build (asan)" build asan
   step "tests (asan)" ctest --preset asan

@@ -3,6 +3,7 @@
 #include "assets/CourseFile.hpp"
 #include "assets/Files.hpp"
 #include "game/Road.hpp"
+#include "game/Ticks.hpp"
 #include "render/Effects.hpp"
 
 #include <algorithm>
@@ -150,23 +151,12 @@ namespace ace::viewer {
   void CourseView::Advance(float seconds) {
     // Units a second; a machine reaches about 2,000.
     constexpr float ROAD_SPEED = 3000.0f;
-    ticks += seconds * render::TICKS_PER_SECOND;
+    ticks += seconds * game::TICKS_PER_SECOND;
     Fly(seconds);
     if (!following) {
       return;
     }
-    const auto last = static_cast<float>(DrawnSegments(course));
-    // How long a segment is for the speed here, measured over a hundredth
-    // of it that doesn't reach past the last one.
-    constexpr float PART = 0.01f;
-    const float from = std::min(along, last - 2.0f * PART);
-    const auto at = [&](float place) {
-      return PositionInWorld(course,
-                             game::PlaceOnRoad(place, game::ROAD_MIDDLE, 0.0f));
-    };
-    const float length = Length(at(from + PART) - at(from)) / PART;
-    along += seconds * ROAD_SPEED / std::max(length, 100.0f);
-    along = std::fmod(along, last);
+    along = AlongRoad(course, along, seconds * ROAD_SPEED);
     FollowRoad();
   }
 

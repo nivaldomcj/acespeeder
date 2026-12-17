@@ -1,0 +1,32 @@
+#pragma once
+
+#include "game/Controls.hpp"
+#include "game/Course.hpp"
+#include "game/Fingerprint.hpp"
+#include "game/Motion.hpp"
+
+namespace ace::game {
+
+  // Stands in for the cars and the cameras until they are ported: a machine
+  // that follows the middle of the road at a steady speed, and a camera
+  // behind it.
+  class RoadRide {
+  public:
+    // Starts where the player's car does.
+    explicit RoadRide(const Course& course);
+
+    void Advance(const Course& course, const Controls& controls);
+
+    [[nodiscard]] const Motion& Machine() const;
+    [[nodiscard]] const Motion& Camera() const;
+    void AddTo(Fingerprint& fingerprint) const;
+
+  private:
+    // Segment + how far along it.
+    float along;
+    int view = 1;
+    Motion machine;
+    Motion camera;
+  };
+
+}  // namespace ace::game

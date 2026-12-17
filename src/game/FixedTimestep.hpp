@@ -17,6 +17,9 @@ namespace ace::game {
     // racing to catch up.
     int Advance(std::chrono::nanoseconds frameTime);
 
+    // How much of the next tick has gone by, from 0 to just under 1.
+    [[nodiscard]] float Fraction() const;
+
     // Forgets the time that has not made a whole tick yet.
     void Reset();
 

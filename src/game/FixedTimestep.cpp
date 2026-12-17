@@ -25,6 +25,11 @@ namespace ace::game {
     return static_cast<int>(ticks);
   }
 
+  float FixedTimestep::Fraction() const {
+    return static_cast<float>(pending.count()) /
+           static_cast<float>(tickLength.count());
+  }
+
   void FixedTimestep::Reset() {
     pending = std::chrono::nanoseconds{0};
   }

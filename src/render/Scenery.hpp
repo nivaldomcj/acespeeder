@@ -7,13 +7,6 @@
 
 namespace ace::render {
 
-  // The original's screens have a clock of their own, which what flickers
-  // and changes on them follows. It goes on by this much each tick.
-  constexpr float SCREEN_TIME_PER_TICK = 1.65f;
-
-  // The original's ticks are 33 ms long.
-  constexpr float TICKS_PER_SECOND = 1.0f / 0.033f;
-
   // Where the things beside and over the road stand. ticks is how long the
   // screen has been running, for what moves.
 

@@ -4,8 +4,8 @@
 #include "assets/Files.hpp"
 #include "assets/Model.hpp"
 #include "assets/TextureFiles.hpp"
+#include "game/Ticks.hpp"
 #include "render/Effects.hpp"
-#include "render/Scenery.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -88,7 +88,7 @@ namespace ace::viewer {
 
   void ModelView::Advance(float seconds) {
     constexpr float RADIANS_PER_SECOND = 0.7f;
-    ticks += seconds * render::TICKS_PER_SECOND;
+    ticks += seconds * game::TICKS_PER_SECOND;
     if (turning) {
       turn += RADIANS_PER_SECOND * seconds;
     }
