@@ -254,14 +254,14 @@ namespace ace::assets {
           .Add(gate.scale);
     }
 
-    out.Line("\n# model, position, sideways, height, scale");
+    out.Line("\n# model, position, sideways, turn, scale");
     out.Line("buildings").Add(static_cast<int>(course.buildings.size()));
     for (const Building& building : course.buildings) {
       out.Line("building")
           .Add(building.model)
           .Add(building.position)
           .Add(building.sideways)
-          .Add(building.height)
+          .Add(building.turn)
           .Add(building.scale);
     }
     // Without this line the file was cut short.
@@ -303,7 +303,7 @@ namespace ace::assets {
           .model = in.Int(),
           .position = in.Float(),
           .sideways = in.Float(),
-          .height = in.Float(),
+          .turn = in.Float(),
           .scale = in.Vector(),
       });
     }

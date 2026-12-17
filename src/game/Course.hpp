@@ -106,9 +106,10 @@ namespace ace::game {
     int model = 0;
     // Segment + how far along it.
     float position = 0.0f;
-    // World units from the road's middle and from its surface.
+    // World units from the road's middle. It stands at height 0.
     float sideways = 0.0f;
-    float height = 0.0f;
+    // How far it is turned about its own axis: 0.25 is a quarter turn.
+    float turn = 0.0f;
     math::Vector3 scale;
 
     bool operator==(const Building&) const = default;

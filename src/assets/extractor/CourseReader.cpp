@@ -229,7 +229,7 @@ namespace ace::assets::extractor {
           .model = x86.Argument<std::int16_t>(0),
           .position = x86.Argument<float>(1),
           .sideways = x86.Argument<float>(2),
-          .height = x86.Argument<float>(3),
+          .turn = x86.Argument<float>(3),
           .scale = ScaleArgument(x86, 4),
       });
     });

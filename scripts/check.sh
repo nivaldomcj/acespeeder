@@ -102,6 +102,11 @@ step "ruff format" onFiles '*.py' -- $TOOLS/ruff format --check
 step "ruff check" onFiles '*.py' -- $TOOLS/ruff check
 step "shfmt" onFiles "${SHELL_FILES[@]}" -- $TOOLS/shfmt -d
 step "shellcheck" onFiles "${SHELL_FILES[@]}" -- $TOOLS/shellcheck
+if [[ $mode == staged ]]; then
+  step "shaders" scripts/shaders.sh --check-staged
+else
+  step "shaders" scripts/shaders.sh --check
+fi
 step "rumdl" onFiles '*.md' -- $TOOLS/rumdl check --no-cache
 
 if [[ $mode == full ]]; then

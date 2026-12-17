@@ -41,6 +41,7 @@ Procedures in `.claude/skills/`: Claude Code loads them; other agents read the `
 
 - `port-function`: port one function of the original: decompile it with REA, rewrite it as clean C++20, test it.
 - `feel-check`: compare how the port plays with the original, on the measured feel list.
+- `gpu-shaders`: write or change a shader or a pipeline for SDL3's GPU API.
 - `git-commit`: a Conventional Commits commit on the task branch, when the maintainer says so.
 - `verification-before-completion`: no claim that something is done, fixed or passing without fresh evidence.
 - `systematic-debugging`: root cause before any fix; stop and ask after three failed fixes.

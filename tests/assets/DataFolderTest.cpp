@@ -7,6 +7,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <filesystem>
+#include <format>
 #include <string>
 #include <string_view>
 
@@ -42,7 +43,8 @@ TEST_CASE("the game opens only a finished data folder of its own version") {
   CHECK(DataFolder(folder).Path() == folder);
 
   SECTION("another version") {
-    Replace(manifest, "version 1", "version 999");
+    Replace(manifest, std::format("version {}", DataFolder::VERSION),
+            "version 999");
     CHECK_THROWS_WITH(DataFolder(folder), ContainsSubstring("version"));
   }
   SECTION("another installer") {

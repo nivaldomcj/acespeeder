@@ -30,6 +30,30 @@ cmake --build --preset dev --target data
 
 The iOS app does not carry the data yet, so for now it only shows that message and stops, on a device and in the simulator.
 
+## Looking at models and courses
+
+`ace_viewer` is a development program that shows the game's models and courses; it is not part of the player's build. It needs the data folder above.
+
+```sh
+build/dev/ace_viewer                  # the models, one at a time
+build/dev/ace_viewer 1-1              # a course
+build/dev/ace_viewer 1-1 --along 2.5 --picture view.png
+```
+
+In the window, left and right go to the next model or course, M and C switch between models and courses, and dragging turns the view. In a course, F follows the road or stops, W, A, S, D, Q and E fly, and Shift flies faster. `--picture` writes a picture without opening a window; `--help` lists the rest, such as the exact camera and machine for a comparison with the original.
+
+## Shaders
+
+The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs two tools that nothing else does: `brew install glslang spirv-cross`.
+
+To see the Vulkan version on a Mac (`brew install molten-vk vulkan-loader`):
+
+```sh
+SDL_GPU_DRIVER=vulkan SDL_VULKAN_LIBRARY=/opt/homebrew/lib/libvulkan.dylib \
+  VK_ICD_FILENAMES=/opt/homebrew/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json \
+  build/dev/ace_viewer 1-1
+```
+
 ## Setup
 
 You need macOS with the latest Xcode, CMake, Ninja and [uv](https://docs.astral.sh/uv/). Then, once per clone:

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "assets/Color.hpp"
 #include "math/Vector3.hpp"
 
 #include <array>
@@ -14,7 +15,8 @@ namespace ace::assets {
   struct ModelCorner {
     math::Vector3 position;
     math::Vector3 normal;
-    // The place in the texture: from its left and top edges, 1 is its size.
+    // The place in the texture, where 1 is its size: u from its left edge,
+    // v from its bottom one (but see docs/formats.md for the effects).
     float u = 0.0f;
     float v = 0.0f;
 
@@ -30,20 +32,12 @@ namespace ace::assets {
     bool operator==(const ModelTriangle&) const = default;
   };
 
-  struct ModelColor {
-    float red = 0.0f;
-    float green = 0.0f;
-    float blue = 0.0f;
-
-    bool operator==(const ModelColor&) const = default;
-  };
-
   struct ModelMaterial {
-    ModelColor color;
+    Color color;
     // How sharp the highlight is.
     float power = 0.0f;
-    ModelColor specular;
-    ModelColor emissive;
+    Color specular;
+    Color emissive;
     // The texture's file name, empty for none. Five of the game's models
     // name one that the game doesn't have.
     std::string texture;

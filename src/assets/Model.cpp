@@ -100,38 +100,6 @@ namespace ace::assets {
     // The places of each face's corners in a list.
     using Faces = std::vector<std::vector<std::size_t>>;
 
-    // True if a fan of triangles from this corner, with the polygon's
-    // others in order, has one that faces away from the whole polygon.
-    bool FanFolds(const std::vector<ModelCorner>& polygon, std::size_t start,
-                  const Vector3& facing) {
-      const auto at = [&](std::size_t i) -> const Vector3& {
-        return polygon.at((start + i) % polygon.size()).position;
-      };
-      for (std::size_t i = 1; i + 1 < polygon.size(); ++i) {
-        if (Dot(Cross(at(i) - at(0), at(i + 1) - at(0)), facing) < 0.0f) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    // The corner that splits the polygon into a fan of triangles: the first
-    // one unless its fan folds, which a corner pointing inwards can cause.
-    std::size_t FanStart(const std::vector<ModelCorner>& polygon) {
-      Vector3 facing;
-      const Vector3& first = polygon.front().position;
-      for (std::size_t i = 1; i + 1 < polygon.size(); ++i) {
-        facing = facing + Cross(polygon.at(i).position - first,
-                                polygon.at(i + 1).position - first);
-      }
-      for (std::size_t start = 0; start < polygon.size(); ++start) {
-        if (!FanFolds(polygon, start, facing)) {
-          return start;
-        }
-      }
-      return 0;
-    }
-
     class ModelReader {
     public:
       ModelReader(std::string_view text, std::string_view fileName)
@@ -183,7 +151,7 @@ namespace ace::assets {
         }
       }
 
-      ModelColor ReadColor() {
+      Color ReadColor() {
         const float red = words.TakeFloat();
         const float green = words.TakeFloat();
         const float blue = words.TakeFloat();
@@ -350,9 +318,8 @@ namespace ace::assets {
               .v = v,
           });
         }
-        std::ranges::rotate(
-            polygon,
-            polygon.begin() + static_cast<std::ptrdiff_t>(FanStart(polygon)));
+        // All triangles share the first corner, as the original draws them,
+        // even where a corner points inwards (docs/formats.md).
         for (std::size_t i = 1; i + 1 < polygon.size(); ++i) {
           model.triangles.push_back({
               .corners = {polygon.front(), polygon.at(i), polygon.at(i + 1)},

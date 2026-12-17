@@ -84,7 +84,7 @@ namespace {
         .model = 5,
         .position = 0.1f,
         .sideways = -1200.0f,
-        .height = 10.0f,
+        .turn = 0.6f,
         .scale = {.x = 6.0f, .y = 7.0f, .z = 8.0f},
     });
     return course;

@@ -19,6 +19,7 @@ include(cmake/Dependencies.cmake)
 
 # Math that gives the same bits on every platform.
 add_library(ace_math STATIC
+  src/math/Orientation.cpp
   src/math/Trigonometry.cpp
 )
 target_include_directories(ace_math PUBLIC src)
@@ -27,6 +28,7 @@ target_link_libraries(ace_math PRIVATE ace_options)
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
   src/game/FixedTimestep.cpp
+  src/game/Road.cpp
 )
 target_include_directories(ace_game PUBLIC src)
 target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
@@ -45,6 +47,24 @@ add_library(ace_assets STATIC
   src/assets/TextureFiles.cpp
 )
 target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
+
+# Draws the game's models, courses and effects on the graphics processor.
+# Besides the programs, only this sees SDL.
+add_library(ace_render STATIC
+  src/render/CourseMesh.cpp
+  src/render/DrawnCourse.cpp
+  src/render/DrawnModel.cpp
+  src/render/Effects.cpp
+  src/render/Gpu.cpp
+  src/render/ModelCache.cpp
+  src/render/ModelLook.cpp
+  src/render/Renderer.cpp
+  src/render/Scenery.cpp
+)
+target_link_libraries(ace_render
+  PUBLIC ace_assets SDL3::SDL3
+  PRIVATE ace_options
+)
 
 # Makes the data folder from the player's installer, while the game is
 # built. It runs on the machine that builds, so a build for a phone has no
@@ -79,11 +99,25 @@ endif()
 add_executable(acespeeder
   src/app/App.cpp
   src/app/Main.cpp
+  src/platform/DataPlace.cpp
 )
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
 target_link_libraries(acespeeder
-  PRIVATE ace_game ace_assets ace_options SDL3::SDL3
+  PRIVATE ace_render ace_options
 )
+
+# For development: shows the game's models and courses. Not part of what
+# the player builds (docs/dev.md).
+if(NOT IOS AND NOT ANDROID)
+  add_executable(ace_viewer
+    src/platform/DataPlace.cpp
+    src/viewer/CourseView.cpp
+    src/viewer/Main.cpp
+    src/viewer/ModelView.cpp
+    src/viewer/Options.cpp
+  )
+  target_link_libraries(ace_viewer PRIVATE ace_render ace_options)
+endif()
 
 if(IOS)
   # Your Apple team ID, to run on an iPhone or iPad. Set it in your
@@ -122,9 +156,21 @@ if(ACE_TESTS)
     tests/assets/extractor/InstallerTest.cpp
     tests/assets/extractor/Sha256Test.cpp
     tests/assets/extractor/X86InterpreterTest.cpp
+    tests/DifferencesTest.cpp
     tests/game/FixedTimestepTest.cpp
+    tests/game/RoadTest.cpp
+    tests/math/OrientationTest.cpp
     tests/math/TrigonometryTest.cpp
     tests/math/Vector3Test.cpp
+    tests/render/CourseMeshTest.cpp
+    tests/render/DrawnCourseTest.cpp
+    tests/render/DrawnModelTest.cpp
+    tests/render/EffectsTest.cpp
+    tests/render/ModelLookTest.cpp
+    tests/render/RendererTest.cpp
+    tests/render/SceneryTest.cpp
+    tests/viewer/OptionsTest.cpp
+    src/viewer/Options.cpp
   )
   target_include_directories(ace_tests PRIVATE tests)
   # Where the tests look for the player's copy; they skip without it.
@@ -132,7 +178,7 @@ if(ACE_TESTS)
     PRIVATE ACE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
   )
   target_link_libraries(ace_tests
-    PRIVATE ace_extractor ace_options Catch2::Catch2WithMain
+    PRIVATE ace_extractor ace_render ace_options Catch2::Catch2WithMain
   )
   include(Catch)
   catch_discover_tests(ace_tests)

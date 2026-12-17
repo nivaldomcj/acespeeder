@@ -1,0 +1,68 @@
+#pragma once
+
+#include "game/Course.hpp"
+#include "render/CourseMesh.hpp"
+#include "render/ModelCache.hpp"
+#include "render/Renderer.hpp"
+#include "render/Scene.hpp"
+#include "render/Scenery.hpp"
+
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace ace::render {
+
+  // A course with everything that belongs to it, ready to be drawn. The Gpu
+  // and the models must outlive it.
+  class DrawnCourse {
+  public:
+    DrawnCourse(const Gpu& gpu, const game::Course& course, ModelCache& models,
+                std::vector<Searchlight> searchlights = {},
+                std::span<const TintedStretch> tinted = {});
+
+    // Makes a scene of what there is around a viewer. ticks is how long the
+    // course has been shown. The camera's place and direction are the
+    // caller's; the scene's are set for a race.
+    // What is too far away is left out, always measured from the viewer; the
+    // original measures scenery and searchlights from the player's machine.
+    [[nodiscard]] Scene MakeScene(const math::Vector3& viewer,
+                                  const math::Orientation& orientation,
+                                  float ticks) const;
+
+    // Adds the searchlights, which shine over everything else.
+    void AddSearchlights(Scene& scene, float ticks) const;
+
+  private:
+    struct Piece {
+      std::optional<Mesh> textured;
+      std::optional<Mesh> plain;
+      // How far it can be seen.
+      math::Vector3 middle;
+      float radius = 0.0f;
+    };
+    struct StandingGate {
+      const DrawnModel* model = nullptr;
+      game::Gate gate;
+    };
+    struct Standing {
+      const DrawnModel* model = nullptr;
+      Placement placement;
+    };
+
+    ModelCache* models;
+    game::Course course;
+    std::vector<Searchlight> searchlights;
+    Light light;
+    const DrawnModel* sky = nullptr;
+    const DrawnModel* ground = nullptr;
+    const Texture* roadTexture = nullptr;
+    std::vector<Piece> road;
+    std::vector<StandingGate> gates;
+    std::vector<Standing> buildings;
+    std::vector<Standing> startSign;
+    std::optional<Mesh> pads;
+    const Texture* padTexture = nullptr;
+  };
+
+}  // namespace ace::render

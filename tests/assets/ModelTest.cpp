@@ -15,9 +15,9 @@
 #include <string_view>
 #include <vector>
 
+using ace::assets::Color;
 using ace::assets::DataError;
 using ace::assets::Model;
-using ace::assets::ModelColor;
 using ace::assets::ModelCorner;
 using ace::assets::ModelMaterial;
 using ace::assets::ModelTriangle;
@@ -168,7 +168,7 @@ Mesh Thing {
       Add(vector.y);
       Add(vector.z);
     }
-    void Add(const ModelColor& color) {
+    void Add(const Color& color) {
       Add(color.red);
       Add(color.green);
       Add(color.blue);
@@ -224,20 +224,27 @@ TEST_CASE("a model is read as materials and triangles") {
                                  });
 }
 
-TEST_CASE("a face with a corner pointing inwards is split without folding") {
+TEST_CASE("a face's triangles share its first corner") {
   const Model model = ReadModel(SMALL_MODEL, "small.x");
-  // The arrow head's 2 triangles and the last shape's 3 all start at corner
-  // 5: from an earlier corner, one would lie outside its face, the wrong
-  // way round. It is the last one for the shape of 5 corners.
-  for (const std::size_t i : {2U, 3U, 5U, 6U, 7U}) {
+  // The shape of 5 corners: 0, 1, 5, 7 and 6.
+  const std::array<Vector3, 5> shape{
+      {
+          {},
+          {.y = 1.0f},
+          {.x = 3.0f, .y = 3.0f},
+          {.x = 6.0f},
+          {.x = 3.0f, .y = 1.0f},
+      },
+  };
+  for (std::size_t i = 0; i < 3; ++i) {
     INFO("triangle " << i);
-    const auto& corners = model.triangles.at(i).corners;
-    CHECK(corners.at(0).position == Vector3{.x = 3.0f, .y = 3.0f});
-    CHECK(Cross(corners.at(1).position - corners.at(0).position,
-                corners.at(2).position - corners.at(0).position)
-              .z < 0.0f);
-    CHECK(model.triangles.at(i).material == (i < 4 ? 0 : 1));
+    const ModelTriangle& triangle = model.triangles.at(5 + i);
+    CHECK(triangle.corners.at(0).position == shape.at(0));
+    CHECK(triangle.corners.at(1).position == shape.at(i + 1));
+    CHECK(triangle.corners.at(2).position == shape.at(i + 2));
+    CHECK(triangle.material == 1);
   }
+  CHECK(model.triangles.at(4).material == 0);
 }
 
 TEST_CASE("how a model's text is laid out doesn't matter") {
@@ -327,5 +334,5 @@ TEST_CASE("all 57 models of the game are read") {
   CHECK(materials == 78);
   // The same values a separate reader, written in Python, finds.
   CHECK(Sha256(all.Bytes()) ==
-        "d0693a83e50143013e6785655d36c8150d9e92b433a880f4013f76cd6cb4b4ea");
+        "dfd04b06dc02eb94b6b4821ee14065033e4c5dd7f81163a30ad70167fc56cdcb");
 }

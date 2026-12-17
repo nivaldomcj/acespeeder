@@ -145,7 +145,7 @@ TEST_CASE("the scenery is what the original's code asks for") {
       CHECK(building.model == static_cast<std::int16_t>(words.at(0)));
       CHECK(building.position == real(1));
       CHECK(building.sideways == real(2));
-      CHECK(building.height == real(3));
+      CHECK(building.turn == real(3));
       CHECK(building.scale == ace::math::Vector3{real(4), real(5), real(6)});
     }
   }

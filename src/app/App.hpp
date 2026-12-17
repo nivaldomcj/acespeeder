@@ -2,11 +2,12 @@
 
 #include "assets/DataFolder.hpp"
 #include "game/FixedTimestep.hpp"
+#include "render/Gpu.hpp"
+#include "render/Renderer.hpp"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
-#include <memory>
 #include <optional>
 
 namespace ace::app {
@@ -28,27 +29,15 @@ namespace ace::app {
     SDL_AppResult Iterate();
 
   private:
-    struct DestroyWindow {
-      void operator()(SDL_Window* handle) const;
-    };
-    struct DestroyDevice {
-      void operator()(SDL_GPUDevice* handle) const;
-    };
-    struct ReleaseWindow {
-      SDL_GPUDevice* device = nullptr;
-      void operator()(SDL_Window* handle) const;
-    };
-
     bool OpenData();
     void Draw();
 
     std::optional<assets::DataFolder> data;
 
-    // Destroyed in reverse order: the window's claim is released first,
-    // then the device, then the window.
-    std::unique_ptr<SDL_Window, DestroyWindow> window;
-    std::unique_ptr<SDL_GPUDevice, DestroyDevice> device;
-    std::unique_ptr<SDL_Window, ReleaseWindow> claimedWindow;
+    // Destroyed in reverse order.
+    std::optional<render::Gpu> gpu;
+    std::optional<render::GpuWindow> window;
+    std::optional<render::Renderer> renderer;
 
     game::FixedTimestep timestep;
     std::uint64_t lastFrameNs = 0;
