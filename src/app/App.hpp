@@ -1,11 +1,13 @@
 #pragma once
 
+#include "assets/DataFolder.hpp"
 #include "game/FixedTimestep.hpp"
 
 #include <SDL3/SDL.h>
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 
 namespace ace::app {
 
@@ -16,8 +18,8 @@ namespace ace::app {
   public:
     App();
 
-    // Opens the window and the GPU device. Logs and returns false on
-    // failure.
+    // Opens the game's data, the window and the GPU device. On failure it
+    // logs, leaves the reason in SDL_GetError and returns false.
     bool Start();
 
     SDL_AppResult HandleEvent(const SDL_Event& event);
@@ -37,7 +39,10 @@ namespace ace::app {
       void operator()(SDL_Window* handle) const;
     };
 
+    bool OpenData();
     void Draw();
+
+    std::optional<assets::DataFolder> data;
 
     // Destroyed in reverse order: the window's claim is released first,
     // then the device, then the window.

@@ -10,7 +10,13 @@ This repository holds only our own code and notes. It contains no part of the or
 
 ## Building
 
-See [docs/dev.md](docs/dev.md).
+On a Mac with Xcode, CMake and Ninja, put your copy of the installer at `originals/acespeeder.exe` and run:
+
+```sh
+./build.sh
+```
+
+It leaves the game in `build/AceSpeeder/`. The other platforms come later. To work on the code, see [docs/dev.md](docs/dev.md).
 
 ## License
 

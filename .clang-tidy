@@ -23,6 +23,8 @@ Checks: >
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*/(src|tests)/.*'
 CheckOptions:
+  # Catch2's checks are macros full of branches; count only our own.
+  readability-function-cognitive-complexity.IgnoreMacros: true
   # Uppercase only where it matters (L, not 1); 0.5f stays lowercase.
   readability-uppercase-literal-suffix.NewSuffixes: 'L;LL;UL;ULL'
   readability-identifier-naming.NamespaceCase: lower_case

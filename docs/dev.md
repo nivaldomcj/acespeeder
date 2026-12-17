@@ -12,7 +12,23 @@ To study the original, unpack the installer into the git-ignored `extracted/` fo
 cabextract -d extracted/acespeeder originals/acespeeder.exe
 ```
 
-It prints `can't find package.cab`, which is harmless (see `docs/formats.md`). The game's own build will read the installer with our own extractor; cabextract is only for this.
+It prints `can't find package.cab`, which is harmless (see `docs/formats.md`). The game's build reads the installer with our own extractor (below); cabextract is only for this.
+
+## The player's build
+
+`./build.sh` makes the whole game on a Mac: it compiles the release build, runs the extractor on `originals/acespeeder.exe` (or the installer you name) and leaves the program and its data in `build/AceSpeeder/`. It then offers Arial Black, the font of the game's text: it uses `originals/arialb32.exe`, the file given with `--font`, or a download of Microsoft's package, shows its license and adds the font only if you type `yes`.
+
+## The game's data
+
+`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. The game looks for `data/` next to the program and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently.
+
+For a development build, make the folder once:
+
+```sh
+cmake --build --preset dev --target data
+```
+
+The iOS app does not carry the data yet, so for now it only shows that message and stops, on a device and in the simulator.
 
 ## Setup
 
@@ -47,7 +63,7 @@ build/dev/acespeeder
 ctest --preset dev
 ```
 
-For iOS, `cmake --preset ios`, then `cmake --build --preset ios-simulator` or `--preset ios-device` (unsigned: it only checks that the code builds). The simulator cannot run the game: SDL's Metal renderer needs a GPU of Apple's "Apple3" family or newer (iPhone 6s and later), which the simulator does not report, so the app shows that error and stops.
+For iOS, `cmake --preset ios`, then `cmake --build --preset ios-simulator` or `--preset ios-device` (unsigned: it only checks that the code builds). The simulator cannot run the game: SDL's Metal renderer needs a GPU of Apple's "Apple3" family or newer (iPhone 6s and later), which the simulator does not report.
 
 To run on your iPhone or iPad, give CMake your Apple team ID (Xcode, Settings, Accounts) in a `CMakeUserPresets.json` at the repository root. The file is git-ignored, so the ID never enters the repository:
 
@@ -65,5 +81,7 @@ To run on your iPhone or iPad, give CMake your Apple team ID (Xcode, Settings, A
 ```
 
 Then `cmake --preset ios-mine`, open `build/ios-mine/AceSpeeder.xcodeproj`, pick your device and run. Don't choose the team in Xcode itself: CMake rewrites the project and would drop it.
+
+Tests that need your copy of the game, or our local notes taken from it, are skipped when those files are not there.
 
 CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmake/Dependencies.cmake`), into `.cache/downloads`; every build folder reuses them, and builds work offline after that.

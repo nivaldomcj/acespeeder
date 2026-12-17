@@ -1,7 +1,11 @@
 #include "app/App.hpp"
 
+#include "assets/DataError.hpp"
+
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <string>
 
 namespace ace::app {
 
@@ -52,7 +56,30 @@ namespace ace::app {
 
   App::App() : timestep(TICK_LENGTH, MAX_TICKS_PER_FRAME) {}
 
+  // The data folder is next to the program; on iOS, inside the app.
+  bool App::OpenData() {
+    const char* const base = SDL_GetBasePath();
+    if (base == nullptr) {
+      return false;
+    }
+    try {
+      // SDL's paths are UTF-8 everywhere; a plain string would be read in
+      // the system's own encoding on Windows.
+      const std::string folder = std::string(base) + "data";
+      data.emplace(
+          std::filesystem::path(std::u8string(folder.begin(), folder.end())));
+    } catch (const assets::DataError& error) {
+      SDL_SetError("AceSpeeder cannot start: %s.", error.what());
+      return false;
+    }
+    return true;
+  }
+
   bool App::Start() {
+    if (!OpenData()) {
+      SDL_Log("%s", SDL_GetError());
+      return false;
+    }
     if (!SDL_Init(SDL_INIT_VIDEO)) {
       SDL_Log("SDL_Init failed: %s", SDL_GetError());
       return false;

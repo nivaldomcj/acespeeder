@@ -17,12 +17,59 @@ option(ACE_TESTS "Build the tests" ON)
 include(cmake/ProjectOptions.cmake)
 include(cmake/Dependencies.cmake)
 
+# Math that gives the same bits on every platform.
+add_library(ace_math STATIC
+  src/math/Trigonometry.cpp
+)
+target_include_directories(ace_math PUBLIC src)
+target_link_libraries(ace_math PRIVATE ace_options)
+
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
   src/game/FixedTimestep.cpp
 )
 target_include_directories(ace_game PUBLIC src)
-target_link_libraries(ace_game PRIVATE ace_options)
+target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
+
+# The data folder the game reads: courses, texts and its manifest.
+add_library(ace_assets STATIC
+  src/assets/ByteReader.cpp
+  src/assets/CourseFile.cpp
+  src/assets/DataFolder.cpp
+  src/assets/Files.cpp
+  src/assets/GameText.cpp
+  src/assets/TextLines.cpp
+)
+target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
+
+# Makes the data folder from the player's installer, while the game is
+# built. It runs on the machine that builds, so a build for a phone has no
+# use for it.
+if(NOT IOS AND NOT ANDROID)
+  add_library(ace_extractor STATIC
+    src/assets/extractor/Cabinet.cpp
+    src/assets/extractor/CourseReader.cpp
+    src/assets/extractor/FontPackage.cpp
+    src/assets/extractor/Installer.cpp
+    src/assets/extractor/LzxDecoder.cpp
+    src/assets/extractor/ProgramMemory.cpp
+    src/assets/extractor/Sha256.cpp
+    src/assets/extractor/TextReader.cpp
+    src/assets/extractor/X86Interpreter.cpp
+  )
+  target_link_libraries(ace_extractor PUBLIC ace_assets PRIVATE ace_options)
+
+  add_executable(ace_extract src/assets/extractor/Main.cpp)
+  target_link_libraries(ace_extract PRIVATE ace_extractor ace_options)
+
+  # cmake --build --preset dev --target data: the data folder next to the
+  # game, from the player's copy in originals/.
+  add_custom_target(data
+    COMMAND ace_extract ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe
+      $<TARGET_FILE_DIR:acespeeder>/data
+    VERBATIM
+  )
+endif()
 
 # The application: window, GPU, input and the main loop, on SDL3.
 add_executable(acespeeder
@@ -30,7 +77,9 @@ add_executable(acespeeder
   src/app/Main.cpp
 )
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
-target_link_libraries(acespeeder PRIVATE ace_game ace_options SDL3::SDL3)
+target_link_libraries(acespeeder
+  PRIVATE ace_game ace_assets ace_options SDL3::SDL3
+)
 
 if(IOS)
   # Your Apple team ID, to run on an iPhone or iPad. Set it in your
@@ -58,11 +107,34 @@ endif()
 if(ACE_TESTS)
   enable_testing()
   add_executable(ace_tests
+    tests/assets/CourseFileTest.cpp
+    tests/assets/DataFolderTest.cpp
+    tests/assets/GameTextTest.cpp
+    tests/assets/extractor/CabinetTest.cpp
+    tests/assets/extractor/CourseReaderTest.cpp
+    tests/assets/extractor/InstallerTest.cpp
+    tests/assets/extractor/Sha256Test.cpp
+    tests/assets/extractor/X86InterpreterTest.cpp
     tests/game/FixedTimestepTest.cpp
+    tests/math/TrigonometryTest.cpp
+  )
+  target_include_directories(ace_tests PRIVATE tests)
+  # Where the tests look for the player's copy; they skip without it.
+  target_compile_definitions(ace_tests
+    PRIVATE ACE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
   )
   target_link_libraries(ace_tests
-    PRIVATE ace_game ace_options Catch2::Catch2WithMain
+    PRIVATE ace_extractor ace_options Catch2::Catch2WithMain
   )
   include(Catch)
   catch_discover_tests(ace_tests)
+  # The command line itself, on the player's copy when it is there.
+  if(EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
+    add_test(NAME "ace_extract lists the installer's files"
+      COMMAND ace_extract --list ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe
+    )
+    set_tests_properties("ace_extract lists the installer's files" PROPERTIES
+      PASS_REGULAR_EXPRESSION "331776  AceSpeeder_window.exe"
+    )
+  endif()
 endif()
