@@ -1,3 +1,4 @@
+#include "Replaced.hpp"
 #include "assets/CourseFile.hpp"
 #include "assets/DataError.hpp"
 #include "assets/TextLines.hpp"
@@ -17,6 +18,7 @@ using ace::assets::TextLines;
 using ace::assets::ToText;
 using ace::assets::WriteCourse;
 using ace::game::Course;
+using ace::tests::Replaced;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
@@ -86,13 +88,6 @@ namespace {
         .scale = {.x = 6.0f, .y = 7.0f, .z = 8.0f},
     });
     return course;
-  }
-
-  std::string Replaced(std::string text, std::string_view from,
-                       std::string_view to) {
-    const std::size_t at = text.find(from);
-    REQUIRE(at != std::string::npos);
-    return text.replace(at, from.size(), to);
   }
 
 }  // namespace

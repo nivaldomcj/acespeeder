@@ -18,7 +18,7 @@ Static, from the 205 files extracted by cabextract (2026-12-15). Each format get
 | Files | Format |
 |---|---|
 | 57 `.x` models | DirectX text format: 36 version 3.2 (`xof 0302txt 0064`), 21 version 3.3 (`xof 0303txt 0032`) |
-| 84 `.bmp` textures and pictures | Windows BMP, 40-byte header, 24 bits per pixel, uncompressed, bottom-up; from 8 x 8 to 420 x 180 pixels (see Pictures below) |
+| 84 `.bmp` textures and pictures | Windows BMP, 40-byte header, 24 bits per pixel, uncompressed, bottom-up; one has an unused palette before its pixels, so a loader has to use the offset in the header; from 8 x 8 to 420 x 180 pixels (see Pictures below) |
 | 36 `.dat` replays | text with LF line ends (see Replays below) |
 | 12 `.wav` effects | PCM, mono, 22,050 Hz: 11 of 8 bits, 1 of 16 bits (see Sounds below) |
 | 8 `.mid` tunes | Standard MIDI files, 480 ticks per quarter note: 5 of type 1 (18 tracks), 3 of type 0 (see Music below) |
@@ -66,7 +66,8 @@ Static, from `AceSpeeder_window.exe` (the code that sets up a race and its calle
 Static, from the 57 `.x` files (a tokenizer that parses each one and checks every count it declares) and from how the program loads them, 2026-12-15.
 
 - Each file is DirectX text format and holds exactly one mesh, with normals, texture coordinates and a material list; 21 also have face wraps, all off. Version 3.2 files end lines in CRLF, version 3.3 files in LF. Every declared count matches what follows. One file defines a material at the top level and refers to it by name.
-- Faces are polygons with 3 to 8 corners, mostly triangles and quads, so a loader has to split them into triangles.
+- Faces are polygons with 3 to 8 corners, mostly triangles and quads, so a loader has to split them into triangles. Many are not quite flat, and 28, on five models, have a corner pointing inwards. On six of those, on four models, a fan of triangles from the first corner folds over itself, and one from another corner doesn't (2026-12-17). How Retained Mode split them is not checked yet.
+- The material list gives one material for each face, or, in 11 files, a single one that counts for every face (2026-12-17).
 - Materials name their textures by file name: 69 references to 63 names, all BMP; every one that ships is a power-of-two size. The program gives Retained Mode no texture callback, so it loads them from the game folder by name. Five models name a texture that doesn't ship. Three are effect models whose faces the game reads and textures itself; one is loaded through Retained Mode without it (how it looks then is not checked yet); the fifth is the unused model below.
 - One model is never named by the program and seems unused.
 - A loader needs the mesh, normals, texture coordinates, material list, materials, texture names and material references; it can skip the template declarations, the header and the face wraps.

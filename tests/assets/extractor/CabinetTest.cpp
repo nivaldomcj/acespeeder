@@ -1,3 +1,4 @@
+#include "MadeBytes.hpp"
 #include "assets/DataError.hpp"
 #include "assets/extractor/Cabinet.hpp"
 #include "assets/extractor/MadeCabinets.hpp"
@@ -13,6 +14,8 @@
 
 using ace::assets::DataError;
 using ace::assets::extractor::Cabinet;
+using ace::tests::Add16;
+using ace::tests::Add32;
 
 namespace {
 
@@ -26,16 +29,6 @@ namespace {
           static_cast<std::uint8_t>(std::stoul(digits, nullptr, 16)));
     }
     return bytes;
-  }
-
-  void Add16(Content& bytes, std::uint32_t value) {
-    bytes.push_back(static_cast<std::uint8_t>(value));
-    bytes.push_back(static_cast<std::uint8_t>(value >> 8U));
-  }
-
-  void Add32(Content& bytes, std::uint32_t value) {
-    Add16(bytes, value & 0xFFFFU);
-    Add16(bytes, value >> 16U);
   }
 
   void AddText(Content& bytes, std::string_view text) {

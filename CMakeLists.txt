@@ -31,14 +31,18 @@ add_library(ace_game STATIC
 target_include_directories(ace_game PUBLIC src)
 target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
 
-# The data folder the game reads: courses, texts and its manifest.
+# The data folder the game reads: models, pictures, courses, texts and its
+# manifest.
 add_library(ace_assets STATIC
   src/assets/ByteReader.cpp
   src/assets/CourseFile.cpp
   src/assets/DataFolder.cpp
   src/assets/Files.cpp
   src/assets/GameText.cpp
+  src/assets/Model.cpp
+  src/assets/Picture.cpp
   src/assets/TextLines.cpp
+  src/assets/TextureFiles.cpp
 )
 target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 
@@ -110,6 +114,9 @@ if(ACE_TESTS)
     tests/assets/CourseFileTest.cpp
     tests/assets/DataFolderTest.cpp
     tests/assets/GameTextTest.cpp
+    tests/assets/ModelTest.cpp
+    tests/assets/PictureTest.cpp
+    tests/assets/TextureFilesTest.cpp
     tests/assets/extractor/CabinetTest.cpp
     tests/assets/extractor/CourseReaderTest.cpp
     tests/assets/extractor/InstallerTest.cpp
@@ -117,6 +124,7 @@ if(ACE_TESTS)
     tests/assets/extractor/X86InterpreterTest.cpp
     tests/game/FixedTimestepTest.cpp
     tests/math/TrigonometryTest.cpp
+    tests/math/Vector3Test.cpp
   )
   target_include_directories(ace_tests PRIVATE tests)
   # Where the tests look for the player's copy; they skip without it.

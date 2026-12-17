@@ -1,13 +1,16 @@
 #pragma once
 
 #include "assets/Files.hpp"
+#include "assets/extractor/Cabinet.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <map>
 #include <random>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -30,6 +33,24 @@ namespace ace::tests {
   }
 
   constexpr std::string_view INSTALLER = "originals/acespeeder.exe";
+
+  // The game's files with this ending, by name. The test is skipped without
+  // the player's copy.
+  inline std::map<std::string, std::vector<std::uint8_t>> GameFiles(
+      std::string_view ending) {
+    using assets::extractor::Cabinet;
+    const std::vector<std::uint8_t> installer = LocalFile(INSTALLER);
+    const Cabinet cabinet = Cabinet::FindIn(installer);
+    const std::vector<std::uint8_t> unpacked = cabinet.Unpack();
+    std::map<std::string, std::vector<std::uint8_t>> files;
+    for (const Cabinet::File& file : cabinet.Files()) {
+      if (file.name.ends_with(ending)) {
+        const auto content = file.In(unpacked);
+        files.emplace(file.name, std::vector(content.begin(), content.end()));
+      }
+    }
+    return files;
+  }
 
   // A new folder for one test, removed with everything in it at the end.
   // Its name is unique: two runs of the tests can overlap.
