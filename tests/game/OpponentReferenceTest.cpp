@@ -27,6 +27,7 @@ using ace::game::Controls;
 using ace::game::ControlSet;
 using ace::game::Course;
 using ace::game::CourseNumber;
+using ace::game::RaceClock;
 using ace::game::RaceMode;
 using ace::game::RaceScreen;
 using ace::game::Replay;
@@ -74,6 +75,19 @@ namespace {
       }
     }
     return true;
+  }
+
+  // The cars as the emulator writes them: in the tick of the finish it has
+  // run the cars, but not the race's code that hands the player's back.
+  std::vector<Car> BeforeTheFinish(const RaceScreen& screen, int machine) {
+    std::vector<Car> cars = screen.Cars();
+    if (screen.CurrentPhase() == RaceScreen::Phase::RESULTS) {
+      CarState player = cars.front().State();
+      player.machine = machine;
+      player.drivesItself = false;
+      cars.front() = Car(player);
+    }
+    return cars;
   }
 
   ControlSet Held(const ace::game::CarInput& input) {
@@ -189,29 +203,45 @@ TEST_CASE("the shipped replays race all eight cars as the original does") {
     shortestFlyBy = std::min(shortestFlyBy, flyBy);
     longestFlyBy = std::max(longestFlyBy, flyBy);
 
-    std::optional<RaceScreen::End> end;
     int differentPlaces = 0;
     for (int tick = 0; tick < raceTicks; ++tick) {
-      REQUIRE(!end.has_value());
+      REQUIRE(screen.CurrentPhase() == RaceScreen::Phase::RACE);
       controls.Advance(Held(replay.ticks.at(static_cast<std::size_t>(tick))));
-      end = screen.Advance(course, controls);
+      CHECK(!screen.Advance(course, controls).has_value());
       bumps += static_cast<int>(screen.Bumps().size());
       const std::vector<std::uint64_t> hashes = Hashes(file);
       const int place = file.Int();
+      const std::vector<Car> cars = BeforeTheFinish(screen, machine);
       if (first.empty()) {
-        first = FirstDifference(screen.Cars(), hashes);
+        first = FirstDifference(cars, hashes);
         if (!first.empty()) {
           first += std::format(", race tick {}", tick);
         }
       }
       differentPlaces += screen.PlaceInRace(course) == place ? 0 : 1;
     }
-    CHECK(first.empty());
+    CHECK(first == std::string());
     CHECK(differentPlaces == 0);
-    CHECK(AreSame(screen.Cars(), Cars(file)));
+    CHECK(AreSame(BeforeTheFinish(screen, machine), Cars(file)));
+    // The race hands the car back.
+    CHECK(screen.PlayersCar().State().drivesItself);
     // On the very last tick of the replay.
-    CHECK(end == RaceScreen::End::FINISHED);
+    CHECK(screen.CurrentPhase() == RaceScreen::Phase::RESULTS);
     CHECK(static_cast<std::size_t>(raceTicks) == replay.ticks.size());
+    // The clock as the file has it, the last tick not counted, and the
+    // laps add up to it.
+    const RaceClock& clock = screen.Clock();
+    CHECK(std::format("{:.6f}", clock.Time()) ==
+          std::format("{:.6f}", replay.seconds));
+    double laps = 0.0;
+    for (int lap = 1; lap <= course.laps; ++lap) {
+      CHECK(clock.LapTime(lap) > 0.0);
+      CHECK(screen.BestLap() <= clock.LapTime(lap));
+      laps += clock.LapTime(lap);
+    }
+    CHECK(std::abs(laps - clock.Time()) < 1.0e-9);
+    CHECK(screen.BestLap() < clock.Time());
+    CHECK(screen.FinishingPlace() == screen.PlaceInRace(course));
   }
   CHECK(races == ace::game::COURSES);
   // 84 of them.

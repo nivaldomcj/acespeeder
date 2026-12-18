@@ -27,6 +27,14 @@ namespace ace::game {
                               32U);
     }
 
+    // From 0 to 0.9999, in steps of 0.0001, as the original's are.
+    // Original: 0x41de00.
+    double Fraction() {
+      constexpr int STEPS = 10'000;
+      constexpr double STEP = 0.0001;
+      return Below(STEPS) * STEP;
+    }
+
     void AddTo(Fingerprint& fingerprint) const {
       fingerprint.Add(state);
     }

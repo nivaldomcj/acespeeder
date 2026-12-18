@@ -1,0 +1,90 @@
+#pragma once
+
+#include "game/Course.hpp"
+#include "game/Fingerprint.hpp"
+#include "game/RaceSetup.hpp"
+
+#include <array>
+#include <cstdint>
+
+namespace ace::game {
+
+  // How well a stage was run in Racing: A is the best.
+  enum class Rank : std::uint8_t { A, B, C, D, E, F, NONE };
+
+  constexpr int RANKS = 6;
+
+  // The best a player has done on one course, in seconds.
+  struct CourseRecord {
+    double raceTime = NO_TIME;
+    double lap = NO_TIME;
+
+    bool operator==(const CourseRecord&) const = default;
+  };
+
+  // The options, kept as they are read until the menu's pages come.
+  struct Options {
+    // Which of the sky, the scenery and the lights are drawn: 0 for all
+    // three, 7 for none.
+    int graphics = 0;
+    bool music = true;
+    bool soundEffects = true;
+    // Saved, but nothing reads it.
+    int unused = 1;
+    // 0 for 320 x 240, 1 for 640 x 480, 2 for 800 x 600: the size in use,
+    // and the one chosen for the next start.
+    int screenSize = 1;
+    int chosenScreenSize = 1;
+
+    bool operator==(const Options&) const = default;
+  };
+
+  // What the game keeps between runs, in savedata.dat (docs/formats.md).
+  // Original: 0x454718 and on, the parts the file holds.
+  struct SaveData {
+    std::array<CourseRecord, COURSES> records{};
+    std::array<Rank, STAGES> bestRanks = NoRanks();
+    // Where the attract mode goes next.
+    int attractCourse = 0;
+    int attractMachine = 0;
+    Options options;
+
+    // Whether Racing and Practice can be run on a stage: the first, and
+    // each whose stage before has a rank. Replay needs only the replays.
+    // Original: 0x420510, in Menu_Update.
+    [[nodiscard]] bool IsOpen(int stage) const;
+
+    [[nodiscard]] const CourseRecord& RecordOf(CourseNumber course) const;
+
+    // Keeps whichever is less than the best so far. Original: 0x419a20.
+    void Keep(CourseNumber course, double raceTime, double lap);
+
+    // Keeps the rank if it is better than the best so far.
+    void Keep(int stage, Rank rank);
+
+    void AddTo(Fingerprint& fingerprint) const;
+
+    bool operator==(const SaveData&) const = default;
+
+  private:
+    static constexpr std::array<Rank, STAGES> NoRanks() {
+      std::array<Rank, STAGES> ranks{};
+      ranks.fill(Rank::NONE);
+      return ranks;
+    }
+  };
+
+  // The rank of a stage run in Racing, from the times of its six courses
+  // and the retries and power left at its end: the times' sum over the
+  // stage's par gives A to F; then retries x 100 + power over 400 gives one
+  // better and under 200 one worse. As the power is at most 100, that is
+  // four retries left or more for the better, and for the worse one retry
+  // with some power lost, or none. Original: 0x419b00.
+  Rank RankStage(int stage,
+                 const std::array<float, COURSES_PER_STAGE>& courseTimes,
+                 int retries, float power);
+
+  // The par of each stage, in seconds: the sum of its courses' base times.
+  float ParOf(int stage);
+
+}  // namespace ace::game

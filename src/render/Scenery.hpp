@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Course.hpp"
+#include "game/CourseDressing.hpp"
 #include "render/Scene.hpp"
 
 #include <vector>
@@ -23,17 +24,9 @@ namespace ace::render {
   Placement PlaceStartSign(const game::Course& course);
   Placement PlaceStartBar(const game::Course& course);
 
-  // A searchlight beside the road, which sways. Every race picks new ones at
-  // random, as many as the course has segments but one.
-  struct Searchlight {
-    // Segment + how far along it.
-    float position = 0.0f;
-    // World units from the road's middle: 1,500 to 5,000 to either side.
-    float sideways = 0.0f;
-    // Which way it sways, in radians, and where in its swaying it starts.
-    float turn = 0.0f;
-    float phase = 0.0f;
-  };
+  // Every race picks new ones at random, as many as the course has segments
+  // but one.
+  using game::Searchlight;
 
   // Original: 0x41f310 and 0x41f580.
   Placement PlaceSearchlight(const game::Course& course,

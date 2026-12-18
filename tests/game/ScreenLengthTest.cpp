@@ -75,7 +75,7 @@ TEST_CASE("the course demo lasts as long as the original's") {
 TEST_CASE("the title waits as long as the original's") {
   MenuScreen menu({});
   CHECK(Near(Length([&](const Controls& c) {
-               return menu.Advance(c, {}) == MenuScreen::End::ATTRACT;
+               return menu.Advance(c, {}, {}) == MenuScreen::End::ATTRACT;
              }),
              304 + 61));
 }

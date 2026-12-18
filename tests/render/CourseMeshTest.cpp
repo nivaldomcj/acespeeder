@@ -176,7 +176,7 @@ TEST_CASE("open ends are closed with dark faces that look outwards") {
 TEST_CASE("a tinted stretch colors the road the most in its middle") {
   const Course course = MadeRoad();
   const std::vector<TintedStretch> tinted{
-      {.begin = 1.0f, .end = 2.0f, .change = {.red = 1.0f, .blue = -0.5f}},
+      {.begin = 1.0f, .end = 2.0f, .change = {.x = 1.0f, .z = -0.5f}},
   };
   const std::vector<RoadPiece> plain = BuildRoad(course);
   const std::vector<RoadPiece> pieces = BuildRoad(course, tinted);
@@ -218,7 +218,7 @@ TEST_CASE("the game's 36 roads are the ones the original builds") {
                      {
                          .begin = 1.0f,
                          .end = 2.5f,
-                         .change = {.red = 1.0f, .green = -0.5f, .blue = -0.5f},
+                         .change = {.x = 1.0f, .y = -0.5f, .z = -0.5f},
                      },
                  });
   // Not the closing faces: the original tints the one at a segment's start

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/CarState.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
 #include "game/Game.hpp"
@@ -22,6 +23,36 @@ namespace ace::tests {
     }
     return held;
   }
+
+  // Keeps a car on a made-up straight (MadeCourse.hpp) to one side of the
+  // road, out of the way of the others, which drive down its middle.
+  class SideLane {
+  public:
+    // What to hold in this tick; push: the button too.
+    game::ControlSet Next(const game::CarState& car, bool push = true) {
+      constexpr float FROM = 0.25f;
+      constexpr float TO = 0.35f;
+      // How many ticks ahead it looks.
+      constexpr float AHEAD = 40.0f;
+      const float across = car.place.across;
+      const float soon = across + AHEAD * (across - before);
+      before = across;
+      game::ControlSet held;
+      if (push) {
+        held.Add(game::Control::BUTTON);
+      }
+      if (soon < FROM) {
+        held.Add(game::Control::RIGHT);
+      }
+      if (soon > TO) {
+        held.Add(game::Control::LEFT);
+      }
+      return held;
+    }
+
+  private:
+    float before = 0.5f;
+  };
 
   // The controls held in each tick of a game that is played without a
   // player.
@@ -70,6 +101,9 @@ namespace ace::tests {
     // How many times that car fell off, and was bumped by another one.
     int falls = 0;
     int bumps = 0;
+    // What the races went through, and how many were finished.
+    std::set<game::RaceScreen::Phase> phases;
+    int finishes = 0;
   };
 
   // Plays a script from the start, with frames of this length and a picture
@@ -83,6 +117,7 @@ namespace ace::tests {
     const std::vector<game::ControlSet>& ticks = script.Ticks();
     std::size_t next = 0;
     bool wasOnCourse = true;
+    auto lastPhase = game::RaceScreen::Phase::FLY_BY;
     const auto takeControls = [&] {
       // A frame can owe more ticks than the script has left.
       if (next == ticks.size()) {
@@ -99,6 +134,12 @@ namespace ace::tests {
         played.falls += wasOnCourse && !car.isOnCourse ? 1 : 0;
         played.bumps += static_cast<int>(race->Bumps().size());
         wasOnCourse = car.isOnCourse;
+        const game::RaceScreen::Phase phase = race->CurrentPhase();
+        played.finishes +=
+            phase == game::RaceScreen::Phase::RESULTS && phase != lastPhase ? 1
+                                                                            : 0;
+        played.phases.insert(phase);
+        lastPhase = phase;
       }
       return ticks.at(next++);
     };

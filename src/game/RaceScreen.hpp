@@ -6,9 +6,11 @@
 #include "game/CarPicture.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
+#include "game/CourseDressing.hpp"
 #include "game/Fingerprint.hpp"
 #include "game/Grid.hpp"
 #include "game/Motion.hpp"
+#include "game/RaceClock.hpp"
 #include "game/RaceSetup.hpp"
 
 #include <array>
@@ -18,29 +20,139 @@
 
 namespace ace::game {
 
-  // A race, or a replay of one: the fly-by, in which all eight cars drive
-  // themselves from the grid until the player's crosses the line, then the
-  // race from a flying start. Until the rules of a race are ported, going
-  // back quits it at once, and it ends with the last lap, with the time, or
-  // on the ground below the course. Until replays are ported, the player's
-  // car goes on driving itself in one, and the button quits it too.
-  // Original: 0x411870.
+  // A race, or a replay of one, from the fly-by to the results or the game
+  // over. In the fly-by all eight cars drive themselves from the grid until
+  // the player's crosses the line; then the race, from a flying start, until
+  // the last lap or a failure. Until replays are ported, the player's car
+  // goes on driving itself in one. Original: 0x411870.
   class RaceScreen {
   public:
-    enum class End : std::uint8_t { FINISHED, FAILED, QUIT };
+    // What the race is going through. Original: Race_Update's substates.
+    enum class Phase : std::uint8_t {
+      // 10.
+      FLY_BY,
+      // 20.
+      RACE,
+      // 100: back was pressed.
+      PAUSE,
+      // 110: to the menu, from the pause.
+      LEAVING,
+      // 30: the car crossed the line for the last time.
+      RESULTS,
+      // 90: after the results, to what comes next.
+      CLOSING,
+      // 40, 42, 44 and 46.
+      FAILURE,
+      // 200: a failure with no retries left.
+      GAME_OVER,
+    };
+
+    enum class Failure : std::uint8_t {
+      // Off the course, falling: 40.
+      FELL_OFF,
+      // 2 seconds past the time limit: 42.
+      TIME_OUT,
+      // The power ran out: 44.
+      POWER_DOWN,
+      // Below height 0 in the world, falling: 46.
+      BELOW_GROUND,
+    };
+
+    // The steps of a failure and of the game over. Original: param_1[0x1a].
+    enum class EndingStep : std::uint8_t {
+      // The word comes.
+      WORD,
+      // Until the button, or a while.
+      WAITING,
+      // To the menu, or to run the race again.
+      CLOSING,
+      // To the game over: no retries are left.
+      TO_GAME_OVER,
+    };
+
+    // The steps of the results. Original: param_1[0x1a] in substate 30.
+    enum class ResultStep : std::uint8_t {
+      // The word Goal.
+      GOAL,
+      // The race's time, best lap and place.
+      FIGURES,
+      // Save Replay or Don't Save; not in a replay.
+      REPLAY_QUESTION,
+      // 'Try Next Stage!', in Racing.
+      NEXT_COURSE,
+      // The figures are taken, for one tick.
+      TAKEN,
+      // After a stage's sixth course, in Racing.
+      CONGRATULATION,
+    };
+
+    // The big words of a race, in the order of their picture (info.bmp).
+    enum class Word : std::uint8_t {
+      START,
+      COURSE_OUT,
+      TIME_OUT,
+      POWER_DOWN,
+      GOAL,
+      GAME_OVER,
+      CONGRATULATION,
+    };
+
+    // A word on the screen, and how far along it is: it comes from 0 to 1,
+    // stays at 1 and goes from 1 to 2, each word in a way of its own.
+    // Original: 0x41e1e0 to 0x41eaa0.
+    struct Message {
+      Word word = Word::START;
+      float progress = 0.0f;
+
+      bool operator==(const Message&) const = default;
+    };
+
+    // What a tick tells the game, in the tick it happens.
+    enum class Event : std::uint8_t {
+      // The results are done with: the race's times can be kept. The race
+      // goes on closing.
+      RESULTS_TAKEN,
+      // The screen is over.
+      FINISHED,
+      // Over with a failure: to be run again in Racing.
+      FAILED,
+      // Over with a failure and no retries left.
+      GAME_OVER,
+      // Left from the pause.
+      QUIT,
+    };
+
+    // The word a failure shows.
+    static Word WordOf(Failure failure);
 
     // seed: for what only shows, such as the machines the others show.
     RaceScreen(const Course& course, const RaceSetup& setup,
                std::uint64_t seed);
 
-    // Returns how the race went, in the tick it is over.
-    std::optional<End> Advance(const Course& course, const Controls& controls);
+    std::optional<Event> Advance(const Course& course,
+                                 const Controls& controls);
 
     // Since the screen started.
     [[nodiscard]] int Ticks() const;
+    [[nodiscard]] Phase CurrentPhase() const;
     [[nodiscard]] bool IsFlyingBy() const;
-    // Since the flying start.
+    // Valid in a failure.
+    [[nodiscard]] Failure FailureOf() const;
+    [[nodiscard]] EndingStep CurrentEndingStep() const;
+    [[nodiscard]] ResultStep CurrentResultStep() const;
+    // Ticks driven since the flying start.
     [[nodiscard]] int RaceTicks() const;
+    [[nodiscard]] const RaceClock& Clock() const;
+    // The player's best lap, once the race is finished.
+    [[nodiscard]] double BestLap() const;
+    // Where the player finished, from 1, once the race is finished.
+    [[nodiscard]] int FinishingPlace() const;
+    // Whether the pause's choice is Return Menu, and the results' one Don't
+    // Save.
+    [[nodiscard]] bool IsLeaving() const;
+    [[nodiscard]] bool IsDeclining() const;
+    [[nodiscard]] std::optional<Message> MessageShown() const;
+
     // The player's first.
     [[nodiscard]] const std::vector<Car>& Cars() const;
     [[nodiscard]] const Car& PlayersCar() const;
@@ -54,30 +166,69 @@ namespace ace::game {
     [[nodiscard]] CarPicture PictureOf(int car, float part) const;
     [[nodiscard]] int MachineOf(int car) const;
     // Those of the last tick, for the crash's sound and sparks.
-    [[nodiscard]] const std::vector<Bump>& Bumps() const;
+    [[nodiscard]] const std::vector<game::Bump>& Bumps() const;
+    [[nodiscard]] const CourseDressing& Dressing() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
     void FlyBy(const Course& course, const Controls& controls);
-    std::optional<End> Drive(const Course& course, const Controls& controls);
-    std::optional<End> Fall();
+    void Drive(const Course& course, const Controls& controls);
+    // After a race tick: the last ending that applies, if any.
+    void CheckEndings(const Course& course);
+    void Pause(const Controls& controls);
+    std::optional<Event> Leave();
+    std::optional<Event> ShowResults(const Course& course,
+                                     const Controls& controls);
+    void StepResults(const Controls& controls);
+    [[nodiscard]] ResultStep AfterQuestion() const;
+    std::optional<Event> Close(const Course& course, const Controls& controls);
+    std::optional<Event> Fail(const Controls& controls);
+    std::optional<Event> ShowGameOver(const Controls& controls);
     // One tick of all eight, each followed by its look.
     void AdvanceCars(const Course& course, const CarInput& input);
+    // The others that bump into the player's car.
+    void BumpPlayer(const Course& course);
+    // The player's car falls; the others stand still.
+    void Fall();
+    // Nothing moves in this tick.
+    void StandStill();
+    void Finish(const Course& course);
+    void GoTo(Phase next);
+    // Starts the step of a phase anew.
+    void Restart();
 
-    bool isReplay = false;
+    RaceMode mode = RaceMode::RACING;
+    // Racing's last course of a stage.
+    bool isLastCourse = false;
+    int retries = 0;
     int ticks = 0;
-    bool isFlyingBy = true;
+    Phase phase = Phase::FLY_BY;
+    Failure failure = Failure::FELL_OFF;
+    EndingStep endingStep = EndingStep::WORD;
+    ResultStep resultStep = ResultStep::GOAL;
+    // Since the step began, and since the screen's own clock last started
+    // again (in the original both go on by 1.65 a tick: param_1 + 0x1c and
+    // 0x455250).
+    int stepTicks = 0;
+    int clockTicks = 0;
     int raceTicks = 0;
+    RaceClock clock;
+    double bestLap = 0.0;
+    int finishingPlace = 0;
+    // The original keeps both in param_1[0x20].
+    bool isLeaving = false;
+    bool isDeclining = false;
+    // What the last tick put on the screen.
+    std::optional<Message> message;
     std::vector<Car> cars;
     std::vector<CarLook> looks;
     // What each shows: the player's chosen one, the others' picked at
     // random. They drive as machine 7 until the player takes the wheel.
     std::array<int, CARS> machines{};
     CameraBehind camera;
-    // Since the car lies on the ground below the course.
-    int ticksOnGround = 0;
     // Only shows: the game goes on without it.
-    std::vector<Bump> bumps;
+    std::vector<game::Bump> bumps;
+    CourseDressing dressing;
   };
 
 }  // namespace ace::game

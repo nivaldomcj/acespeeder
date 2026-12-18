@@ -14,7 +14,12 @@ namespace ace::game {
     return std::max(LENGTH - ticks, 0);
   }
 
+  Rank ClosingScreen::StageRank() const {
+    return rank;
+  }
+
   void ClosingScreen::AddTo(Fingerprint& fingerprint) const {
+    fingerprint.Add(static_cast<int>(rank));
     fingerprint.Add(ticks);
   }
 

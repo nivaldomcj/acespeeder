@@ -29,6 +29,7 @@ using ace::render::PadLook;
 using ace::render::PlaceBuilding;
 using ace::render::PlaceGate;
 using ace::render::Placement;
+using ace::render::PlaceSearchlight;
 using ace::render::Vertex;
 using ace::tests::Apart;
 using ace::tests::Worst;

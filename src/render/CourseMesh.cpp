@@ -188,9 +188,9 @@ namespace ace::render {
           const float part =
               (position - stretch->begin) / (stretch->end - stretch->begin);
           const float tint = MOST_TINT * (1.0f - std::abs(2.0f * part - 1.0f));
-          color.red += tint * stretch->change.red;
-          color.green += tint * stretch->change.green;
-          color.blue += tint * stretch->change.blue;
+          color.red += tint * stretch->change.x;
+          color.green += tint * stretch->change.y;
+          color.blue += tint * stretch->change.z;
         }
         return {
             .red = brightness * color.red,

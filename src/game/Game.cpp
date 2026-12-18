@@ -7,8 +7,8 @@
 
 namespace ace::game {
 
-  Game::Game(std::uint64_t seed, const CourseSet& replays)
-      : random(seed), looks(~seed), replays(replays) {}
+  Game::Game(std::uint64_t seed, const CourseSet& replays, const SaveData& save)
+      : random(seed), looks(~seed), replays(replays), save(save) {}
 
   void Game::Advance(const ControlSet& held) {
     if (isWaiting) {
@@ -34,8 +34,24 @@ namespace ace::game {
     return screen;
   }
 
+  const Course& Game::CurrentCourse() const {
+    return course;
+  }
+
   const RaceSetup& Game::Setup() const {
     return setup;
+  }
+
+  const SaveData& Game::Saved() const {
+    return save;
+  }
+
+  const CourseSet& Game::Replays() const {
+    return replays;
+  }
+
+  int Game::SaveCount() const {
+    return saveCount;
   }
 
   void Game::Run(OpeningScreen& opening) {
@@ -45,7 +61,8 @@ namespace ace::game {
   }
 
   void Game::Run(MenuScreen& menu) {
-    const std::optional<MenuScreen::End> end = menu.Advance(controls, replays);
+    const std::optional<MenuScreen::End> end =
+        menu.Advance(controls, replays, save);
     if (!end) {
       return;
     }
@@ -64,8 +81,25 @@ namespace ace::game {
   }
 
   void Game::Run(RaceScreen& race) {
-    if (const auto end = race.Advance(course, controls)) {
-      FinishRace(*end);
+    const std::optional<RaceScreen::Event> event =
+        race.Advance(course, controls);
+    if (!event) {
+      return;
+    }
+    switch (*event) {
+      case RaceScreen::Event::RESULTS_TAKEN:
+        KeepRecords(race);
+        break;
+      case RaceScreen::Event::FINISHED:
+        FinishRace(race.PlayersCar().State().power, race.Clock().Time());
+        break;
+      case RaceScreen::Event::FAILED:
+        FailRace();
+        break;
+      case RaceScreen::Event::GAME_OVER:
+      case RaceScreen::Event::QUIT:
+        screen = MenuScreen(setup);
+        break;
     }
   }
 
@@ -84,38 +118,60 @@ namespace ace::game {
   void Game::Run(ExitScreen& /*exit*/) {}
 
   void Game::ShowAttractMode() {
-    const AttractMode::Turn turn = attractMode.Next(random, replays);
+    const AttractMode::Turn turn = attractMode.Next(random, replays, save);
+    ++saveCount;
     setup.course = turn.course;
     setup.machine = turn.machine;
     if (turn.isReplay) {
       setup.mode = RaceMode::REPLAY;
+      // Whatever the last race left. Original: 0x422bc1.
+      setup.retries = FULL_RETRIES;
+      setup.power = FULL_POWER;
       GoTo(Destination::RACE);
     } else {
       GoTo(Destination::COURSE_DEMO);
     }
   }
 
-  void Game::FinishRace(RaceScreen::End end) {
-    if (setup.mode != RaceMode::RACING || end == RaceScreen::End::QUIT) {
+  void Game::FinishRace(float power, double time) {
+    if (setup.mode != RaceMode::RACING) {
       screen = MenuScreen(setup);
       return;
     }
-    if (end == RaceScreen::End::FAILED) {
-      // Once more, at full power, as long as there are machines left.
-      --setup.retries;
-      setup.power = FULL_POWER;
-      if (setup.retries < 0) {
-        screen = MenuScreen(setup);
-        return;
-      }
-    } else {
-      ++setup.course.course;
-      if (setup.course.course == COURSES_PER_STAGE) {
-        setup.course.course = 0;
-        screen = ClosingScreen{};
-        return;
-      }
+    // What is left goes on to the next course.
+    setup.power = power;
+    setup.courseTimes.at(static_cast<std::size_t>(setup.course.course)) =
+        static_cast<float>(time);
+    ++setup.course.course;
+    if (setup.course.course == COURSES_PER_STAGE) {
+      const Rank rank = RankStage(setup.course.stage, setup.courseTimes,
+                                  setup.retries, setup.power);
+      save.Keep(setup.course.stage, rank);
+      ++saveCount;
+      setup.course.course = 0;
+      screen = ClosingScreen(rank);
+      return;
     }
+    GoTo(Destination::RACE);
+  }
+
+  void Game::KeepRecords(const RaceScreen& race) {
+    if (setup.mode == RaceMode::REPLAY) {
+      return;
+    }
+    save.Keep(setup.course, race.Clock().Time(), race.BestLap());
+    ++saveCount;
+  }
+
+  void Game::FailRace() {
+    if (setup.mode != RaceMode::RACING) {
+      screen = MenuScreen(setup);
+      return;
+    }
+    // Once more, at full power: the race goes to the game over when there
+    // are no machines left.
+    --setup.retries;
+    setup.power = FULL_POWER;
     GoTo(Destination::RACE);
   }
 
@@ -134,7 +190,7 @@ namespace ace::game {
         screen = RaceScreen(course, setup, looks.Next());
         break;
       case Destination::COURSE_DEMO:
-        screen = CourseDemoScreen(course);
+        screen = CourseDemoScreen(course, looks.Next());
         break;
     }
   }
@@ -149,6 +205,8 @@ namespace ace::game {
     setup.AddTo(fingerprint);
     random.AddTo(fingerprint);
     looks.AddTo(fingerprint);
+    save.AddTo(fingerprint);
+    fingerprint.Add(saveCount);
     attractMode.AddTo(fingerprint);
     fingerprint.Add(static_cast<int>(destination));
     fingerprint.Add(isWaiting);

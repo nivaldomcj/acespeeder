@@ -1,8 +1,11 @@
 #include "app/App.hpp"
 
 #include "assets/CourseFile.hpp"
+#include "assets/DataError.hpp"
 #include "assets/Files.hpp"
+#include "assets/SaveFile.hpp"
 #include "platform/DataPlace.hpp"
+#include "platform/SavePlace.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -46,6 +49,26 @@ namespace ace::app {
       return replays;
     }
 
+    // What the player's earlier runs left, or a new save. A save that is
+    // there but can't be read is left alone: file goes, and nothing is
+    // saved in this run.
+    game::SaveData LoadPlayersSave(std::optional<std::filesystem::path>& file) {
+      if (!file) {
+        SDL_Log("No folder for the save: %s", SDL_GetError());
+        return {};
+      }
+      try {
+        return assets::LoadSave(*file);
+      } catch (const assets::DataError& error) {
+        SDL_Log(
+            "The save can't be read, so this run starts afresh and "
+            "keeps nothing: %s",
+            error.what());
+        file.reset();
+        return {};
+      }
+    }
+
     // Another number in every run.
     std::uint64_t MakeSeed() {
       SDL_Time now = 0;
@@ -57,11 +80,12 @@ namespace ace::app {
 
   App::App()
       : data(OpenData()),
+        saveFile(platform::SavePlace()),
         gpu(StartVideo()),
         window(gpu, "AceSpeeder", WINDOW_WIDTH, WINDOW_HEIGHT),
         renderer(gpu, window.ColorFormat()),
         pictures(gpu, data.Path()),
-        game(MakeSeed(), FindReplays(data.Path())) {
+        game(MakeSeed(), FindReplays(data.Path()), LoadPlayersSave(saveFile)) {
     SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
     RestartClock();
   }
@@ -100,7 +124,11 @@ namespace ace::app {
         [this](const game::CourseNumber& number) {
           return LoadCourse(number);
         });
-    if (hasLoaded) {
+    // As the original's set-up of every race, the dressing restarts the
+    // clock.
+    KeepSave();
+    const bool isDressed = pictures.Dress(game);
+    if (hasLoaded || isDressed) {
       RestartClock();
     }
     if (std::holds_alternative<game::ExitScreen>(game.CurrentScreen())) {
@@ -117,6 +145,22 @@ namespace ace::app {
         assets::ReadCourse(assets::ReadTextFile(data.Path() / name), name);
     pictures.Prepare(course);
     return course;
+  }
+
+  void App::KeepSave() {
+    if (game.SaveCount() == savedCount) {
+      return;
+    }
+    savedCount = game.SaveCount();
+    if (!saveFile) {
+      return;
+    }
+    try {
+      assets::StoreSave(*saveFile, game.Saved());
+    } catch (const assets::DataError& error) {
+      // The game goes on; the next change tries again.
+      SDL_Log("%s", error.what());
+    }
   }
 
   void App::RestartClock() {

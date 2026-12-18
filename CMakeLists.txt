@@ -35,14 +35,17 @@ add_library(ace_game STATIC
   src/game/CarState.cpp
   src/game/ClosingScreen.cpp
   src/game/CourseDemoScreen.cpp
+  src/game/CourseDressing.cpp
   src/game/FixedTimestep.cpp
   src/game/Grid.cpp
   src/game/Game.cpp
   src/game/GameRunner.cpp
   src/game/MenuScreen.cpp
   src/game/OpeningScreen.cpp
+  src/game/RaceClock.cpp
   src/game/RaceScreen.cpp
   src/game/Road.cpp
+  src/game/SaveData.cpp
   src/game/Walls.cpp
   src/game/Zones.cpp
 )
@@ -60,6 +63,7 @@ add_library(ace_assets STATIC
   src/assets/Model.cpp
   src/assets/Picture.cpp
   src/assets/ReplayFile.cpp
+  src/assets/SaveFile.cpp
   src/assets/TextLines.cpp
   src/assets/TextureFiles.cpp
 )
@@ -69,6 +73,7 @@ target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 add_library(ace_platform STATIC
   src/platform/DataPlace.cpp
   src/platform/Keyboard.cpp
+  src/platform/SavePlace.cpp
 )
 target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
@@ -181,6 +186,7 @@ if(ACE_TESTS)
     tests/game/CarTest.cpp
     tests/game/ControlsTest.cpp
     tests/game/CourseDemoScreenTest.cpp
+    tests/game/CourseDressingTest.cpp
     tests/game/FixedTimestepTest.cpp
     tests/game/GameRunnerTest.cpp
     tests/game/GameTest.cpp
@@ -192,6 +198,7 @@ if(ACE_TESTS)
     tests/game/RaceScreenTest.cpp
     tests/game/RandomTest.cpp
     tests/game/RoadTest.cpp
+    tests/game/SaveDataTest.cpp
     tests/game/ScreenLengthTest.cpp
     tests/game/WallsTest.cpp
     tests/game/ZonesTest.cpp
@@ -208,6 +215,7 @@ if(ACE_TESTS)
     tests/assets/ModelTest.cpp
     tests/assets/PictureTest.cpp
     tests/assets/ReplayFileTest.cpp
+    tests/assets/SaveFileTest.cpp
     tests/assets/TextureFilesTest.cpp
     tests/assets/extractor/CabinetTest.cpp
     tests/assets/extractor/CourseReaderTest.cpp

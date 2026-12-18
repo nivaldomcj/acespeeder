@@ -13,6 +13,8 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <string>
 
 namespace ace::app {
@@ -37,9 +39,14 @@ namespace ace::app {
     game::Course LoadCourse(const game::CourseNumber& number);
     // Starts counting time anew, so what went by is never made up for.
     void RestartClock();
+    // Writes the save when the game has changed it.
+    void KeepSave();
     void Draw();
 
     assets::DataFolder data;
+    // None when the system has no folder for it: the game goes on without
+    // keeping anything.
+    std::optional<std::filesystem::path> saveFile;
 
     // Destroyed in reverse order.
     render::Gpu gpu;
@@ -48,6 +55,7 @@ namespace ace::app {
     ScreenPictures pictures;
 
     game::Game game;
+    int savedCount = 0;
     platform::Keyboard keyboard;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;

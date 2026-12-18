@@ -58,7 +58,7 @@ TEST_CASE("the window's title names the screen and the choice") {
   Run(game, 1, {Control::BUTTON});
   Run(game, 100);
   game.GiveCourse(ace::tests::RingCourse());
-  CHECK(ScreenName(game) == "Practice: course 1-2");
+  CHECK(ScreenName(game) == "Practice: course 1-2 - fly-by");
 }
 
 namespace {
@@ -66,7 +66,7 @@ namespace {
   // The game's data with every machine.
   MadeData AllMachines() {
     std::vector<std::string> names{
-        "sky1.x", "ground1.x", "title.x", "titbar.x", "backfire.x",
+        "sky1.x", "ground1.x", "title.x", "titbar.x", "backfire.x", "search.x",
     };
     for (int machine = 1; machine <= 8; ++machine) {
       names.push_back(std::format("machine{}.x", machine));
@@ -149,8 +149,8 @@ TEST_CASE("every screen has the picture and the name of its kind") {
     for (int i = 0; i < ticks; ++i) {
       game.Advance(held);
       if (game.NeededCourse()) {
-        pictures.Prepare(ace::tests::WideRing());
-        game.GiveCourse(ace::tests::WideRing());
+        pictures.Prepare(ace::tests::StraightCourse());
+        game.GiveCourse(ace::tests::StraightCourse());
       }
     }
   };
@@ -178,16 +178,122 @@ TEST_CASE("every screen has the picture and the name of its kind") {
   run(1, {Control::BUTTON});
   run(100);
   for (int course = 1; course <= 6; ++course) {
-    CHECK(ScreenName(game) == std::format("Racing: course 1-{}", course));
+    CHECK(ScreenName(game) ==
+          std::format("Racing: course 1-{} - fly-by", course));
+    CHECK(pictures.Dress(game));
+    CHECK_FALSE(pictures.Dress(game));
     CHECK_FALSE(pictures.Draw(game, 0.5f).items.empty());
+    // To the finish out of the others' way, then through the results.
+    ace::tests::SideLane lane;
+    const auto race = [&] {
+      return std::get<RaceScreen>(game.CurrentScreen()).CurrentPhase();
+    };
+    for (int tick = 0; race() != RaceScreen::Phase::RESULTS; ++tick) {
+      REQUIRE(tick < 2000);
+      run(1,
+          lane.Next(
+              std::get<RaceScreen>(game.CurrentScreen()).PlayersCar().State()));
+    }
     for (int tick = 0;
          std::holds_alternative<RaceScreen>(game.CurrentScreen()) &&
          game.Setup().course.course == course - 1;
          ++tick) {
       REQUIRE(tick < 1000);
-      run(1, ace::tests::AroundTheRing(tick));
+      run(1, {Control::BUTTON});
+      run(1);
     }
-    run(1);
   }
-  checkPlain("Closing sequence, 54 s left");
+  const std::string closing = ScreenName(game);
+  CHECK(closing.starts_with("Closing sequence, rank "));
+  CHECK(closing.ends_with(", 54 s left"));
+  checkPlain(closing);
+}
+
+TEST_CASE("every race puts its own tints and searchlights on the course") {
+  const TestGpu gpu;
+  const MadeData data = AllMachines();
+  ScreenPictures pictures(gpu.Get(), data.Path());
+  Game game(1);
+  GoToPractice(game);
+  const ace::game::Course course = ace::tests::WideRing();
+  pictures.Prepare(course);
+  game.GiveCourse(course);
+  const auto& race = std::get<RaceScreen>(game.CurrentScreen());
+  const ace::game::CourseDressing dressing = race.Dressing();
+  CHECK(pictures.Dress(game));
+  CHECK_FALSE(pictures.Dress(game));
+  // One searchlight fewer than the ring has segments, each near enough
+  // drawn.
+  CHECK(dressing.searchlights.size() == course.segments.size() - 2);
+  const Scene scene = pictures.Draw(game, 1.0f);
+  const long lights = std::ranges::count_if(
+      scene.items, [](const auto& item) { return item.look.tint.red == 0.3f; });
+  CHECK(lights > 0);
+  CHECK(lights <= static_cast<long>(dressing.searchlights.size()));
+
+  // The next race picks again: this one is left after its fly-by.
+  while (race.IsFlyingBy()) {
+    Run(game, 1);
+  }
+  Run(game, 1, {Control::BACK});
+  Run(game, 1, {Control::RIGHT});
+  Run(game, 1);
+  Run(game, 1, {Control::BUTTON});
+  Run(game, 200);
+  REQUIRE(std::holds_alternative<ace::game::MenuScreen>(game.CurrentScreen()));
+  // Past the title, to the same choice.
+  Run(game, 40);
+  Run(game, 1, {Control::BUTTON});
+  Run(game, 1);
+  Run(game, 1, {Control::BUTTON});
+  Run(game, 100);
+  REQUIRE(std::holds_alternative<RaceScreen>(game.CurrentScreen()));
+  CHECK(std::get<RaceScreen>(game.CurrentScreen()).Dressing() != dressing);
+  CHECK(pictures.Dress(game));
+}
+
+TEST_CASE("the window's title tells how a race goes") {
+  Game game(1);
+  // The menu says when a stage is not open yet.
+  Run(game, 1400);
+  Run(game, 1, {Control::BUTTON});
+  for (int course = 0; course < 6; ++course) {
+    Run(game, 1, {Control::RIGHT});
+    Run(game, 1);
+  }
+  CHECK(ScreenName(game) == "Menu: Racing, course 2-1 (needs stage 1 ranked)");
+  Run(game, 1, {Control::LEFT});
+  Run(game, 1, {Control::DOWN});
+  Run(game, 1, {Control::BUTTON});
+  Run(game, 100);
+  game.GiveCourse(ace::tests::StraightCourse());
+  const auto& race = std::get<RaceScreen>(game.CurrentScreen());
+  while (race.IsFlyingBy()) {
+    Run(game, 1);
+  }
+  Run(game, 1, {Control::BUTTON});
+  CHECK(ScreenName(game) ==
+        "Practice: course 1-6 - lap 1/1, place 8/8, 89\"96 left, power 100");
+  Run(game, 1, {Control::BACK});
+  CHECK(ScreenName(game) ==
+        "Practice: course 1-6 - Pause: <<Continue Game>> Return Menu");
+  Run(game, 1, {Control::RIGHT});
+  CHECK(ScreenName(game).ends_with("Pause: Continue Game <<Return Menu>>"));
+  Run(game, 1, {Control::LEFT});
+  Run(game, 1, {Control::BACK});
+  // On to the finish, out of the others' way.
+  ace::tests::SideLane lane;
+  while (race.CurrentPhase() == RaceScreen::Phase::RACE) {
+    Run(game, 1, lane.Next(race.PlayersCar().State()));
+  }
+  const std::string goal = ScreenName(game);
+  INFO(goal);
+  CHECK(goal.starts_with("Practice: course 1-6 - Goal! time "));
+  CHECK(goal.find("(best!), best lap ") != std::string::npos);
+  Run(game, 152);
+  CHECK(ScreenName(game).find("Result: time ") != std::string::npos);
+  Run(game, 10);
+  Run(game, 1, {Control::BUTTON});
+  CHECK(ScreenName(game).ends_with(
+      "Save the replay data? <<Save Replay>> Don't Save"));
 }

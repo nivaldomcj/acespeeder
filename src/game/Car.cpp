@@ -118,6 +118,11 @@ namespace ace::game {
     state.drivesItself = false;
   }
 
+  void Car::LetGo() {
+    state.machine = 0;
+    state.drivesItself = true;
+  }
+
   float Car::Push() const {
     return state.thrust / TopThrust(state.machine);
   }

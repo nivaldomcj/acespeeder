@@ -4,8 +4,10 @@
 
 namespace ace::game {
 
-  AttractMode::Turn AttractMode::Next(Random& random,
-                                      const CourseSet& replays) {
+  AttractMode::Turn AttractMode::Next(Random& random, const CourseSet& replays,
+                                      SaveData& save) {
+    int& course = save.attractCourse;
+    int& machine = save.attractMachine;
     const bool hasReplay = replays.test(static_cast<std::size_t>(course));
     const Turn turn{
         .isReplay = turns % 2 == 1 && hasReplay,
@@ -19,8 +21,6 @@ namespace ace::game {
   }
 
   void AttractMode::AddTo(Fingerprint& fingerprint) const {
-    fingerprint.Add(course);
-    fingerprint.Add(machine);
     fingerprint.Add(turns);
   }
 

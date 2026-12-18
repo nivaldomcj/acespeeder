@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -74,30 +75,44 @@ namespace {
     }
   }
 
+  // Presses the button now and then for so long: it moves the results and
+  // a failure on, and does nothing in a fly-by.
+  void PressOn(Script& race, int ticks) {
+    constexpr int EVERY = 20;
+    for (int tick = 0; tick < ticks; tick += EVERY) {
+      race.Press(Control::BUTTON).Wait(EVERY - 2);
+    }
+  }
+
   // A race on Straight that lasts so long: the fly-by, then over the jump
-  // and on to the finish, scraping along the walls.
-  void Finish(Script& script, int length) {
+  // and on to the finish, scraping along the walls, and through the
+  // results.
+  Script Finish() {
     Script race;
     race.Wait(FLY_BY - 3).Hold({Control::BUTTON}, 40);
-    Zigzag(race, 50);
-    Add(script, race, length);
+    Zigzag(race, 6);
+    race.Hold({Control::BUTTON}, 100);
+    PressOn(race, 1500);
+    return race;
   }
 
   // A race without a jump in which the car waits after the start until the
   // others come round and bump into it, then drives on among them.
-  void Lapped(Script& script, int length) {
+  Script Lapped() {
     Script race;
-    race.Wait(FLY_BY + 280).Hold({Control::BUTTON}, 600);
-    Add(script, race, length);
+    race.Wait(FLY_BY + 280).Hold({Control::BUTTON}, 300);
+    PressOn(race, 1500);
+    return race;
   }
 
   // The same, but into the jump at an angle, to land beside the road and
   // fall: the race is run again.
-  void FallOff(Script& script, int length) {
+  Script FallOff() {
     Script race;
     race.Wait(FLY_BY).Hold({Control::BUTTON, Control::LEFT}, 12);
-    race.Hold({Control::BUTTON}, 500);
-    Add(script, race, length);
+    race.Hold({Control::BUTTON}, 200);
+    PressOn(race, 1500);
+    return race;
   }
 
   // From the opening to a practice race, with every view.
@@ -116,26 +131,48 @@ namespace {
     return script;
   }
 
-  // Every screen: a practice race that is finished, then the menu left
-  // alone for a course demo and a replay that plays itself out, then a whole
-  // stage, in which the car falls off the second course twice and is lapped
-  // on the third. Each race's part is as long as the race was when it was
-  // recorded, so that the next one starts with its race.
-  Script EveryScreen() {
-    Script script = ToPractice(0);
-    script.Hold({Control::BUTTON}, 40);
-    Zigzag(script, 10);
-    script.Wait(370 + 2070).Wait(630);
+  // A practice race that is paused on the way and finished, through its
+  // results to the menu.
+  Script Practice() {
+    Script race;
+    race.Hold({Control::BUTTON}, 40);
+    race.Press(Control::BACK).Wait(20);
+    race.Press(Control::RIGHT).Press(Control::LEFT).Press(Control::BACK);
+    Zigzag(race, 6);
+    race.Hold({Control::BUTTON}, 100);
+    PressOn(race, 1500);
+    return race;
+  }
+
+  // The menu left alone for a course demo and a replay that plays itself
+  // out, then on to Racing.
+  Script ToRacing(int attract) {
+    Script script;
+    script.Wait(attract);
     script.Wait(40).Press(Control::BUTTON).Press(Control::UP);
     script.Press(Control::UP).Press(Control::BUTTON).Wait(60);
-    Finish(script, 227);
-    FallOff(script, 218);
-    FallOff(script, 218);
-    Finish(script, 227);
-    Lapped(script, 405);
-    for (int course = 3; course < 6; ++course) {
-      Finish(script, 230);
-    }
+    return script;
+  }
+
+  // Every screen: a practice race that is paused and finished, then the
+  // menu left alone for a course demo and a replay that plays itself out,
+  // then a whole stage, in which the car falls off the second course twice
+  // and is lapped on the third. Each race's part is as long as the race was
+  // when it was recorded, so that the next one starts with its race.
+  Script EveryScreen() {
+    Script script = ToPractice(0);
+    Add(script, Practice(), 467);
+    const Script racing = ToRacing(3577);
+    Add(script, racing, static_cast<int>(racing.Ticks().size()));
+    Add(script, Finish(), 487);
+    Add(script, FallOff(), 375);
+    Add(script, FallOff(), 375);
+    Add(script, Finish(), 507);
+    Add(script, Lapped(), 754);
+    Add(script, Finish(), 487);
+    Add(script, Finish(), 487);
+    // With the stage's Congratulation.
+    Add(script, Finish(), 801);
     return script.Wait(1700);
   }
 
@@ -146,13 +183,18 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0x3EC158C8B1D8DDAEU);
+  CHECK(played.fingerprint == 0x110D5E6454583824U);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==
         std::set{ZoneKind::BOOST, ZoneKind::JUMP, ZoneKind::RAMP});
   CHECK(played.falls == 2);
   CHECK(played.bumps > 20);
+  using Phase = ace::game::RaceScreen::Phase;
+  CHECK(played.phases == std::set{Phase::FLY_BY, Phase::RACE, Phase::PAUSE,
+                                  Phase::RESULTS, Phase::CLOSING,
+                                  Phase::FAILURE});
+  CHECK(played.finishes == 8);
 }
 
 TEST_CASE("a played game goes the same way at every frame rate") {
@@ -171,17 +213,18 @@ TEST_CASE("another input or another seed gives another fingerprint") {
   const Script script = EveryScreen();
   const std::uint64_t one = Play(script, Straight, TICK_LENGTH).fingerprint;
   CHECK(Play(script, Straight, TICK_LENGTH, 2).fingerprint != one);
-  // One tick of steering the other way, in the race.
-  constexpr std::size_t CHANGED = 495;
-  CHECK(script.Ticks().at(CHANGED) ==
-        ControlSet{Control::BUTTON, Control::LEFT});
-  Script changed;
+  // One tick of steering the other way, in the practice race.
+  const ControlSet left{Control::BUTTON, Control::LEFT};
+  const std::size_t changed = static_cast<std::size_t>(
+      std::ranges::find(script.Ticks(), left) - script.Ticks().begin());
+  REQUIRE(changed < 1000);
+  Script other;
   for (std::size_t i = 0; i < script.Ticks().size(); ++i) {
-    changed.Hold(i == CHANGED ? ControlSet{Control::BUTTON, Control::RIGHT}
-                              : script.Ticks().at(i),
-                 1);
+    other.Hold(i == changed ? ControlSet{Control::BUTTON, Control::RIGHT}
+                            : script.Ticks().at(i),
+               1);
   }
-  CHECK(Play(changed, Straight, TICK_LENGTH).fingerprint != one);
+  CHECK(Play(other, Straight, TICK_LENGTH).fingerprint != one);
 }
 
 // The next two are for scripts/compare-builds.sh, which compares what two

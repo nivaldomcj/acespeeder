@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Course.hpp"
+#include "game/CourseDressing.hpp"
 #include "math/Orientation.hpp"
 #include "math/Vector3.hpp"
 #include "render/Scene.hpp"
@@ -10,15 +11,9 @@
 
 namespace ace::render {
 
-  // A stretch of road that shines in another color, the most in its middle.
-  // The original picks a few at random for every race.
-  struct TintedStretch {
-    // Segment + how far along it.
-    float begin = 0.0f;
-    float end = 0.0f;
-    // Added to the road's color, a fifth of it at most.
-    Color change;
-  };
+  // The game picks a few at random for every race; the change's x, y and z
+  // are red, green and blue.
+  using game::TintedStretch;
 
   // What one segment of a course looks like, as triangles.
   struct RoadPiece {

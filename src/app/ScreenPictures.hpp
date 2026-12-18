@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Course.hpp"
+#include "game/CourseDressing.hpp"
 #include "game/Game.hpp"
 #include "render/DrawnCourse.hpp"
 #include "render/Gpu.hpp"
@@ -25,6 +26,11 @@ namespace ace::app {
     // machines.
     void Prepare(const game::Course& next);
 
+    // Builds the course with what the race or the course demo picked for its
+    // looks, when it is another race than the last. Returns whether it did:
+    // that takes a moment, which is not game time. Draw does it too.
+    bool Dress(const game::Game& game);
+
     // The picture part of the way (0 to 1) from the last tick but one to the
     // last.
     [[nodiscard]] render::Scene Draw(const game::Game& game, float part);
@@ -32,7 +38,10 @@ namespace ace::app {
   private:
     const render::Gpu* gpu;
     render::ModelCache models;
+    std::optional<game::Course> loaded;
+    // Built from the loaded course, dressed so.
     std::optional<render::DrawnCourse> course;
+    std::optional<game::CourseDressing> dressing;
   };
 
   // The name of the screen and what is chosen on it, for the window's title

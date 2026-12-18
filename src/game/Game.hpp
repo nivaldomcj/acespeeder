@@ -11,6 +11,7 @@
 #include "game/RaceScreen.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/Random.hpp"
+#include "game/SaveData.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -33,8 +34,10 @@ namespace ace::game {
   class Game {
   public:
     // seed: for the random numbers; the same seed and controls give the
-    // same game. replays: the courses that have one.
-    explicit Game(std::uint64_t seed, const CourseSet& replays = {});
+    // same game. replays: the courses that have one; save: what earlier
+    // runs left.
+    explicit Game(std::uint64_t seed, const CourseSet& replays = {},
+                  const SaveData& save = {});
 
     // Runs one tick. Nothing happens while the game needs a course.
     void Advance(const ControlSet& held);
@@ -48,8 +51,19 @@ namespace ace::game {
 
     [[nodiscard]] const Screen& CurrentScreen() const;
 
+    // The course of the race or course demo that is on, or of the last one.
+    [[nodiscard]] const Course& CurrentCourse() const;
+
     // The race that is on, or else the last one.
     [[nodiscard]] const RaceSetup& Setup() const;
+
+    [[nodiscard]] const SaveData& Saved() const;
+    [[nodiscard]] const CourseSet& Replays() const;
+
+    // How many times the game has changed what it saves: whoever runs it
+    // writes the save when this goes up. The original writes savedata.dat
+    // at each of these moments.
+    [[nodiscard]] int SaveCount() const;
 
     // Stands for everything that decides how the game goes on, except the
     // course's own data.
@@ -67,7 +81,11 @@ namespace ace::game {
     void Run(ClosingScreen& closing);
     void Run(ExitScreen& exit);
     void ShowAttractMode();
-    void FinishRace(RaceScreen::End end);
+    // The race is over, with the power and the time the player's car had.
+    void FinishRace(float power, double time);
+    void FailRace();
+    // Racing and Practice keep the best times.
+    void KeepRecords(const RaceScreen& race);
     // Goes to a screen that takes place on setup's course, as soon as the
     // game has that course.
     void GoTo(Destination next);
@@ -81,6 +99,8 @@ namespace ace::game {
     // machines in a race.
     Random looks;
     CourseSet replays;
+    SaveData save;
+    int saveCount = 0;
     AttractMode attractMode;
     // Where the game is going, and whether it needs a course first.
     Destination destination = Destination::RACE;

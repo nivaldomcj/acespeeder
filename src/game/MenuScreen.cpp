@@ -40,7 +40,8 @@ namespace ace::game {
         machine(setup.machine) {}
 
   std::optional<MenuScreen::End> MenuScreen::Advance(const Controls& controls,
-                                                     const CourseSet& replays) {
+                                                     const CourseSet& replays,
+                                                     const SaveData& save) {
     if (leaving) {
       const bool isOver = ticks >= CLOSING_TICKS;
       ++ticks;
@@ -49,7 +50,7 @@ namespace ace::game {
     if (onTitle) {
       AdvanceTitle(controls);
     } else {
-      AdvanceChoice(controls, replays);
+      AdvanceChoice(controls, replays, save);
     }
     return std::nullopt;
   }
@@ -70,7 +71,8 @@ namespace ace::game {
   }
 
   void MenuScreen::AdvanceChoice(const Controls& controls,
-                                 const CourseSet& replays) {
+                                 const CourseSet& replays,
+                                 const SaveData& save) {
     ++ticks;
     choice = static_cast<Choice>(
         Around(static_cast<int>(choice),
@@ -87,9 +89,21 @@ namespace ace::game {
     }
     if (choice == Choice::EXIT) {
       Leave(End::EXIT);
-    } else if (choice != Choice::REPLAY ||
-               replays.test(static_cast<std::size_t>(course))) {
+    } else if (CanStart(replays, save)) {
       Leave(End::RACE);
+    }
+  }
+
+  bool MenuScreen::CanStart(const CourseSet& replays,
+                            const SaveData& save) const {
+    switch (choice) {
+      case Choice::RACING:
+      case Choice::PRACTICE:
+        return save.IsOpen(CourseNumber::At(course).stage);
+      case Choice::REPLAY:
+        return replays.test(static_cast<std::size_t>(course));
+      case Choice::EXIT:
+        return true;
     }
   }
 

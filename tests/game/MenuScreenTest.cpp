@@ -1,6 +1,7 @@
 #include "game/MenuScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <optional>
 
@@ -12,18 +13,30 @@ using ace::game::CourseSet;
 using ace::game::MenuScreen;
 using ace::game::RaceMode;
 using ace::game::RaceSetup;
+using ace::game::Rank;
+using ace::game::SaveData;
 
 namespace {
 
   class OpenMenu {
   public:
     explicit OpenMenu(const RaceSetup& setup = {},
-                      const CourseSet& replays = {})
-        : menu(setup), replays(replays) {}
+                      const CourseSet& replays = {}, const SaveData& save = {})
+        : menu(setup), replays(replays), save(save) {}
 
     std::optional<MenuScreen::End> Tick(const ControlSet& held = {}) {
       controls.Advance(held);
-      return menu.Advance(controls, replays);
+      return menu.Advance(controls, replays, save);
+    }
+
+    // Presses the button, and waits for the menu to close.
+    std::optional<MenuScreen::End> Start() {
+      Press(Control::BUTTON);
+      std::optional<MenuScreen::End> end;
+      for (int i = 0; i < 100 && !end; ++i) {
+        end = Tick();
+      }
+      return end;
     }
 
     void Press(Control control) {
@@ -44,6 +57,7 @@ namespace {
   private:
     MenuScreen menu;
     CourseSet replays;
+    SaveData save;
     Controls controls;
   };
 
@@ -107,10 +121,29 @@ TEST_CASE("only a course with a replay can be replayed") {
   open.Press(Control::BUTTON);
   open.Wait(100);
   open.Press(Control::RIGHT);
-  open.Press(Control::BUTTON);
-  std::optional<MenuScreen::End> end;
-  for (int i = 0; i < 100 && !end; ++i) {
-    end = open.Tick();
-  }
-  CHECK(end == MenuScreen::End::RACE);
+  CHECK(open.Start() == MenuScreen::End::RACE);
+}
+
+TEST_CASE("Racing and Practice take a stage once the one before has a rank") {
+  const RaceMode mode = GENERATE(RaceMode::RACING, RaceMode::PRACTICE);
+  SaveData save;
+  const auto isTaken = [&](int stage) {
+    OpenMenu open({.mode = mode, .course = {.stage = stage}}, {}, save);
+    open.Wait(31);
+    open.Press(Control::BUTTON);
+    return open.Start() == MenuScreen::End::RACE;
+  };
+  CHECK(isTaken(0));
+  CHECK(!isTaken(1));
+  save.bestRanks.at(0) = Rank::F;
+  CHECK(isTaken(1));
+  CHECK(!isTaken(2));
+  // Replay takes any course with a replay.
+  CourseSet replays;
+  replays.set(35);
+  OpenMenu replay(
+      {.mode = RaceMode::REPLAY, .course = {.stage = 5, .course = 5}}, replays);
+  replay.Wait(31);
+  replay.Press(Control::BUTTON);
+  CHECK(replay.Start() == MenuScreen::End::RACE);
 }

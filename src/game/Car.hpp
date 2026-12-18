@@ -60,6 +60,10 @@ namespace ace::game {
     // goes where the keys say. Original: 0x411a65, in Race_Update.
     void TakeWheel(int machine);
 
+    // The race is over: the car drives itself again, as machine 0, which
+    // only its flame shows. Original: 0x411e72, in Race_Update.
+    void LetGo();
+
     // Original: 0x404b80, and what follows it in every tick, the first half
     // of 0x407310.
     CarEvents Advance(const Course& course, const CarInput& input);

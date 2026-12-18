@@ -6,8 +6,11 @@
 #include "game/CarPicture.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
+#include "game/CourseDressing.hpp"
 #include "game/Fingerprint.hpp"
 #include "game/Motion.hpp"
+
+#include <cstdint>
 
 namespace ace::game {
 
@@ -16,7 +19,8 @@ namespace ace::game {
   // cameras. Original: 0x415ef0.
   class CourseDemoScreen {
   public:
-    explicit CourseDemoScreen(const Course& course);
+    // seed: for what only shows.
+    explicit CourseDemoScreen(const Course& course, std::uint64_t seed = 1);
 
     // Returns true in the tick it is over.
     bool Advance(const Course& course, const Controls& controls);
@@ -26,6 +30,7 @@ namespace ace::game {
     [[nodiscard]] const Car& PlayersCar() const;
     // The car part of the way (0 to 1) to the last tick.
     [[nodiscard]] CarPicture PictureOfCar(float part) const;
+    [[nodiscard]] const CourseDressing& Dressing() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
@@ -37,6 +42,7 @@ namespace ace::game {
     Car car;
     CarLook look;
     CameraBehind camera;
+    CourseDressing dressing;
   };
 
 }  // namespace ace::game

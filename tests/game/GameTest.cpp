@@ -21,10 +21,12 @@ using ace::game::MenuScreen;
 using ace::game::OpeningScreen;
 using ace::game::RaceMode;
 using ace::game::RaceScreen;
+using ace::game::Rank;
 
 namespace {
 
-  // Plays a game on made-up courses and remembers which ones it asked for.
+  // Plays a game on made-up straights and remembers which ones it asked
+  // for.
   class Player {
   public:
     explicit Player(const CourseSet& replays = CourseSet{}.set())
@@ -34,7 +36,7 @@ namespace {
       game.Advance(held);
       if (const auto number = game.NeededCourse()) {
         asked.push_back(*number);
-        game.GiveCourse(ace::tests::WideRing());
+        game.GiveCourse(ace::tests::StraightCourse());
       }
     }
 
@@ -69,14 +71,19 @@ namespace {
 
     // Starts a race from the menu's choices; they begin with Racing.
     void StartRace(int choicesDown, int coursesRight = 0) {
+      Choose(choicesDown, coursesRight);
+      Press(Control::BUTTON);
+      WaitFor<RaceScreen>();
+    }
+
+    // Moves the menu's choice; it begins with Racing.
+    void Choose(int choicesDown, int coursesRight) {
       for (int i = 0; i < choicesDown; ++i) {
         Press(Control::DOWN);
       }
       for (int i = 0; i < coursesRight; ++i) {
         Press(Control::RIGHT);
       }
-      Press(Control::BUTTON);
-      WaitFor<RaceScreen>();
     }
 
     // Waits while the cars drive themselves to the start line.
@@ -91,17 +98,44 @@ namespace {
       }
     }
 
-    // Drives the race to its end.
+    [[nodiscard]] const RaceScreen& Race() const {
+      return std::get<RaceScreen>(game.CurrentScreen());
+    }
+
+    // Drives the race to its end, straight on, and through the results.
     void FinishRace() {
-      constexpr int LONGEST = 1000;
+      constexpr int LONGEST = 3000;
       FlyBy();
-      const CourseNumber course = game.Setup().course;
-      for (int tick = 0; IsOn<RaceScreen>() && game.Setup().course == course;
+      ace::tests::SideLane lane;
+      for (int tick = 0; Race().CurrentPhase() == RaceScreen::Phase::RACE;
            ++tick) {
         REQUIRE(tick < LONGEST);
-        Tick(ace::tests::AroundTheRing(tick));
+        Tick(lane.Next(Race().PlayersCar().State()));
       }
-      Tick();
+      REQUIRE(Race().CurrentPhase() == RaceScreen::Phase::RESULTS);
+      for (int tick = 0; IsOn<RaceScreen>() && !Race().IsFlyingBy(); ++tick) {
+        REQUIRE(tick < LONGEST);
+        Press(Control::BUTTON);
+      }
+    }
+
+    // Stops to one side, out of the others' way, until the time is out.
+    void Stop() {
+      FlyBy();
+      ace::tests::SideLane lane;
+      while (IsOn<RaceScreen>() &&
+             Race().CurrentPhase() == RaceScreen::Phase::RACE) {
+        Tick(lane.Next(Race().PlayersCar().State(), false));
+      }
+    }
+
+    // Pauses the race and leaves it.
+    void LeaveRace() {
+      FlyBy();
+      Press(Control::BACK);
+      Press(Control::RIGHT);
+      Press(Control::BUTTON);
+      WaitFor<MenuScreen>();
     }
 
     [[nodiscard]] const Game& Played() const {
@@ -169,18 +203,46 @@ TEST_CASE("a race waits for its course") {
 TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
   Player player;
   player.OpenMenu();
-  // Course 2-3 is chosen: the stage starts with its first one all the same.
-  player.StartRace(0, 8);
+  // Course 1-3 is chosen: the stage starts with its first one all the same.
+  player.StartRace(0, 2);
   CHECK(player.Played().Setup().mode == RaceMode::RACING);
+  const int before = player.Played().SaveCount();
   for (int course = 0; course < 6; ++course) {
     REQUIRE(player.IsOn<RaceScreen>());
-    CHECK(player.Played().Setup().course ==
-          CourseNumber{.stage = 1, .course = course});
+    CHECK(player.Played().Setup().course == CourseNumber{.course = course});
     player.FinishRace();
+    // Each course's time is kept, and the power left goes on.
+    const float time = player.Played().Setup().courseTimes.at(
+        static_cast<std::size_t>(course));
+    CHECK(time > 10.0f);
+    CHECK(time < 30.0f);
+    CHECK(player.Played().Saved().RecordOf({.course = course}).raceTime < 30.0);
   }
   CHECK(player.Asked().size() == 6);
-  CHECK(player.IsOn<ClosingScreen>());
+  REQUIRE(player.IsOn<ClosingScreen>());
+  // Every course kept its times, and the stage got its rank: the next one
+  // is open.
+  CHECK(player.Played().SaveCount() == before + 7);
+  const Rank rank =
+      std::get<ClosingScreen>(player.Played().CurrentScreen()).StageRank();
+  CHECK(rank != Rank::NONE);
+  CHECK(player.Played().Saved().bestRanks.front() == rank);
+  CHECK(player.Played().Saved().IsOpen(1));
   player.WaitFor<OpeningScreen>();
+}
+
+TEST_CASE("a stage that is not open can't be started") {
+  const int choice = GENERATE(0, PRACTICE);
+  Player player;
+  player.OpenMenu();
+  // 2-1.
+  player.Choose(choice, 6);
+  player.Press(Control::BUTTON);
+  for (int i = 0; i < 200; ++i) {
+    player.Tick();
+  }
+  CHECK(player.IsOn<MenuScreen>());
+  CHECK(player.Asked().empty());
 }
 
 TEST_CASE("a race that fails in Racing is run again, five times") {
@@ -194,14 +256,18 @@ TEST_CASE("a race that fails in Racing is run again, five times") {
     CHECK(player.Played().Setup().course == second);
     CHECK(player.Played().Setup().retries == retries);
     // The time runs out: 60 seconds x 1.5, and 2 more.
-    player.FlyBy();
+    player.Stop();
+    CHECK(player.Race().RaceTicks() == 2789);
+    CHECK(player.Race().FailureOf() == RaceScreen::Failure::TIME_OUT);
+    // Then the time-out screen, and after the last the game over.
     int ticks = 0;
-    while (player.IsOn<RaceScreen>() &&
-           player.Played().Setup().retries == retries) {
+    while (player.IsOn<RaceScreen>() && !player.Race().IsFlyingBy()) {
       player.Tick();
       ++ticks;
     }
-    CHECK(std::abs(ticks - 2788) <= 2);
+    const int timeOut = 334;
+    const int gameOver = 61 + 182 + 31 + 61 + 182 + 91;
+    CHECK(std::abs(ticks - (retries > 0 ? timeOut : gameOver)) <= 2);
   }
   CHECK(player.IsOn<MenuScreen>());
   // The same course is not loaded again.
@@ -213,11 +279,10 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
   CAPTURE(choice);
   Player player;
   player.OpenMenu();
-  player.StartRace(choice, 8);
+  player.StartRace(choice, 2);
   CHECK(player.Played().Setup().mode ==
         (choice == PRACTICE ? RaceMode::PRACTICE : RaceMode::REPLAY));
-  CHECK(player.Played().Setup().course ==
-        CourseNumber{.stage = 1, .course = 2});
+  CHECK(player.Played().Setup().course == CourseNumber{.course = 2});
   SECTION("finished") {
     if (choice == PRACTICE) {
       player.FinishRace();
@@ -226,28 +291,76 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
       player.WaitFor<MenuScreen>();
     }
   }
-  SECTION("quit") {
-    player.Press(Control::BACK);
+  SECTION("left") {
+    player.LeaveRace();
   }
-  SECTION("failed, or left with the button") {
+  SECTION("failed, or left after the button paused it") {
     if (choice == PRACTICE) {
-      player.FlyBy();
-      for (int i = 0; i < 2800; ++i) {
-        player.Tick();
-      }
+      player.Stop();
+      player.WaitFor<MenuScreen>();
     } else {
+      player.FlyBy();
       player.Press(Control::BUTTON);
+      player.Press(Control::RIGHT);
+      player.Press(Control::BUTTON);
+      player.WaitFor<MenuScreen>();
     }
   }
   CHECK(player.IsOn<MenuScreen>());
 }
 
-TEST_CASE("quitting a race in Racing goes back to the menu") {
+TEST_CASE("Practice keeps the best times, and a replay doesn't") {
+  const int choice = GENERATE(PRACTICE, REPLAY);
+  Player player;
+  player.OpenMenu();
+  player.StartRace(choice, 2);
+  const int before = player.Played().SaveCount();
+  const CourseNumber course{.course = 2};
+  if (choice == PRACTICE) {
+    player.FinishRace();
+    const auto& record = player.Played().Saved().RecordOf(course);
+    CHECK(record.raceTime > 10.0);
+    CHECK(record.raceTime < 30.0);
+    CHECK(record.lap == record.raceTime);
+    CHECK(player.Played().SaveCount() == before + 1);
+  } else {
+    player.WaitFor<MenuScreen>();
+    CHECK(player.Played().Saved().RecordOf(course).raceTime ==
+          ace::game::NO_TIME);
+    CHECK(player.Played().SaveCount() == before);
+  }
+}
+
+TEST_CASE("the attract mode's replay has all its machines and power again") {
   Player player;
   player.OpenMenu();
   player.StartRace(0);
-  player.Press(Control::BACK);
-  CHECK(player.IsOn<MenuScreen>());
+  player.FinishRace();
+  // One machine lost on 1-2, then the power left from finishing it.
+  player.Stop();
+  while (!player.Race().IsFlyingBy()) {
+    player.Tick();
+  }
+  player.FinishRace();
+  player.LeaveRace();
+  CHECK(player.Played().Setup().retries == 4);
+  const float power = player.Played().Setup().power;
+  CHECK(power < 100.0f);
+  // Left alone: a course demo, then a replay.
+  player.WaitFor<CourseDemoScreen>();
+  player.WaitFor<RaceScreen>();
+  REQUIRE(player.Played().Setup().mode == RaceMode::REPLAY);
+  CHECK(player.Played().Setup().retries == 5);
+  CHECK(player.Played().Setup().power == 100.0f);
+  CHECK(player.Race().PlayersCar().State().power == 100.0f);
+}
+
+TEST_CASE("leaving a race in Racing goes back to the menu") {
+  Player player;
+  player.OpenMenu();
+  player.StartRace(0);
+  player.LeaveRace();
+  CHECK(player.Played().Setup().retries == 5);
 }
 
 TEST_CASE("the menu left alone shows a course demo, then a replay") {

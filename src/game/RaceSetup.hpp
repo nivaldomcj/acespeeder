@@ -3,6 +3,7 @@
 #include "game/Course.hpp"
 #include "game/Fingerprint.hpp"
 
+#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +46,10 @@ namespace ace::game {
   constexpr int FULL_RETRIES = 5;
   constexpr float FULL_POWER = 100.0f;
 
+  // Seconds, for a time not set yet. Original: 0x408f3feb851eb852, and
+  // 0x4479ff5c as a float.
+  constexpr double NO_TIME = 999.99;
+
   // What one race hands on to the next. Original: 0x454718.
   struct RaceSetup {
     RaceMode mode = RaceMode::RACING;
@@ -54,6 +59,9 @@ namespace ace::game {
     // Only Racing uses these two up.
     int retries = FULL_RETRIES;
     float power = FULL_POWER;
+    // Racing's time on each of the stage's courses so far, in seconds.
+    // Original: 0x454728.
+    std::array<float, COURSES_PER_STAGE> courseTimes = NoTimes();
 
     void AddTo(Fingerprint& fingerprint) const {
       fingerprint.Add(static_cast<int>(mode));
@@ -61,9 +69,19 @@ namespace ace::game {
       fingerprint.Add(machine);
       fingerprint.Add(retries);
       fingerprint.Add(power);
+      for (const float time : courseTimes) {
+        fingerprint.Add(time);
+      }
     }
 
     bool operator==(const RaceSetup&) const = default;
+
+  private:
+    static constexpr std::array<float, COURSES_PER_STAGE> NoTimes() {
+      std::array<float, COURSES_PER_STAGE> times{};
+      times.fill(static_cast<float>(NO_TIME));
+      return times;
+    }
   };
 
 }  // namespace ace::game

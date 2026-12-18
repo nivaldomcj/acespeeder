@@ -1,0 +1,95 @@
+#include "game/SaveData.hpp"
+
+#include <algorithm>
+#include <cstddef>
+
+namespace ace::game {
+
+  namespace {
+
+    // Original: 0x419b1a to 0x419b46.
+    constexpr std::array<float, STAGES> PARS{
+        464.0f, 483.0f, 492.0f, 537.0f, 552.0f, 564.0f,
+    };
+
+    std::size_t IndexOf(CourseNumber course) {
+      return static_cast<std::size_t>(course.Index());
+    }
+
+  }  // namespace
+
+  bool SaveData::IsOpen(int stage) const {
+    return stage == 0 ||
+           bestRanks.at(static_cast<std::size_t>(stage - 1)) != Rank::NONE;
+  }
+
+  const CourseRecord& SaveData::RecordOf(CourseNumber course) const {
+    return records.at(IndexOf(course));
+  }
+
+  void SaveData::Keep(CourseNumber course, double raceTime, double lap) {
+    CourseRecord& record = records.at(IndexOf(course));
+    record.raceTime = std::min(record.raceTime, raceTime);
+    record.lap = std::min(record.lap, lap);
+  }
+
+  void SaveData::Keep(int stage, Rank rank) {
+    Rank& best = bestRanks.at(static_cast<std::size_t>(stage));
+    best = std::min(best, rank);
+  }
+
+  void SaveData::AddTo(Fingerprint& fingerprint) const {
+    for (const CourseRecord& record : records) {
+      fingerprint.Add(record.raceTime);
+      fingerprint.Add(record.lap);
+    }
+    for (const Rank rank : bestRanks) {
+      fingerprint.Add(static_cast<int>(rank));
+    }
+    fingerprint.Add(attractCourse);
+    fingerprint.Add(attractMachine);
+    fingerprint.Add(options.graphics);
+    fingerprint.Add(options.music);
+    fingerprint.Add(options.soundEffects);
+    fingerprint.Add(options.unused);
+    fingerprint.Add(options.screenSize);
+    fingerprint.Add(options.chosenScreenSize);
+  }
+
+  Rank RankStage(int stage,
+                 const std::array<float, COURSES_PER_STAGE>& courseTimes,
+                 int retries, float power) {
+    constexpr double STEP = 0.08333333333333333;
+    constexpr double SPARE = 400.0;
+    constexpr double SHORT = 200.0;
+    constexpr double PER_RETRY = 100.0;
+    // Summed in double, which holds six floats exactly.
+    double sum = 0.0;
+    for (const float time : courseTimes) {
+      sum += time;
+    }
+    const auto ratio = static_cast<float>(sum / ParOf(stage));
+    // Past every mark the original keeps the last run's rank, a slip: here
+    // it ends as F, as it does there in a run after the start.
+    int rank = RANKS;
+    for (int mark = 0; mark < RANKS; ++mark) {
+      if (ratio < mark * STEP + 1.0) {
+        rank = mark;
+        break;
+      }
+    }
+    const double standing = retries * PER_RETRY + power;
+    if (standing > SPARE) {
+      --rank;
+    }
+    if (standing < SHORT) {
+      ++rank;
+    }
+    return static_cast<Rank>(std::clamp(rank, 0, RANKS - 1));
+  }
+
+  float ParOf(int stage) {
+    return PARS.at(static_cast<std::size_t>(stage));
+  }
+
+}  // namespace ace::game
