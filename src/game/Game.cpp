@@ -8,7 +8,7 @@
 namespace ace::game {
 
   Game::Game(std::uint64_t seed, const CourseSet& replays)
-      : random(seed), replays(replays) {}
+      : random(seed), looks(~seed), replays(replays) {}
 
   void Game::Advance(const ControlSet& held) {
     if (isWaiting) {
@@ -131,7 +131,7 @@ namespace ace::game {
   void Game::Start() {
     switch (destination) {
       case Destination::RACE:
-        screen = RaceScreen(course, setup);
+        screen = RaceScreen(course, setup, looks.Next());
         break;
       case Destination::COURSE_DEMO:
         screen = CourseDemoScreen(course);
@@ -148,6 +148,7 @@ namespace ace::game {
     controls.AddTo(fingerprint);
     setup.AddTo(fingerprint);
     random.AddTo(fingerprint);
+    looks.AddTo(fingerprint);
     attractMode.AddTo(fingerprint);
     fingerprint.Add(static_cast<int>(destination));
     fingerprint.Add(isWaiting);

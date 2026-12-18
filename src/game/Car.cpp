@@ -34,10 +34,7 @@ namespace ace::game {
             .place = PlaceOnRoad(position, ROAD_MIDDLE, DRIVING_HEIGHT),
             .power = power,
         } {
-    state.pose = {
-        .position = PositionInWorld(course, state.place),
-        .orientation = RoadOrientation(course, state.place),
-    };
+    state.pose = PoseOnRoad(course, state.place);
   }
 
   void Car::Launch(const Course& course) {
@@ -79,6 +76,48 @@ namespace ace::game {
     return false;
   }
 
+  std::optional<Bump> Car::PushedBy(const Course& course, const Car& other) {
+    constexpr double NEAREST = 40.0;
+    constexpr double BOUNCE = 1.9;
+    constexpr double POWER_LOST = 0.6;
+    const math::Vector3 toOther =
+        other.state.pose.position - state.pose.position;
+    const double apart = std::sqrt(DoubleDot(toOther, toOther));
+    // Right on top of each other there is no way out: the original divides
+    // by nothing there. No race brings two cars to the very same point.
+    if (!(apart < NEAREST) || apart == 0.0) {
+      return std::nullopt;
+    }
+    // Off with the other one's velocity, nearly twice over, less its own.
+    const math::Vector3& theirs = other.state.velocity;
+    math::Vector3& velocity = state.velocity;
+    velocity = {
+        .x = static_cast<float>(theirs.x * BOUNCE - velocity.x),
+        .y = static_cast<float>(theirs.y * BOUNCE - velocity.y),
+        .z = static_cast<float>(theirs.z * BOUNCE - velocity.z),
+    };
+    if (!state.drivesItself) {
+      state.power = static_cast<float>(state.power - POWER_LOST);
+    }
+    const auto distance = static_cast<float>(apart);
+    const double tooClose = distance - NEAREST;
+    const math::Vector3 push{
+        .x = static_cast<float>(toOther.x * tooClose / distance),
+        .y = static_cast<float>(toOther.y * tooClose / distance),
+        .z = static_cast<float>(toOther.z * tooClose / distance),
+    };
+    // Only moved on the road: it goes over into another segment in its next
+    // tick.
+    state.place = Moved(course, state.place, push);
+    state.pose.position = PositionInWorld(course, state.place);
+    return Bump{.toOther = toOther, .distance = distance, .push = push};
+  }
+
+  void Car::TakeWheel(int machine) {
+    state.machine = machine;
+    state.drivesItself = false;
+  }
+
   float Car::Push() const {
     return state.thrust / TopThrust(state.machine);
   }
@@ -92,12 +131,19 @@ namespace ace::game {
 
     // Letting go doesn't cap it: the flying start's thrust can be higher
     // than the machine's own.
-    state.thrust =
-        input.button
-            ? std::min(static_cast<float>(state.thrust + THRUST_CHANGE),
-                       TopThrust(state.machine))
-            : std::max(static_cast<float>(state.thrust - THRUST_CHANGE), 0.0f);
+    if (state.drivesItself) {
+      state.thrust = TopThrust(SELF_DRIVING_MACHINE);
+    } else if (input.button) {
+      state.thrust = std::min(static_cast<float>(state.thrust + THRUST_CHANGE),
+                              TopThrust(state.machine));
+    } else {
+      state.thrust =
+          std::max(static_cast<float>(state.thrust - THRUST_CHANGE), 0.0f);
+    }
 
+    // The keys steer a car that drives itself too, in the original: they
+    // turn its nose before DriveItself does, so that it goes another way by
+    // a bit, and they make it lean along with the player's.
     float& steering = state.steering;
     if (input.left) {
       steering = static_cast<float>(steering - STEERING_CHANGE);
@@ -132,7 +178,9 @@ namespace ace::game {
     const math::Orientation& nose = state.pose.orientation;
     const math::Vector3 kept =
         ToWorld(SPEED_KEPT * ToLocal(state.velocity, nose), nose);
-    const math::Vector3 gain = ToWorld(engine, nose) + pull;
+    const math::Vector3 gain = state.drivesItself
+                                   ? DriveItself(course, pull)
+                                   : ToWorld(engine, nose) + pull;
     state.velocity = kept + gain;
     math::Vector3 move = PACE * state.velocity;
     // Rounded only once, as in the original.
@@ -149,6 +197,44 @@ namespace ace::game {
     ++state.airAge;
     ++state.hitAge;
     return events;
+  }
+
+  math::Vector3 Car::DriveItself(const Course& course,
+                                 const math::Vector3& pull) {
+    constexpr double AHEAD = 0.075;
+    constexpr float FAR_TO_THE_SIDE = 100.0f;
+    constexpr double TURN = 0.008;
+    constexpr double STEERING_KEPT = 0.97;
+    constexpr float FULL_LOCK = 0.025f;
+    // How many ticks the push would take to get there at full speed.
+    constexpr double TICKS_TO_AIM = 0.3;
+
+    RoadPlace aim = state.place;
+    aim.along = static_cast<float>(aim.along + AHEAD);
+    aim.lane = ROAD_LANE;
+    aim.across = ROAD_MIDDLE - ROAD_LANE;
+    const math::Vector3 toAim =
+        PositionInWorld(course, aim) - state.pose.position;
+
+    float& steering = state.steering;
+    const float side = ToLocal(toAim, state.pose.orientation).x;
+    if (side > FAR_TO_THE_SIDE) {
+      steering = static_cast<float>(steering + TURN);
+    } else if (side < -FAR_TO_THE_SIDE) {
+      steering = static_cast<float>(steering - TURN);
+    } else {
+      steering = static_cast<float>(steering * STEERING_KEPT);
+    }
+    steering = std::clamp(steering, -FULL_LOCK, FULL_LOCK);
+
+    // Where the road runs here, not there.
+    state.pose.orientation = RoadOrientation(course, state.place);
+    const double scale = std::sqrt(DoubleDot(toAim, toAim)) * TICKS_TO_AIM;
+    return {
+        .x = static_cast<float>(toAim.x / scale + pull.x),
+        .y = static_cast<float>(toAim.y / scale + pull.y),
+        .z = static_cast<float>(toAim.z / scale + pull.z),
+    };
   }
 
   math::Vector3 Car::Pull(const Course& course) const {

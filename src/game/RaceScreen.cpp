@@ -1,18 +1,13 @@
 #include "game/RaceScreen.hpp"
 
+#include "game/Random.hpp"
 #include "game/Ticks.hpp"
+
+#include <cstddef>
 
 namespace ace::game {
 
   namespace {
-
-    // On the start line. A course's own start (Course::playerStart) is where
-    // the fly-by begins, before the race.
-    Car CarAtStart(const Course& course, const RaceSetup& setup) {
-      Car car(course, 0.0f, setup.machine, setup.power);
-      car.Launch(course);
-      return car;
-    }
 
     // Seconds left in a race's tick, counted from 1. The clock goes on only
     // at the end of each.
@@ -24,12 +19,19 @@ namespace ace::game {
 
   }  // namespace
 
-  RaceScreen::RaceScreen(const Course& course, const RaceSetup& setup)
-      : car(CarAtStart(course, setup)),
-        look(course, car),
-        camera(car.State().pose) {
-    if (setup.mode == RaceMode::REPLAY) {
-      ride.emplace(course);
+  RaceScreen::RaceScreen(const Course& course, const RaceSetup& setup,
+                         std::uint64_t seed)
+      : isReplay(setup.mode == RaceMode::REPLAY),
+        cars(LineUp(course, setup.power)),
+        camera(cars.front().State().pose) {
+    Random random(seed);
+    machines.front() = setup.machine;
+    // Original: 0x418697, in Course_Setup.
+    for (std::size_t car = 1; car < machines.size(); ++car) {
+      machines.at(car) = random.Below(MACHINES);
+    }
+    for (const Car& car : cars) {
+      looks.emplace_back(course, car, random.Next());
     }
   }
 
@@ -38,45 +40,72 @@ namespace ace::game {
     constexpr double SECONDS_PAST = 2.0;
     ++ticks;
     if (controls.IsPressed(Control::BACK) ||
-        (ride && controls.IsPressed(Control::BUTTON))) {
+        (isReplay && controls.IsPressed(Control::BUTTON))) {
       return End::QUIT;
     }
-    std::optional<End> end;
-    if (ride) {
-      ride->Advance(course, controls);
-    } else if (car.State().isOnCourse) {
-      end = Drive(course, controls);
-    } else {
+    if (isFlyingBy) {
+      FlyBy(course, controls);
+      return std::nullopt;
+    }
+    if (!cars.front().State().isOnCourse) {
       return Fall();
     }
-    if (!end && TimeLeft(course, ticks) < -SECONDS_PAST) {
+    ++raceTicks;
+    const std::optional<End> end = Drive(course, controls);
+    if (!end && TimeLeft(course, raceTicks) < -SECONDS_PAST) {
       return End::FAILED;
     }
     return end;
   }
 
+  void RaceScreen::FlyBy(const Course& course, const Controls& controls) {
+    // The keys do nothing yet.
+    AdvanceCars(course, {});
+    Car& player = cars.front();
+    camera.Advance(player.State().pose, controls);
+    if (player.State().lap == 1) {
+      player.Launch(course);
+      if (!isReplay) {
+        player.TakeWheel(machines.front());
+      }
+      isFlyingBy = false;
+    }
+  }
+
   std::optional<RaceScreen::End> RaceScreen::Drive(const Course& course,
                                                    const Controls& controls) {
-    car.Advance(course, {
+    AdvanceCars(course, {
                             // Nothing pushes it any more when the time is up.
                             .button = controls.IsHeld(Control::BUTTON) &&
-                                      TimeLeft(course, ticks) > 0.0,
+                                      TimeLeft(course, raceTicks) > 0.0,
                             .left = controls.IsHeld(Control::LEFT),
                             .right = controls.IsHeld(Control::RIGHT),
                         });
-    look.Advance(course, car, ticks);
-    camera.Advance(car.State().pose, controls);
-    if (car.State().lap > course.laps) {
+    Car& player = cars.front();
+    bumps.clear();
+    for (std::size_t car = 1; car < cars.size(); ++car) {
+      if (const auto bump = player.PushedBy(course, cars.at(car))) {
+        bumps.push_back(*bump);
+      }
+    }
+    camera.Advance(player.State().pose, controls);
+    if (player.State().lap > course.laps) {
       return End::FINISHED;
     }
     return std::nullopt;
   }
 
   std::optional<RaceScreen::End> RaceScreen::Fall() {
-    if (car.Fall()) {
+    bumps.clear();
+    // The others wait meanwhile.
+    Car& player = cars.front();
+    if (player.Fall()) {
       ++ticksOnGround;
     }
-    look.Fall(car);
+    looks.front().Fall(player);
+    for (std::size_t car = 1; car < looks.size(); ++car) {
+      looks.at(car).Stay();
+    }
     camera.Stay();
     if (ticksOnGround > CLOSING_TICKS) {
       return End::FAILED;
@@ -84,31 +113,77 @@ namespace ace::game {
     return std::nullopt;
   }
 
+  void RaceScreen::AdvanceCars(const Course& course, const CarInput& input) {
+    // The screen's clock starts again at the flying start.
+    const int clock = isFlyingBy ? ticks : raceTicks;
+    for (std::size_t car = 0; car < cars.size(); ++car) {
+      // The others take the player's keys too, as in the original: they
+      // only make them lean, and a bit of difference in how they go.
+      cars.at(car).Advance(course, input);
+      looks.at(car).Advance(course, cars.at(car), clock);
+    }
+  }
+
   int RaceScreen::Ticks() const {
     return ticks;
   }
 
+  bool RaceScreen::IsFlyingBy() const {
+    return isFlyingBy;
+  }
+
+  int RaceScreen::RaceTicks() const {
+    return raceTicks;
+  }
+
+  const std::vector<Car>& RaceScreen::Cars() const {
+    return cars;
+  }
+
   const Car& RaceScreen::PlayersCar() const {
-    return car;
+    return cars.front();
+  }
+
+  int RaceScreen::PlaceInRace(const Course& course) const {
+    return game::PlaceInRace(course, cars);
   }
 
   const Motion& RaceScreen::Camera() const {
-    return ride ? ride->Camera() : camera.Place();
+    return camera.Place();
   }
 
   CarPicture RaceScreen::PictureOfCar(float part) const {
-    return ride ? ride->At(part) : look.At(part);
+    return looks.front().At(part);
+  }
+
+  CarPicture RaceScreen::PictureOf(int car, float part) const {
+    return looks.at(static_cast<std::size_t>(car)).At(part);
+  }
+
+  int RaceScreen::MachineOf(int car) const {
+    return machines.at(static_cast<std::size_t>(car));
+  }
+
+  const std::vector<Bump>& RaceScreen::Bumps() const {
+    return bumps;
   }
 
   void RaceScreen::AddTo(Fingerprint& fingerprint) const {
+    fingerprint.Add(isReplay);
     fingerprint.Add(ticks);
-    car.AddTo(fingerprint);
-    look.AddTo(fingerprint);
+    fingerprint.Add(isFlyingBy);
+    fingerprint.Add(raceTicks);
+    for (const Car& car : cars) {
+      car.AddTo(fingerprint);
+    }
+    for (const CarLook& look : looks) {
+      look.AddTo(fingerprint);
+    }
+    for (const int machine : machines) {
+      fingerprint.Add(machine);
+    }
     camera.AddTo(fingerprint);
     fingerprint.Add(ticksOnGround);
-    if (ride) {
-      ride->AddTo(fingerprint);
-    }
   }
 
 }  // namespace ace::game

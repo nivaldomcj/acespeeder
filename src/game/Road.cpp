@@ -165,6 +165,13 @@ namespace ace::game {
     };
   }
 
+  math::Pose PoseOnRoad(const Course& course, const RoadPlace& place) {
+    return {
+        .position = PositionInWorld(course, place),
+        .orientation = RoadOrientation(course, place),
+    };
+  }
+
   Orientation RoadOrientation(const Course& course, const RoadPlace& place) {
     const Stretch stretch = StretchAt(course, place);
     const Curve curve(stretch);

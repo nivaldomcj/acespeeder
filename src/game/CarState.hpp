@@ -11,6 +11,10 @@ namespace ace::game {
   // Long ago, for what counts the ticks since something happened.
   constexpr int LONG_AGO = 1000;
 
+  // Every car comes to a race as this machine, and one that drives itself
+  // pushes and is pushed as this one does, whatever it shows.
+  constexpr int SELF_DRIVING_MACHINE = 7;
+
   // What a zone of the track does to a car.
   struct ZoneEffect {
     // Whether it still acts on the car.
@@ -55,6 +59,9 @@ namespace ace::game {
     // Ticks since it last hit a wall: 1 at the end of the tick of the hit.
     int hitAge = LONG_AGO;
     ZoneEffect zone;
+    // Follows the road by itself: the opponents always, the player's car in
+    // the fly-by. Original: +0x174.
+    bool drivesItself = false;
 
     void AddTo(Fingerprint& fingerprint) const;
 

@@ -69,7 +69,14 @@ namespace ace::tests {
       car.drawn = Pose();
       car.hasShadow = Int() != 0;
       car.shadow = Pose();
+      state.drivesItself = Int() != 0;
       return car;
+    }
+
+    std::uint64_t Hash() {
+      const std::uint64_t low = Word();
+      const std::uint64_t high = Word();
+      return low | high << 32U;
     }
 
     // Four for the button, two for right, one for left.
@@ -120,5 +127,59 @@ namespace ace::tests {
     std::vector<std::uint8_t> bytes;
     std::size_t at = 0;
   };
+
+  // What car.py hashes of a car in fleet.bin: its words in the files' order,
+  // without how it is drawn, by FNV-1a.
+  inline std::uint64_t OriginalHash(const game::CarState& car) {
+    std::uint64_t hash = 0xCBF29CE484222325U;
+    const auto add = [&hash](std::uint32_t word) {
+      for (unsigned byte = 0U; byte < 4U; ++byte) {
+        hash ^= (word >> (8U * byte)) & 0xFFU;
+        hash *= 0x100000001B3U;
+      }
+    };
+    const auto addInt = [&](int value) {
+      add(std::bit_cast<std::uint32_t>(value));
+    };
+    const auto addFloat = [&](float value) {
+      add(std::bit_cast<std::uint32_t>(value));
+    };
+    const auto addPlace = [&](const game::RoadPlace& place) {
+      addInt(place.segment);
+      addFloat(place.along);
+      addInt(place.lane);
+      addFloat(place.across);
+      addFloat(place.height);
+    };
+    const auto addVector = [&](const math::Vector3& vector) {
+      addFloat(vector.x);
+      addFloat(vector.y);
+      addFloat(vector.z);
+    };
+    addInt(car.machine);
+    addPlace(car.place);
+    addVector(car.pose.position);
+    addVector(car.pose.orientation.right);
+    addVector(car.pose.orientation.up);
+    addVector(car.pose.orientation.forward);
+    addVector(car.velocity);
+    addFloat(car.thrust);
+    addFloat(car.steering);
+    addInt(car.isOnCourse ? 1 : 0);
+    addInt(car.isBetweenWalls ? 1 : 0);
+    addInt(car.hasRoad ? 1 : 0);
+    addInt(car.isInAir ? 1 : 0);
+    addInt(car.airAge);
+    addInt(car.lap);
+    addFloat(car.power);
+    addInt(car.hitAge);
+    addInt(car.zone.isActive ? 1 : 0);
+    addInt(static_cast<int>(car.zone.kind));
+    addInt(car.zone.age);
+    addInt(car.zone.ramp);
+    addPlace(car.zone.takeOff);
+    addInt(car.drivesItself ? 1 : 0);
+    return hash;
+  }
 
 }  // namespace ace::tests

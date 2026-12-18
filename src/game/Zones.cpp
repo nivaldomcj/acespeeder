@@ -90,7 +90,8 @@ namespace ace::game {
       return;
     }
     ++car.zone.age;
-    const auto machine = static_cast<std::size_t>(car.machine);
+    const auto machine = static_cast<std::size_t>(
+        car.drivesItself ? SELF_DRIVING_MACHINE : car.machine);
     math::Vector3 push{.z = BOOSTS.at(machine)};
     if (car.zone.kind == ZoneKind::JUMP) {
       push = {.y = JUMPS.at(machine), .z = JUMPS.at(machine)};

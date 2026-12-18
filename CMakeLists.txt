@@ -36,13 +36,13 @@ add_library(ace_game STATIC
   src/game/ClosingScreen.cpp
   src/game/CourseDemoScreen.cpp
   src/game/FixedTimestep.cpp
+  src/game/Grid.cpp
   src/game/Game.cpp
   src/game/GameRunner.cpp
   src/game/MenuScreen.cpp
   src/game/OpeningScreen.cpp
   src/game/RaceScreen.cpp
   src/game/Road.cpp
-  src/game/RoadRide.cpp
   src/game/Walls.cpp
   src/game/Zones.cpp
 )
@@ -180,15 +180,17 @@ if(ACE_TESTS)
     tests/game/CarReferenceTest.cpp
     tests/game/CarTest.cpp
     tests/game/ControlsTest.cpp
+    tests/game/CourseDemoScreenTest.cpp
     tests/game/FixedTimestepTest.cpp
     tests/game/GameRunnerTest.cpp
     tests/game/GameTest.cpp
+    tests/game/GridTest.cpp
     tests/game/MenuScreenTest.cpp
     tests/game/MotionTest.cpp
+    tests/game/OpponentReferenceTest.cpp
     tests/game/PlayedGameTest.cpp
     tests/game/RaceScreenTest.cpp
     tests/game/RandomTest.cpp
-    tests/game/RoadRideTest.cpp
     tests/game/RoadTest.cpp
     tests/game/ScreenLengthTest.cpp
     tests/game/WallsTest.cpp

@@ -1,16 +1,19 @@
 #pragma once
 
+#include "game/CameraBehind.hpp"
+#include "game/Car.hpp"
+#include "game/CarLook.hpp"
 #include "game/CarPicture.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
 #include "game/Fingerprint.hpp"
 #include "game/Motion.hpp"
-#include "game/RoadRide.hpp"
 
 namespace ace::game {
 
-  // Shows a course while the menu is left alone. For now a ride; what the
-  // original's camera does comes with the cameras. Original: 0x415ef0.
+  // Shows a course while the menu is left alone: the player's machine
+  // drives itself round it. What the original's camera does comes with the
+  // cameras. Original: 0x415ef0.
   class CourseDemoScreen {
   public:
     explicit CourseDemoScreen(const Course& course);
@@ -20,6 +23,7 @@ namespace ace::game {
 
     [[nodiscard]] int Ticks() const;
     [[nodiscard]] const Motion& Camera() const;
+    [[nodiscard]] const Car& PlayersCar() const;
     // The car part of the way (0 to 1) to the last tick.
     [[nodiscard]] CarPicture PictureOfCar(float part) const;
     void AddTo(Fingerprint& fingerprint) const;
@@ -30,7 +34,9 @@ namespace ace::game {
     int ticks = 0;
     // Sooner once the player wants to leave.
     int end = LENGTH;
-    RoadRide ride;
+    Car car;
+    CarLook look;
+    CameraBehind camera;
   };
 
 }  // namespace ace::game

@@ -104,7 +104,8 @@ namespace ace::game {
     return poses;
   }
 
-  CarLook::CarLook(const Course& course, const Car& car) {
+  CarLook::CarLook(const Course& course, const Car& car, std::uint64_t seed)
+      : random(seed) {
     const Poses poses = PosesOf(course, car.State(), 0.0, {});
     machine = Motion(poses.machine);
     if (poses.shadow) {
@@ -154,6 +155,13 @@ namespace ace::game {
     machine.MoveTo(car.State().pose);
     shadow.reset();
     push = car.Push();
+  }
+
+  void CarLook::Stay() {
+    machine.MoveTo(machine.Now());
+    if (shadow) {
+      shadow->MoveTo(shadow->Now());
+    }
   }
 
   CarPicture CarLook::At(float part) const {

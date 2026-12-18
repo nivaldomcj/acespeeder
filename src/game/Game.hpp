@@ -77,6 +77,9 @@ namespace ace::game {
     Controls controls;
     RaceSetup setup;
     Random random;
+    // Only for what shows and changes nothing else, such as the others'
+    // machines in a race.
+    Random looks;
     CourseSet replays;
     AttractMode attractMode;
     // Where the game is going, and whether it needs a course first.

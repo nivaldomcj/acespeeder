@@ -115,7 +115,7 @@ namespace ace::app {
         assets::CourseFileName(number.stage, number.course);
     game::Course course =
         assets::ReadCourse(assets::ReadTextFile(data.Path() / name), name);
-    pictures.Prepare(course, game.Setup().machine);
+    pictures.Prepare(course);
     return course;
   }
 

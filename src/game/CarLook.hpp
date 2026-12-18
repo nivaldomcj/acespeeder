@@ -8,6 +8,7 @@
 #include "game/Random.hpp"
 #include "math/Pose.hpp"
 
+#include <cstdint>
 #include <optional>
 
 namespace ace::game {
@@ -37,7 +38,8 @@ namespace ace::game {
     static Poses PosesOf(const Course& course, const CarState& car,
                          double screenTime, const Chance& chance);
 
-    CarLook(const Course& course, const Car& car);
+    // seed: for its random numbers.
+    CarLook(const Course& course, const Car& car, std::uint64_t seed = 1);
 
     // Follows the car after each of its ticks; ticks is how long the screen
     // has been running.
@@ -45,6 +47,9 @@ namespace ace::game {
 
     // While the car falls it is drawn as it is.
     void Fall(const Car& car);
+
+    // For a tick in which the car doesn't move.
+    void Stay();
 
     [[nodiscard]] CarPicture At(float part) const;
 
@@ -56,7 +61,7 @@ namespace ace::game {
     Motion machine;
     std::optional<Motion> shadow;
     float push = 0.0f;
-    Random random{1};
+    Random random;
   };
 
 }  // namespace ace::game

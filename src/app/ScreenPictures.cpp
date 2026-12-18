@@ -1,10 +1,12 @@
 #include "app/ScreenPictures.hpp"
 
+#include "game/Grid.hpp"
 #include "game/Ticks.hpp"
 #include "render/Effects.hpp"
 
 #include <cmath>
 #include <format>
+#include <optional>
 #include <string_view>
 #include <variant>
 #include <vector>
@@ -41,6 +43,25 @@ namespace ace::app {
       return {.position = pose.position, .orientation = pose.orientation};
     }
 
+    // The others, after the player's machine, as the original draws them:
+    // those near the camera, without a shadow, their flames at full size.
+    // Which ones is decided for each tick, from where they and the camera
+    // are, not where they are drawn. Original: 0x413aeb, in Race_Draw.
+    void AddRivals(render::Scene& scene, render::ModelCache& models,
+                   const RaceScreen& race, float part, float ticks) {
+      constexpr float FARTHEST = 4000.0f;
+      const math::Vector3& camera = race.Camera().Now().position;
+      for (int car = 1; car < game::CARS; ++car) {
+        const math::Vector3& place =
+            race.Cars().at(static_cast<std::size_t>(car)).State().pose.position;
+        if (Length(place - camera) < FARTHEST) {
+          AddMachine(scene.items, models, race.MachineOf(car) + 1,
+                     PlacementOf(race.PictureOf(car, part).machine),
+                     std::nullopt, 1.0f, ticks);
+        }
+      }
+    }
+
     std::string_view NameOf(RaceMode mode) {
       switch (mode) {
         case RaceMode::RACING:
@@ -74,13 +95,14 @@ namespace ace::app {
                                  const std::filesystem::path& data)
       : gpu(&gpu), models(gpu, data) {}
 
-  void ScreenPictures::Prepare(const game::Course& next, int machine) {
+  void ScreenPictures::Prepare(const game::Course& next) {
     course.emplace(*gpu, next, models);
-    // Brings its models over now, while time stands still, not with the
-    // first picture.
+    // Brings the models of every machine over now, while time stands
+    // still, not with the first picture: the others show any of them.
     std::vector<render::SceneItem> unused;
-    AddMachine(unused, models, machine + 1, {}, render::Placement{}, 0.0f,
-               0.0f);
+    for (int machine = 1; machine <= game::MACHINES; ++machine) {
+      AddMachine(unused, models, machine, {}, render::Placement{}, 0.0f, 0.0f);
+    }
   }
 
   render::Scene ScreenPictures::Draw(const game::Game& game, float part) {
@@ -108,7 +130,12 @@ namespace ace::app {
                          ? Plain({.red = 0.0f, .green = 0.3f, .blue = 0.3f})
                          : Plain({.red = 0.1f, .green = 0.4f, .blue = 0.1f});
             },
-            [&](const RaceScreen& race) { return drive(race); },
+            [&](const RaceScreen& race) {
+              render::Scene scene = drive(race);
+              const float ticks = game::TicksAt(race.Ticks(), part);
+              AddRivals(scene, models, race, part, ticks);
+              return scene;
+            },
             [&](const CourseDemoScreen& demo) { return drive(demo); },
             [](const ClosingScreen& /*screen*/) {
               return Plain({.red = 0.5f, .green = 0.3f, .blue = 0.0f});

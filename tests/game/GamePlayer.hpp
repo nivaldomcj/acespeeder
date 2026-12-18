@@ -67,8 +67,9 @@ namespace ace::tests {
     std::set<std::size_t> screens;
     // What the track's zones did to the player's car.
     std::set<game::ZoneKind> zones;
-    // How many times that car fell off.
+    // How many times that car fell off, and was bumped by another one.
     int falls = 0;
+    int bumps = 0;
   };
 
   // Plays a script from the start, with frames of this length and a picture
@@ -96,6 +97,7 @@ namespace ace::tests {
           played.zones.insert(car.zone.kind);
         }
         played.falls += wasOnCourse && !car.isOnCourse ? 1 : 0;
+        played.bumps += static_cast<int>(race->Bumps().size());
         wasOnCourse = car.isOnCourse;
       }
       return ticks.at(next++);

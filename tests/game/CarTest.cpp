@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <utility>
 
+using ace::game::Bump;
 using ace::game::Car;
 using ace::game::CarEvents;
 using ace::game::CarInput;
@@ -23,6 +24,7 @@ using ace::game::CarState;
 using ace::game::Course;
 using ace::game::FULL_POWER;
 using ace::game::RoadKind;
+using ace::game::WallHit;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 
@@ -307,5 +309,165 @@ TEST_CASE("off the course the car falls and tumbles to the ground") {
   // There it stays.
   const CarState before = car.State();
   CHECK(car.Fall());
+  CHECK(car.State() == before);
+}
+
+TEST_CASE("a car that drives itself settles at 45.8 units a tick") {
+  // Whatever its machine: it pushes toward a point ahead, not with thrust.
+  const int machine = GENERATE(range(0, ace::game::MACHINES));
+  const Course course = ace::tests::StraightCourse();
+  CarState state = Car(course, 0.0f, machine, FULL_POWER).State();
+  state.drivesItself = true;
+  Car car(state);
+  float speed = 0.0f;
+  for (int tick = 0; tick < 150; ++tick) {
+    const ace::math::Vector3 before = car.State().pose.position;
+    car.Advance(course, {});
+    speed = Length(car.State().pose.position - before);
+  }
+  // 1.65 x (1 / 0.3) / 0.12 = 45.83.
+  CHECK_THAT(speed, WithinRel(45.83f, 0.001f));
+  CHECK(car.State().thrust == 3.0f);
+  CHECK(car.State().machine == machine);
+  CHECK_THAT(car.State().place.across, WithinAbs(0.5f, 0.001f));
+}
+
+TEST_CASE("a car that drives itself keeps to the road, lap after lap") {
+  // Over the hump of a tight ring too, which throws a driven car off.
+  const bool isWide = GENERATE(false, true);
+  const Course course =
+      isWide ? ace::tests::WideRing() : ace::tests::RingCourse();
+  CarState state = Car(course, 0.5f, 7, FULL_POWER).State();
+  state.drivesItself = true;
+  Car car(state);
+  int hits = 0;
+  for (int tick = 0; car.State().lap < 3; ++tick) {
+    REQUIRE(tick < 3000);
+    hits += car.Advance(course, {}).hit == WallHit::NONE ? 0 : 1;
+    REQUIRE(car.State().isOnCourse);
+    REQUIRE(car.State().isBetweenWalls);
+    REQUIRE(car.State().hasRoad);
+  }
+  CHECK(hits == 0);
+}
+
+TEST_CASE("the keys make a car that drives itself lean, not leave its way") {
+  const Course course = ace::tests::StraightCourse();
+  CarState state = Car(course, 0.0f, 7, FULL_POWER).State();
+  state.drivesItself = true;
+  Car alone(state);
+  Car steered(state);
+  for (int tick = 0; tick < 100; ++tick) {
+    alone.Advance(course, {});
+    steered.Advance(course, {.button = true, .left = true});
+  }
+  CHECK(alone.State().steering == 0.0f);
+  CHECK(steered.State().steering < -0.02f);
+  CHECK(steered.State().thrust == 3.0f);
+  CHECK_THAT(steered.State().place.across,
+             WithinAbs(alone.State().place.across, 0.001f));
+  CHECK_THAT(steered.State().place.along,
+             WithinAbs(alone.State().place.along, 0.0001f));
+}
+
+TEST_CASE("the player takes the wheel of a car that drives itself") {
+  const Course course = ace::tests::StraightCourse();
+  CarState state = Car(course, 0.0f, 7, FULL_POWER).State();
+  state.drivesItself = true;
+  Car car(state);
+  car.TakeWheel(2);
+  CHECK(!car.State().drivesItself);
+  CHECK(car.State().machine == 2);
+  car.Advance(course, {});
+  // No longer pushed at 3.0: no button, no thrust.
+  CHECK(car.State().thrust == 0.0f);
+}
+
+namespace {
+
+  // A car on the straight, at this place along it, going so fast toward z.
+  Car OnStraight(const Course& course, float along, float speed,
+                 bool drivesItself = false) {
+    CarState state = Car(course, 0.0f, 0, FULL_POWER).State();
+    state.place.along = along;
+    state.pose.position = ace::game::PositionInWorld(course, state.place);
+    state.velocity = {.z = speed};
+    state.drivesItself = drivesItself;
+    return Car(state);
+  }
+
+  // How far apart two cars are in the world.
+  float Apart(const Car& one, const Car& other) {
+    return Length(other.State().pose.position - one.State().pose.position);
+  }
+
+}  // namespace
+
+TEST_CASE("another car closer than 40 units pushes the car back and off") {
+  const Course course = ace::tests::StraightCourse();
+  // The straight's segments are 10,000 long.
+  Car car = OnStraight(course, 0.5f, 40.0f);
+  const Car other = OnStraight(course, 0.5f + 30.0f / 10'000.0f, 27.0f);
+  const CarState before = other.State();
+  const auto maybe = car.PushedBy(course, other);
+  REQUIRE(maybe.has_value());
+  const Bump bump = maybe.value_or(Bump{});
+  CHECK_THAT(bump.distance, WithinAbs(30.0f, 0.01f));
+  CHECK_THAT(bump.push.z, WithinAbs(-10.0f, 0.01f));
+  // 1.9 x 27 - 40.
+  CHECK_THAT(car.State().velocity.z, WithinAbs(11.3f, 0.0001f));
+  CHECK_THAT(car.State().power, WithinAbs(99.4f, 0.0001f));
+  CHECK_THAT(Apart(car, other), WithinAbs(40.0f, 0.01f));
+  // The other one goes on as it was.
+  CHECK(other.State() == before);
+  // Now they are 40 apart: no more.
+  const CarState after = car.State();
+  CHECK(!car.PushedBy(course, other).has_value());
+  CHECK(car.State() == after);
+}
+
+TEST_CASE("a car that drives itself loses no power in a bump") {
+  const Course course = ace::tests::StraightCourse();
+  Car car = OnStraight(course, 0.5f, 40.0f, true);
+  const Car other = OnStraight(course, 0.5f + 20.0f / 10'000.0f, 27.0f);
+  REQUIRE(car.PushedBy(course, other).has_value());
+  CHECK(car.State().power == FULL_POWER);
+}
+
+TEST_CASE("two cars push in turn, the second where the first left it") {
+  const Course course = ace::tests::StraightCourse();
+  Car car = OnStraight(course, 0.5f, 40.0f);
+  // One 30 ahead, one 30 behind.
+  const Car ahead = OnStraight(course, 0.5f + 30.0f / 10'000.0f, 27.0f);
+  const Car behind = OnStraight(course, 0.5f - 30.0f / 10'000.0f, 27.0f);
+  REQUIRE(car.PushedBy(course, ahead).has_value());
+  // Pushed back 10, so 20 from the one behind, which pushes it 20 ahead.
+  const auto maybe = car.PushedBy(course, behind);
+  REQUIRE(maybe.has_value());
+  const Bump second = maybe.value_or(Bump{});
+  CHECK_THAT(second.distance, WithinAbs(20.0f, 0.01f));
+  CHECK_THAT(second.push.z, WithinAbs(20.0f, 0.01f));
+  CHECK_THAT(Apart(car, behind), WithinAbs(40.0f, 0.01f));
+  // 1.9 x 27 - (1.9 x 27 - 40), and 0.6 of the power each time.
+  CHECK_THAT(car.State().velocity.z, WithinAbs(40.0f, 0.0001f));
+  CHECK_THAT(car.State().power, WithinAbs(98.8f, 0.0001f));
+}
+
+TEST_CASE("cars exactly 40 apart don't bump") {
+  const Course course = ace::tests::StraightCourse();
+  Car car = OnStraight(course, 0.5f, 40.0f);
+  CarState other = car.State();
+  other.pose.position.z += 40.0f;
+  CHECK(!car.PushedBy(course, Car(other)).has_value());
+  other.pose.position.z -= 0.1f;
+  CHECK(car.PushedBy(course, Car(other)).has_value());
+}
+
+TEST_CASE("cars on the very same spot don't bump") {
+  // The original divides by nothing there.
+  const Course course = ace::tests::StraightCourse();
+  Car car = OnStraight(course, 0.5f, 40.0f);
+  const CarState before = car.State();
+  CHECK(!car.PushedBy(course, Car(before)).has_value());
   CHECK(car.State() == before);
 }

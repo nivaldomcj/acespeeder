@@ -2,6 +2,7 @@
 
 #include "game/Course.hpp"
 #include "math/Orientation.hpp"
+#include "math/Pose.hpp"
 #include "math/Vector3.hpp"
 
 namespace ace::game {
@@ -19,6 +20,9 @@ namespace ace::game {
 
   // The place in the world. Original: 0x4079c0.
   math::Vector3 PositionInWorld(const Course& course, const RoadPlace& place);
+
+  // Where something stands at a place on the road, facing along it.
+  math::Pose PoseOnRoad(const Course& course, const RoadPlace& place);
 
   // How wide the road between the walls is there.
   double RoadWidth(const Course& course, const RoadPlace& place);

@@ -21,9 +21,9 @@ namespace ace::app {
     // data is the game's data folder. The Gpu must outlive the pictures.
     ScreenPictures(const render::Gpu& gpu, const std::filesystem::path& data);
 
-    // Readies all that the next screens show: their course and the machine,
-    // which counts from 0.
-    void Prepare(const game::Course& next, int machine);
+    // Readies all that the next screens show: their course and the
+    // machines.
+    void Prepare(const game::Course& next);
 
     // The picture part of the way (0 to 1) from the last tick but one to the
     // last.

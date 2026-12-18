@@ -103,6 +103,8 @@ TEST_CASE("the machine and its shadow are drawn where the original's are") {
   const std::string name = GENERATE("recorded.bin", "emulated.bin");
   OriginalFile file(name);
   const std::vector<Course> courses = ace::tests::PlayerCourses();
+  int ticks = 0;
+  int unmoved = 0;
   int shadows = 0;
   int otherShadows = 0;
   float farthest = 0.0f;
@@ -112,14 +114,25 @@ TEST_CASE("the machine and its shadow are drawn where the original's are") {
     if (pair.kind != Pair::Kind::TICK) {
       continue;
     }
+    ++ticks;
     const Course& course = courses.at(static_cast<std::size_t>(pair.course));
     const OriginalCar& its = pair.after;
     const CarLook::Poses poses =
         CarLook::PosesOf(course, its.state, pair.screenTime, {});
-    farthest = Worst({
-        farthest,
-        Length(poses.machine.position - its.drawn.position),
-    });
+    if (its.state.drivesItself &&
+        its.drawn.position == its.state.pose.position) {
+      // In a tick whose push has no part along the world's z axis, the
+      // original draws the machine right on its place, a slip the port
+      // doesn't copy (CarLook.cpp). Cars that drive themselves meet it on
+      // roads that run exactly along the x axis; in these files the others
+      // never do.
+      ++unmoved;
+    } else {
+      farthest = Worst({
+          farthest,
+          Length(poses.machine.position - its.drawn.position),
+      });
+    }
     mostTurned = Worst({
         mostTurned,
         Apart(poses.machine.orientation, its.drawn.orientation),
@@ -141,7 +154,9 @@ TEST_CASE("the machine and its shadow are drawn where the original's are") {
       });
     }
   }
-  INFO(name << ", farthest " << farthest << ", most turned " << mostTurned);
+  INFO(name << ", farthest " << farthest << ", most turned " << mostTurned
+            << ", drawn on its place " << unmoved << " of " << ticks);
+  CHECK(unmoved < ticks / 20);
   CHECK(farthest < 0.01f);
   CHECK(mostTurned < 0.00001f);
   CHECK(shadows > 10'000);

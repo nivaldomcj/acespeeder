@@ -34,6 +34,7 @@ namespace ace::game {
     fingerprint.Add(zone.age);
     fingerprint.Add(zone.ramp);
     Add(fingerprint, zone.takeOff);
+    fingerprint.Add(drivesItself);
   }
 
 }  // namespace ace::game

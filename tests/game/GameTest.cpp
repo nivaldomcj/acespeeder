@@ -79,9 +79,22 @@ namespace {
       WaitFor<RaceScreen>();
     }
 
+    // Waits while the cars drive themselves to the start line.
+    void FlyBy() {
+      constexpr int LONGEST = 1000;
+      for (int tick = 0;
+           IsOn<RaceScreen>() &&
+           std::get<RaceScreen>(game.CurrentScreen()).IsFlyingBy();
+           ++tick) {
+        REQUIRE(tick < LONGEST);
+        Tick();
+      }
+    }
+
     // Drives the race to its end.
     void FinishRace() {
       constexpr int LONGEST = 1000;
+      FlyBy();
       const CourseNumber course = game.Setup().course;
       for (int tick = 0; IsOn<RaceScreen>() && game.Setup().course == course;
            ++tick) {
@@ -181,6 +194,7 @@ TEST_CASE("a race that fails in Racing is run again, five times") {
     CHECK(player.Played().Setup().course == second);
     CHECK(player.Played().Setup().retries == retries);
     // The time runs out: 60 seconds x 1.5, and 2 more.
+    player.FlyBy();
     int ticks = 0;
     while (player.IsOn<RaceScreen>() &&
            player.Played().Setup().retries == retries) {
@@ -208,16 +222,21 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
     if (choice == PRACTICE) {
       player.FinishRace();
     } else {
-      // Nothing is played back yet, and the button leaves a replay.
-      player.Press(Control::BUTTON);
+      // Nothing is played back yet: the car drives itself to the end.
+      player.WaitFor<MenuScreen>();
     }
   }
   SECTION("quit") {
     player.Press(Control::BACK);
   }
-  SECTION("failed") {
-    for (int i = 0; i < 2800; ++i) {
-      player.Tick();
+  SECTION("failed, or left with the button") {
+    if (choice == PRACTICE) {
+      player.FlyBy();
+      for (int i = 0; i < 2800; ++i) {
+        player.Tick();
+      }
+    } else {
+      player.Press(Control::BUTTON);
     }
   }
   CHECK(player.IsOn<MenuScreen>());

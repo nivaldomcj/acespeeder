@@ -185,6 +185,11 @@ namespace ace::game {
       car.isBetweenWalls = false;
       car.hasRoad = false;
     }
+    // So it never leaves the road, though it can still go off the course.
+    if (car.drivesItself) {
+      car.isBetweenWalls = true;
+      car.hasRoad = true;
+    }
 
     if (here.kind == RoadKind::RAILS) {
       if (height < -FALLEN && (across < 0.0f || across > 1.0f)) {

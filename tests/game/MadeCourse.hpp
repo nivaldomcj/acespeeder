@@ -68,8 +68,14 @@ namespace ace::tests {
   // level ring of this radius, driven clockwise seen from above. The first
   // one climbs over a hump and leans. The road is 300 units wide with walls
   // 20 high. Ours is too tight to be driven fast: cars fly off the hump.
+  // The fly-by starts halfway along the last quarter.
   inline game::Course RingCourse(float radius = 1000.0f) {
-    game::Course course{.laps = 1, .baseTime = 60.0};
+    game::Course course{
+        .laps = 1,
+        .baseTime = 60.0,
+        .playerStart = 3.5f,
+        .rivalTime = 90.0f,
+    };
     const auto add = [&](const math::Vector3& start,
                          const math::Vector3& control) {
       game::CourseSegment& segment = course.segments.emplace_back();
@@ -96,12 +102,18 @@ namespace ace::tests {
 
   // Three level segments of one kind in a row, each so long, towards z and
   // 1,000 up in the world. The road goes on from the start after them,
-  // though that is somewhere else.
+  // though that is somewhere else. The fly-by starts halfway along the
+  // last.
   inline game::Course StraightCourse(
       game::RoadKind kind = game::RoadKind::LOW_WALLS,
       float length = 10'000.0f) {
     constexpr float HEIGHT = 1000.0f;
-    game::Course course{.laps = 1, .baseTime = 60.0};
+    game::Course course{
+        .laps = 1,
+        .baseTime = 60.0,
+        .playerStart = 2.5f,
+        .rivalTime = 90.0f,
+    };
     for (int i = 0; i < 4; ++i) {
       const float z = static_cast<float>(i) * length;
       game::CourseSegment& segment = course.segments.emplace_back();
