@@ -64,7 +64,8 @@ namespace ace::game {
     // The course of the race or course demo that is on, or of the last one.
     [[nodiscard]] const Course& CurrentCourse() const;
 
-    // The race that is on, or else the last one.
+    // The race or course demo that is on, or the last one. The menu forgets
+    // it as it opens, and starts anew with Racing on course 1-1.
     [[nodiscard]] const RaceSetup& Setup() const;
 
     [[nodiscard]] const SaveData& Saved() const;
@@ -96,6 +97,8 @@ namespace ace::game {
     void Run(CourseDemoScreen& demo);
     void Run(ClosingScreen& closing);
     void Run(ExitScreen& exit);
+    // Opens the menu and forgets the last race.
+    void OpenMenu();
     void ShowAttractMode();
     // The race is over, with the power and the time the player's car had.
     void FinishRace(float power, double time);

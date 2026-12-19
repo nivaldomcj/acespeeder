@@ -1,24 +1,44 @@
 #pragma once
 
 #include "game/Car.hpp"
-#include "game/CarLook.hpp"
-#include "game/CarPicture.hpp"
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
 #include "game/CourseDressing.hpp"
+#include "game/Doors.hpp"
 #include "game/Fingerprint.hpp"
 #include "game/Motion.hpp"
 #include "game/PlayersCamera.hpp"
+#include "game/Props.hpp"
+#include "math/Pose.hpp"
+#include "math/Vector3.hpp"
 
 #include <cstdint>
+#include <optional>
 
 namespace ace::game {
 
-  // Shows a course while the menu is left alone: the player's machine
-  // drives itself round it. Until the demo's own cameras are ported, it is
-  // seen from the player's. Original: 0x415ef0.
+  // Shows a course while the menu is left alone, with the game's credits. The
+  // camera follows a machine that drives itself round it, which is never
+  // seen. Original: 0x415ef0.
   class CourseDemoScreen {
   public:
+    // Original: 10 to 50.
+    enum class Part : std::uint8_t {
+      // Over the open ground, without the course.
+      FLIGHT,
+      // Round the course.
+      DRIVE,
+      // Around the sign over the start line.
+      SIGN,
+      // On with the sign, alone in a tunnel.
+      TUNNEL,
+      // The player wants to leave.
+      CLOSING,
+    };
+
+    // The credits that come and go during the flight.
+    enum class Credit : std::uint8_t { DIRECTOR, GRAPHICS, SOUND, MUSIC };
+
     // seed: for what only shows.
     explicit CourseDemoScreen(const Course& course, std::uint64_t seed = 1);
 
@@ -26,23 +46,46 @@ namespace ace::game {
     bool Advance(const Course& course, const Controls& controls);
 
     [[nodiscard]] int Ticks() const;
+    [[nodiscard]] Part CurrentPart() const;
+    // What the last tick showed. In the tick in which one part leads to the
+    // next, that is still the first one.
+    [[nodiscard]] Part ShownPart() const;
+    [[nodiscard]] std::optional<Credit> CreditShown() const;
     [[nodiscard]] const Motion& Camera() const;
     [[nodiscard]] const Car& PlayersCar() const;
-    // The car part of the way (0 to 1) to the last tick.
-    [[nodiscard]] CarPicture PictureOfCar(float part) const;
+    // The start sign is here from the moment it turns; before, it stands
+    // where it does in a race.
+    [[nodiscard]] const Props& Models() const;
+    [[nodiscard]] const Doors& DoorsAhead() const;
     [[nodiscard]] const CourseDressing& Dressing() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
-    static constexpr int LENGTH = 2063;
+    // One camera goes on where it was; from one to another is a cut.
+    enum class View : std::uint8_t { NONE, FLIGHT, PLAYER, SIGN };
+
+    void GoTo(Part next);
+    void Show(View next, const math::Pose& place);
+    void Drive(const Course& course, const Controls& controls);
+    void ShowTunnel(double time);
 
     int ticks = 0;
-    // Sooner once the player wants to leave.
-    int end = LENGTH;
+    Part part = Part::FLIGHT;
+    Part shown = Part::FLIGHT;
+    // Since the part began.
+    int partTicks = 0;
     Car car;
-    CarLook look;
-    PlayersCamera camera;
-    Motion cameraPlace;
+    PlayersCamera playersCamera;
+    // How long that one has swayed.
+    int swayTicks = 0;
+    View view = View::NONE;
+    Motion camera;
+    // Where the sign stands, and where it has turned to.
+    math::Pose signPlace;
+    std::optional<math::Pose> turnedSign;
+    math::Vector3 tunnelPlace;
+    Props props;
+    Doors doors;
     CourseDressing dressing;
   };
 

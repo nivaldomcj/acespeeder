@@ -8,6 +8,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <functional>
 
@@ -47,11 +48,32 @@ TEST_CASE("the opening lasts as long as the original's") {
     return Length([&](const Controls& c) { return opening.Advance(c); },
                   pressAt);
   };
-  CHECK(Near(length(-1), 1360));
+  CHECK(Near(length(-1), 1382));
   // Too early to skip; then to its last 210 ticks; then too late.
-  CHECK(Near(length(30), 1360));
+  CHECK(Near(length(50), 1382));
   CHECK(Near(length(100), 100 + 210));
-  CHECK(Near(length(1200), 1360));
+  CHECK(Near(length(1200), 1382));
+}
+
+TEST_CASE("skipping the opening shows its last part at once") {
+  OpeningScreen opening;
+  Controls controls;
+  const auto flies = [&opening] {
+    return std::ranges::any_of(
+        opening.Models().Now(), [](const ace::game::Prop& prop) {
+          return prop.kind == ace::game::PropKind::OPENING_GROUND;
+        });
+  };
+  for (int tick = 0; tick < 100; ++tick) {
+    controls.Advance({});
+    static_cast<void>(opening.Advance(controls));
+  }
+  REQUIRE(flies());
+  controls.Advance({Control::BUTTON});
+  static_cast<void>(opening.Advance(controls));
+  CHECK(!flies());
+  // It is a cut: the picture doesn't glide there.
+  CHECK(opening.Camera().At(0.0f) == opening.Camera().Now());
 }
 
 TEST_CASE("the closing sequence lasts as long as the original's") {
@@ -68,14 +90,16 @@ TEST_CASE("the course demo lasts as long as the original's") {
   };
   CHECK(Near(length(-1), 2063));
   CHECK(Near(length(500), 500 + 61));
-  // Leaving can't make it longer.
-  CHECK(Near(length(2050), 2063));
+  // Its last part can't be cut short.
+  CHECK(Near(length(1850), 2063));
 }
 
 TEST_CASE("the title waits as long as the original's") {
-  MenuScreen menu({});
+  MenuScreen menu;
+  ace::game::SaveData save;
   CHECK(Near(Length([&](const Controls& c) {
-               return menu.Advance(c, {}, {}) == MenuScreen::End::ATTRACT;
+               return menu.Advance(c, {}, save) == MenuScreen::Event::ATTRACT;
              }),
-             304 + 61));
+             // With the doors' first opening.
+             19 + 304 + 61));
 }

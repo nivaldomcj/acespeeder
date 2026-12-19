@@ -27,9 +27,6 @@ namespace ace::game {
     return ticks * PER_TICK;
   }
 
-  // How long a screen takes to close when the player leaves it.
-  constexpr int CLOSING_TICKS = 61;
-
   // How long a screen has been running, in ticks, in a picture drawn part of
   // the way (0 to 1) from the last tick but one to the last.
   constexpr float TicksAt(int ticks, float part) {

@@ -26,9 +26,16 @@ namespace ace::render {
     // caller's; the scene's are set for a race.
     // What is too far away is left out, always measured from the viewer; the
     // original measures scenery and searchlights from the player's machine.
-    [[nodiscard]] Scene MakeScene(const math::Vector3& viewer,
-                                  const math::Orientation& orientation,
-                                  float ticks) const;
+    // sign: where the sign with the game's name stands, if not where it does
+    // in a race.
+    [[nodiscard]] Scene MakeScene(
+        const math::Vector3& viewer, const math::Orientation& orientation,
+        float ticks, const std::optional<math::Pose>& sign = {}) const;
+
+    // The same around a viewer far from the course: the ground and the sky.
+    [[nodiscard]] Scene MakeOpenGround(
+        const math::Vector3& viewer,
+        const math::Orientation& orientation) const;
 
     // Adds the searchlights, which shine over everything else.
     void AddSearchlights(Scene& scene, float ticks) const;

@@ -29,19 +29,25 @@ target_link_libraries(ace_math PRIVATE ace_options)
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
   src/game/AttractMode.cpp
+  src/game/CameraMarks.cpp
   src/game/Car.cpp
   src/game/CarLook.cpp
   src/game/CarState.cpp
   src/game/ClosingScreen.cpp
   src/game/CourseDemoScreen.cpp
   src/game/CourseDressing.cpp
+  src/game/DemoCameras.cpp
+  src/game/Doors.cpp
+  src/game/Easing.cpp
   src/game/FixedTimestep.cpp
   src/game/Grid.cpp
   src/game/Game.cpp
   src/game/GameRunner.cpp
   src/game/MenuScreen.cpp
+  src/game/OpeningScene.cpp
   src/game/OpeningScreen.cpp
   src/game/PlayersCamera.cpp
+  src/game/Props.cpp
   src/game/RaceCamera.cpp
   src/game/RaceCameras.cpp
   src/game/RaceClock.cpp
@@ -93,6 +99,7 @@ add_library(ace_render STATIC
   src/render/Gpu.cpp
   src/render/ModelCache.cpp
   src/render/ModelLook.cpp
+  src/render/PropModels.cpp
   src/render/Renderer.cpp
   src/render/Scenery.cpp
 )
@@ -191,6 +198,7 @@ if(ACE_TESTS)
     tests/game/ControlsTest.cpp
     tests/game/CourseDemoScreenTest.cpp
     tests/game/CourseDressingTest.cpp
+    tests/game/DoorsTest.cpp
     tests/game/FixedTimestepTest.cpp
     tests/game/GameRunnerTest.cpp
     tests/game/GameTest.cpp
@@ -200,6 +208,7 @@ if(ACE_TESTS)
     tests/game/OpponentReferenceTest.cpp
     tests/game/PlayedGameTest.cpp
     tests/game/PlayersCameraTest.cpp
+    tests/game/PropsTest.cpp
     tests/game/RaceCameraTest.cpp
     tests/game/RaceScreenTest.cpp
     tests/game/ReplayTest.cpp
@@ -207,6 +216,7 @@ if(ACE_TESTS)
     tests/game/RoadTest.cpp
     tests/game/SaveDataTest.cpp
     tests/game/ScreenLengthTest.cpp
+    tests/game/ScreenReferenceTest.cpp
     tests/game/WallsTest.cpp
     tests/game/ZonesTest.cpp
     tests/math/OrientationTest.cpp
@@ -237,6 +247,7 @@ if(ACE_TESTS)
     tests/render/DrawnModelTest.cpp
     tests/render/EffectsTest.cpp
     tests/render/ModelLookTest.cpp
+    tests/render/PropModelsTest.cpp
     tests/render/RendererTest.cpp
     tests/render/SceneryTest.cpp
     tests/viewer/OptionsTest.cpp

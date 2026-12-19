@@ -1,9 +1,13 @@
 #include "game/MenuScreen.hpp"
+#include "game/RaceSetup.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <vector>
 
 using ace::game::Control;
 using ace::game::Controls;
@@ -11,37 +15,31 @@ using ace::game::ControlSet;
 using ace::game::CourseNumber;
 using ace::game::CourseSet;
 using ace::game::MenuScreen;
+using ace::game::Options;
+using ace::game::Prop;
+using ace::game::PropKind;
 using ace::game::RaceMode;
 using ace::game::RaceSetup;
 using ace::game::Rank;
 using ace::game::SaveData;
+using Choice = ace::game::MenuScreen::Choice;
+using Event = ace::game::MenuScreen::Event;
+using Page = ace::game::MenuScreen::Page;
+using Sound = ace::game::MenuScreen::Sound;
 
 namespace {
 
+  // From the first tick until the title takes the button.
+  constexpr int TITLE = 55;
+
   class OpenMenu {
   public:
-    explicit OpenMenu(const RaceSetup& setup = {},
-                      const CourseSet& replays = {}, const SaveData& save = {})
-        : menu(setup), replays(replays), save(save) {}
+    explicit OpenMenu(const CourseSet& replays = {}, const SaveData& save = {})
+        : replays(replays), save(save) {}
 
-    std::optional<MenuScreen::End> Tick(const ControlSet& held = {}) {
+    std::optional<Event> Tick(const ControlSet& held = {}) {
       controls.Advance(held);
       return menu.Advance(controls, replays, save);
-    }
-
-    // Presses the button, and waits for the menu to close.
-    std::optional<MenuScreen::End> Start() {
-      Press(Control::BUTTON);
-      std::optional<MenuScreen::End> end;
-      for (int i = 0; i < 100 && !end; ++i) {
-        end = Tick();
-      }
-      return end;
-    }
-
-    void Press(Control control) {
-      Tick({control});
-      Tick();
     }
 
     void Wait(int ticks) {
@@ -50,8 +48,48 @@ namespace {
       }
     }
 
+    // Presses a key, lets it go, and waits until the menu listens again.
+    std::optional<Event> Press(Control control) {
+      constexpr int LISTENS_AGAIN = 50;
+      std::optional<Event> event = Tick({control});
+      for (int i = 0; i < LISTENS_AGAIN && !event; ++i) {
+        event = Tick();
+      }
+      return event;
+    }
+
+    // From the title to the page behind this mode.
+    void OpenMode(Choice choice) {
+      Wait(TITLE);
+      Press(Control::BUTTON);
+      for (int i = 0; i < static_cast<int>(choice); ++i) {
+        Press(Control::RIGHT);
+      }
+      REQUIRE(menu.Chosen() == choice);
+      Press(Control::BUTTON);
+    }
+
+    // Waits for the doors to close.
+    std::optional<Event> Ending() {
+      constexpr int LONGEST = 100;
+      std::optional<Event> event;
+      for (int i = 0; i < LONGEST && !event; ++i) {
+        event = Tick();
+      }
+      return event;
+    }
+
     [[nodiscard]] const MenuScreen& Menu() const {
       return menu;
+    }
+    [[nodiscard]] Page CurrentPage() const {
+      return menu.CurrentPage();
+    }
+    [[nodiscard]] const Options& Settings() const {
+      return save.options;
+    }
+    [[nodiscard]] bool CanGoOn() const {
+      return menu.CanGoOn(replays, save);
     }
 
   private:
@@ -61,89 +99,264 @@ namespace {
     Controls controls;
   };
 
+  // The models of a kind, in the order of their numbers.
+  std::vector<Prop> Models(const MenuScreen& menu, PropKind kind) {
+    std::vector<Prop> found;
+    std::ranges::copy_if(
+        menu.Models().Now(), std::back_inserter(found),
+        [kind](const Prop& prop) { return prop.kind == kind; });
+    std::ranges::sort(found, {}, &Prop::number);
+    return found;
+  }
+
 }  // namespace
 
 TEST_CASE("the title takes a fresh press once 31 ticks have gone by") {
   OpenMenu early;
-  early.Wait(30);
+  early.Wait(19 + 30);
   early.Press(Control::BUTTON);
-  CHECK(early.Menu().IsTitle());
+  CHECK(early.CurrentPage() == Page::TITLE);
 
   OpenMenu held;
-  for (int i = 0; i < 50; ++i) {
+  for (int i = 0; i < 100; ++i) {
     held.Tick({Control::BUTTON});
   }
-  CHECK(held.Menu().IsTitle());
+  CHECK(held.CurrentPage() == Page::TITLE);
 
   OpenMenu late;
-  late.Wait(31);
+  late.Wait(19 + 31);
   late.Press(Control::BUTTON);
-  CHECK(!late.Menu().IsTitle());
+  CHECK(late.CurrentPage() == Page::MODES);
 }
 
-TEST_CASE("the menu's choices and courses go around in a circle") {
+TEST_CASE("Racing goes by the machine and the stage") {
   OpenMenu open;
-  open.Wait(31);
-  open.Press(Control::BUTTON);
-  open.Press(Control::UP);
-  CHECK(open.Menu().Chosen() == MenuScreen::Choice::EXIT);
-  open.Press(Control::DOWN);
-  open.Press(Control::DOWN);
-  CHECK(open.Menu().Chosen() == MenuScreen::Choice::PRACTICE);
+  open.OpenMode(Choice::RACING);
+  CHECK(open.CurrentPage() == Page::MACHINES);
   open.Press(Control::LEFT);
-  CHECK(open.Menu().Setup().course == CourseNumber{.stage = 5, .course = 5});
+  CHECK(open.Menu().Setup().machine == 7);
   open.Press(Control::RIGHT);
-  CHECK(open.Menu().Setup().course == CourseNumber{});
-  open.Press(Control::BACK);
-  CHECK(open.Menu().IsTitle());
+  open.Press(Control::RIGHT);
+  open.Press(Control::RIGHT);
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::STAGES);
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::TO_RACE);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() == RaceSetup{.machine = 2});
 }
 
-TEST_CASE("the menu starts with the last race's choice") {
-  const OpenMenu open({
-      .mode = RaceMode::PRACTICE,
-      .course = {.stage = 2, .course = 4},
-      .machine = 3,
-      .retries = 1,
-      .power = 20.0f,
-  });
-  // A new race has all its retries and power again.
-  CHECK(open.Menu().Setup() == RaceSetup{.mode = RaceMode::PRACTICE,
-                                         .course = {.stage = 2, .course = 4},
-                                         .machine = 3});
+TEST_CASE("Practice goes by the machine, the stage and the course") {
+  OpenMenu open;
+  open.OpenMode(Choice::PRACTICE);
+  open.Press(Control::BUTTON);
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::COURSES);
+  open.Press(Control::RIGHT);
+  open.Press(Control::RIGHT);
+  open.Press(Control::BUTTON);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() ==
+        RaceSetup{.mode = RaceMode::PRACTICE, .course = {.course = 2}});
 }
 
-TEST_CASE("only a course with a replay can be replayed") {
+TEST_CASE("Replay goes by the stage and a course with a replay") {
+  // 2-1 has none and 2-2 has one. No stage needs to be open.
   CourseSet replays;
-  replays.set(1);
-  OpenMenu open({.mode = RaceMode::REPLAY}, replays);
-  open.Wait(31);
-  open.Press(Control::BUTTON);
-  open.Press(Control::BUTTON);
-  open.Wait(100);
+  replays.set(7);
+  OpenMenu open(replays);
+  open.OpenMode(Choice::REPLAY);
+  CHECK(open.CurrentPage() == Page::STAGES);
   open.Press(Control::RIGHT);
-  CHECK(open.Start() == MenuScreen::End::RACE);
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::COURSES);
+  CHECK(!open.CanGoOn());
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::COURSES);
+  open.Press(Control::RIGHT);
+  CHECK(open.CanGoOn());
+  open.Press(Control::BUTTON);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() == RaceSetup{.mode = RaceMode::REPLAY,
+                                         .course = {.stage = 1, .course = 1}});
 }
 
 TEST_CASE("Racing and Practice take a stage once the one before has a rank") {
-  const RaceMode mode = GENERATE(RaceMode::RACING, RaceMode::PRACTICE);
+  const Choice mode = GENERATE(Choice::RACING, Choice::PRACTICE);
   SaveData save;
-  const auto isTaken = [&](int stage) {
-    OpenMenu open({.mode = mode, .course = {.stage = stage}}, {}, save);
-    open.Wait(31);
-    open.Press(Control::BUTTON);
-    return open.Start() == MenuScreen::End::RACE;
-  };
-  CHECK(isTaken(0));
-  CHECK(!isTaken(1));
   save.bestRanks.at(0) = Rank::F;
-  CHECK(isTaken(1));
-  CHECK(!isTaken(2));
-  // Replay takes any course with a replay.
-  CourseSet replays;
-  replays.set(35);
-  OpenMenu replay(
-      {.mode = RaceMode::REPLAY, .course = {.stage = 5, .course = 5}}, replays);
-  replay.Wait(31);
-  replay.Press(Control::BUTTON);
-  CHECK(replay.Start() == MenuScreen::End::RACE);
+  OpenMenu open({}, save);
+  open.OpenMode(mode);
+  open.Press(Control::BUTTON);
+  open.Press(Control::RIGHT);
+  open.Press(Control::RIGHT);
+  REQUIRE(open.Menu().Setup().course.stage == 2);
+  CHECK(!open.CanGoOn());
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::STAGES);
+  open.Press(Control::LEFT);
+  CHECK(open.CanGoOn());
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() != Page::STAGES);
+}
+
+TEST_CASE("back leads through the pages to the title") {
+  OpenMenu open;
+  open.OpenMode(Choice::PRACTICE);
+  open.Press(Control::RIGHT);
+  open.Press(Control::BUTTON);
+  open.Press(Control::BUTTON);
+  REQUIRE(open.CurrentPage() == Page::COURSES);
+  for (const Page page : {Page::STAGES, Page::MACHINES, Page::MODES}) {
+    open.Press(Control::BACK);
+    CHECK(open.CurrentPage() == page);
+  }
+  CHECK(open.Menu().Setup().machine == 1);
+  CHECK(open.Menu().Chosen() == Choice::PRACTICE);
+  // Picking the mode again starts the rest anew.
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Setup().machine == 0);
+  open.Press(Control::BACK);
+  open.Press(Control::BACK);
+  CHECK(open.CurrentPage() == Page::TITLE);
+  // There is nothing before the title.
+  open.Wait(TITLE);
+  open.Press(Control::BACK);
+  CHECK(open.CurrentPage() == Page::TITLE);
+}
+
+TEST_CASE("a key that is held turns the carousel about three times a second") {
+  OpenMenu open;
+  open.Wait(TITLE);
+  open.Press(Control::BUTTON);
+  std::vector<int> turns;
+  Choice last = open.Menu().Chosen();
+  int sounds = 0;
+  for (int tick = 0; tick < 60; ++tick) {
+    open.Tick({Control::RIGHT});
+    sounds += open.Menu().SoundStarted() == Sound::CURSOR ? 1 : 0;
+    if (open.Menu().Chosen() != last) {
+      turns.push_back(tick);
+      last = open.Menu().Chosen();
+    }
+  }
+  CHECK(turns == std::vector{11, 22, 33, 44, 55});
+  CHECK(sounds == 6);
+  // Once around.
+  CHECK(last == Choice::RACING);
+}
+
+TEST_CASE("the menu says which sound a key makes") {
+  OpenMenu open;
+  open.Wait(TITLE);
+  open.Tick({Control::BUTTON});
+  CHECK(open.Menu().SoundStarted() == Sound::CONFIRM);
+  open.Tick();
+  CHECK(!open.Menu().SoundStarted().has_value());
+  // It doesn't listen while the page comes in.
+  open.Tick({Control::RIGHT});
+  CHECK(!open.Menu().SoundStarted().has_value());
+  open.Wait(45);
+  open.Tick({Control::BACK});
+  CHECK(open.Menu().SoundStarted() == Sound::BACK);
+}
+
+TEST_CASE("the settings are changed, and kept when the page is left") {
+  const Control leave = GENERATE(Control::BUTTON, Control::BACK);
+  OpenMenu open;
+  open.OpenMode(Choice::SETTINGS);
+  REQUIRE(open.CurrentPage() == Page::SETTINGS);
+  const auto sounds = [&open] {
+    return std::pair(open.Settings().music, open.Settings().soundEffects);
+  };
+  // Both, only music, only effects, neither, and around.
+  CHECK(sounds() == std::pair(true, true));
+  open.Press(Control::RIGHT);
+  CHECK(sounds() == std::pair(true, false));
+  open.Press(Control::RIGHT);
+  CHECK(sounds() == std::pair(false, true));
+  open.Press(Control::RIGHT);
+  CHECK(sounds() == std::pair(false, false));
+  open.Press(Control::RIGHT);
+  CHECK(sounds() == std::pair(true, true));
+  open.Press(Control::LEFT);
+  CHECK(sounds() == std::pair(false, false));
+
+  open.Press(Control::DOWN);
+  open.Press(Control::LEFT);
+  CHECK(open.Settings().graphics == 7);
+  open.Press(Control::RIGHT);
+  CHECK(open.Settings().graphics == 0);
+
+  open.Press(Control::DOWN);
+  open.Press(Control::RIGHT);
+  open.Press(Control::RIGHT);
+  CHECK(open.Settings().chosenScreenSize == 0);
+  // It counts from the next start on.
+  CHECK(open.Settings().screenSize == 1);
+  open.Press(Control::DOWN);
+  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SOUND);
+  open.Press(Control::UP);
+  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SCREEN_SIZE);
+
+  CHECK(open.Press(leave) == Event::SETTINGS_KEPT);
+  CHECK(open.CurrentPage() == Page::MODES);
+  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SOUND);
+}
+
+TEST_CASE("the last of the modes closes the menu for good") {
+  OpenMenu open;
+  open.OpenMode(Choice::EXIT);
+  CHECK(open.Ending() == Event::EXIT);
+}
+
+TEST_CASE("the chosen model stands in front, and flies at the player") {
+  OpenMenu open;
+  open.Wait(TITLE);
+  CHECK(Models(open.Menu(), PropKind::TITLE).size() == 1);
+  open.Press(Control::BUTTON);
+  open.Press(Control::RIGHT);
+  open.Wait(60);
+  std::vector<Prop> boxes = Models(open.Menu(), PropKind::MODE_BOX);
+  REQUIRE(boxes.size() == 5);
+  const auto nearest = [](const std::vector<Prop>& props) {
+    return std::ranges::min_element(
+               props, {}, [](const Prop& prop) { return prop.pose.position.z; })
+        ->number;
+  };
+  CHECK(nearest(boxes) == 1);
+  // Halfway around, the next one has come closer.
+  open.Tick({Control::RIGHT});
+  open.Wait(5);
+  const auto before = boxes.at(2).pose.position;
+  boxes = Models(open.Menu(), PropKind::MODE_BOX);
+  CHECK(boxes.at(2).pose.position.z < before.z);
+  open.Wait(50);
+  open.Tick({Control::BUTTON});
+  open.Wait(20);
+  boxes = Models(open.Menu(), PropKind::MODE_BOX);
+  REQUIRE(boxes.size() == 5);
+  CHECK(nearest(boxes) == 2);
+  CHECK(boxes.at(2).pose.position.y > 0.0f);
+  CHECK(boxes.at(0).pose.position.y < 0.0f);
+  // Then the boxes are gone and the stages there.
+  open.Wait(40);
+  CHECK(Models(open.Menu(), PropKind::MODE_BOX).empty());
+  CHECK(Models(open.Menu(), PropKind::STAGE_BOARD).size() == 6);
+}
+
+TEST_CASE("the doors open on the menu and close behind it") {
+  OpenMenu open;
+  open.Tick();
+  CHECK(open.Menu().DoorsAhead().AreShown());
+  open.Wait(70);
+  CHECK(!open.Menu().DoorsAhead().AreShown());
+  // Left alone, on to the attract mode.
+  while (open.CurrentPage() == Page::TITLE) {
+    open.Wait(1);
+  }
+  CHECK(open.CurrentPage() == Page::TO_ATTRACT);
+  open.Wait(10);
+  CHECK(open.Menu().DoorsAhead().AreShown());
+  CHECK(open.Ending() == Event::ATTRACT);
 }

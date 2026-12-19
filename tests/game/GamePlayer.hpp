@@ -5,8 +5,11 @@
 #include "game/Course.hpp"
 #include "game/Game.hpp"
 #include "game/GameRunner.hpp"
+#include "game/MenuScreen.hpp"
 #include "game/RaceScreen.hpp"
+#include "game/RaceSetup.hpp"
 #include "game/Replay.hpp"
+#include "game/SaveData.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -87,6 +90,11 @@ namespace ace::tests {
       return *this;
     }
 
+    Script& Append(const Script& other) {
+      ticks.insert(ticks.end(), other.ticks.begin(), other.ticks.end());
+      return *this;
+    }
+
     // Goes around WideRing for so many ticks.
     Script& DriveAround(int count) {
       for (int tick = 0; tick < count; ++tick) {
@@ -107,6 +115,53 @@ namespace ace::tests {
   private:
     std::vector<game::ControlSet> ticks;
   };
+
+  // What a player picks in the menu.
+  struct Pick {
+    game::MenuScreen::Choice mode = game::MenuScreen::Choice::RACING;
+    int machine = 0;
+    game::CourseNumber course;
+  };
+
+  // From the tick in which the menu opens through its pages to a race, or as
+  // far as the menu lets one. The doors close after it, for 61 ticks.
+  inline Script ThroughMenu(const Pick& pick) {
+    using Choice = game::MenuScreen::Choice;
+    // Until the title takes the button, and from one page to the next.
+    constexpr int TITLE = 55;
+    constexpr int PAGE = 43;
+    constexpr int TURN = 11;
+    Script script;
+    const auto choose = [&script](int steps) {
+      for (int step = 0; step < steps; ++step) {
+        script.Press(game::Control::RIGHT).Wait(TURN);
+      }
+      script.Press(game::Control::BUTTON);
+    };
+    script.Wait(TITLE).Press(game::Control::BUTTON).Wait(PAGE);
+    choose(static_cast<int>(pick.mode));
+    if (pick.mode == Choice::SETTINGS || pick.mode == Choice::EXIT) {
+      return script.Wait(PAGE);
+    }
+    if (pick.mode != Choice::REPLAY) {
+      script.Wait(PAGE);
+      choose(pick.machine);
+    }
+    script.Wait(PAGE);
+    choose(pick.course.stage);
+    if (pick.mode != Choice::RACING) {
+      script.Wait(PAGE);
+      choose(pick.course.course);
+    }
+    return script;
+  }
+
+  // A save with which every stage can be raced.
+  inline game::SaveData AllOpen() {
+    game::SaveData save;
+    save.bestRanks.fill(game::Rank::F);
+    return save;
+  }
 
   // The courses a test plays on, by their number.
   using Courses = game::GameRunner::LoadCourse;
@@ -129,9 +184,10 @@ namespace ace::tests {
   // Plays a script from the start, with frames of this length and a picture
   // after each, through the same runner as the app.
   inline Played Play(const Script& script, const Courses& courses,
-                     std::chrono::nanoseconds frame, std::uint64_t seed = 1) {
+                     std::chrono::nanoseconds frame, std::uint64_t seed = 1,
+                     const game::SaveData& save = {}) {
     constexpr int OTHER_MACHINE = 2;
-    game::Game game(seed, game::CourseSet{}.set());
+    game::Game game(seed, game::CourseSet{}.set(), save);
     game::GameRunner runner;
     game::Fingerprint all;
     Played played;

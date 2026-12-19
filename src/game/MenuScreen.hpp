@@ -1,59 +1,162 @@
 #pragma once
 
 #include "game/Controls.hpp"
+#include "game/Doors.hpp"
 #include "game/Fingerprint.hpp"
+#include "game/Props.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/SaveData.hpp"
+#include "math/Pose.hpp"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
 namespace ace::game {
 
-  // The title and, behind it, what to play. For now one page stands in for
-  // the menu's real ones: up and down change what to do, left and right the
-  // course. Racing and Practice take only the stages that are open, Replay
-  // only the courses with a replay. Original: 0x420510.
+  // The title and, behind it, the pages on which the player picks what to
+  // play. A page comes in while the one before still leaves. Racing goes by
+  // the machine and the stage, Practice by the course too, Replay by the
+  // stage and the course. Racing and Practice take only the stages that are
+  // open, Replay only the courses with a replay. It starts anew each time:
+  // the last race's choices are forgotten. Original: 0x420510 and 0x422d30.
   class MenuScreen {
   public:
-    enum class Choice : std::uint8_t { RACING, PRACTICE, REPLAY, EXIT };
+    // Original: 200 to 1200. Its page 1100, for the password of the edition
+    // that was sold, is never opened, and is left out.
+    enum class Page : std::uint8_t {
+      // The doors open, before the title comes.
+      INTRO,
+      TITLE,
+      MODES,
+      MACHINES,
+      STAGES,
+      COURSES,
+      SETTINGS,
+      // The doors close: on to a race, to the attract mode or out of the
+      // game.
+      TO_RACE,
+      TO_ATTRACT,
+      TO_EXIT,
+    };
 
-    // Where the menu leads.
-    enum class End : std::uint8_t { RACE, ATTRACT, EXIT };
+    // The modes page's, in the order they stand in.
+    enum class Choice : std::uint8_t {
+      RACING,
+      PRACTICE,
+      REPLAY,
+      SETTINGS,
+      EXIT,
+    };
 
-    // setup is the last race's, where the choice starts.
-    explicit MenuScreen(const RaceSetup& setup);
+    // The rows of the settings page.
+    enum class SettingRow : std::uint8_t { SOUND, GRAPHICS, SCREEN_SIZE };
 
-    // replays: the courses that have one; save: which stages are open.
-    // Returns where the menu leads, in the tick it is over.
-    std::optional<End> Advance(const Controls& controls,
-                               const CourseSet& replays, const SaveData& save);
+    enum class Event : std::uint8_t {
+      // The menu is over, and leads there.
+      RACE,
+      ATTRACT,
+      EXIT,
+      // The settings page was left: they are to be kept. The menu goes on.
+      SETTINGS_KEPT,
+    };
 
-    // Whether the button would start what is chosen.
-    [[nodiscard]] bool CanStart(const CourseSet& replays,
-                                const SaveData& save) const;
+    // The sound a tick starts.
+    enum class Sound : std::uint8_t { CURSOR, BACK, CONFIRM };
 
-    // What the player chose to race.
-    [[nodiscard]] RaceSetup Setup() const;
+    // replays: the courses that have one; save: which stages are open, and
+    // the options, which the settings page changes.
+    std::optional<Event> Advance(const Controls& controls,
+                                 const CourseSet& replays, SaveData& save);
 
-    [[nodiscard]] bool IsTitle() const;
+    // The page the player is on; the others are leaving.
+    [[nodiscard]] Page CurrentPage() const;
+    // How long it has been there, in ticks.
+    [[nodiscard]] int PageTicks() const;
+
+    // Whether the button would go on from what is chosen on this page.
+    [[nodiscard]] bool CanGoOn(const CourseSet& replays,
+                               const SaveData& save) const;
+
     [[nodiscard]] Choice Chosen() const;
+    // What is chosen on the machines' page and the next two.
+    [[nodiscard]] RaceSetup Setup() const;
+    [[nodiscard]] SettingRow ChosenRow() const;
+    [[nodiscard]] std::optional<Sound> SoundStarted() const;
+
+    [[nodiscard]] const Props& Models() const;
+    [[nodiscard]] const Doors& DoorsAhead() const;
+    static math::Pose Camera();
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
-    void AdvanceTitle(const Controls& controls);
-    void AdvanceChoice(const Controls& controls, const CourseSet& replays,
-                       const SaveData& save);
-    void Leave(End to);
+    enum class Step : std::uint8_t {
+      OPEN,
+      // Leaving, after the button: what was chosen flies at the player.
+      CONFIRMED,
+      // Leaving, after back.
+      LEFT,
+    };
 
-    bool onTitle = true;
-    Choice choice = Choice::RACING;
-    int course = 0;
-    int machine = 0;
-    // Since the title or the choice appeared, or since the menu began to
-    // close.
+    struct ShownPage {
+      Page page = Page::INTRO;
+      Step step = Step::OPEN;
+      // Since the step began.
+      int ticks = 0;
+    };
+
+    // Whether a page that was leaving has left.
+    static bool IsGone(const ShownPage& shown);
+    void Open(Page page);
+    // The player is done with a page, and the next one comes in.
+    void Leave(ShownPage& shown, Step step, Page next);
+    [[nodiscard]] bool IsLocked() const;
+
+    // Puts the page's models where they are in this tick.
+    void Place(const ShownPage& shown);
+    void PlaceCarousel(const ShownPage& shown);
+    void PlaceTitle(const ShownPage& shown);
+    void PlaceSettingsBoard(const ShownPage& shown);
+
+    // One tick of an open page.
+    std::optional<Event> Run(ShownPage& shown, const Controls& controls,
+                             const CourseSet& replays, SaveData& save);
+    void RunTitle(ShownPage& shown, const Controls& controls);
+    void RunCarousel(ShownPage& shown, const Controls& controls,
+                     const CourseSet& replays, const SaveData& save);
+    std::optional<Event> RunSettings(ShownPage& shown, const Controls& controls,
+                                     Options& options);
+    void ChangeSetting(int step, Options& options);
+
+    [[nodiscard]] int ChosenOn(Page page) const;
+    void Choose(Page page, int number);
+    // Where the button and back lead from a page with a carousel; nowhere if
+    // what is chosen can't be played.
+    [[nodiscard]] std::optional<Page> PageAfter(Page page,
+                                                const CourseSet& replays,
+                                                const SaveData& save) const;
+    [[nodiscard]] Page PageBefore(Page page) const;
+
+    // Two can be leaving when the third comes. Pages are gone through in
+    // this order, and a new one takes the first free place, as in the
+    // original: that decides whether it starts in this tick or the next.
+    std::array<std::optional<ShownPage>, 3> pages{ShownPage{}};
+    // What is chosen on each page with a carousel: the mode, the machine, the
+    // stage and the course.
+    std::array<int, 4> choices{};
+    SettingRow row = SettingRow::SOUND;
+    // Which way the open page's carousel turns: 1, -1 or 0.
+    int turn = 0;
+    int turnTicks = 0;
+    // The keys do nothing until so long on the screen's clock after the last
+    // one that counted.
+    double lock = 0.0;
+    int lockTicks = 0;
+    // Since the menu opened.
     int ticks = 0;
-    std::optional<End> leaving;
+    std::optional<Sound> sound;
+    Props props;
+    Doors doors;
   };
 
 }  // namespace ace::game

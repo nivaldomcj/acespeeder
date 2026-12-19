@@ -81,6 +81,7 @@ namespace ace::render {
           .placement = PlaceBuilding(course, building),
       });
     }
+    // The name first.
     startSign = {
         {.model = &models.Get("title.x"), .placement = PlaceStartSign(course)},
         {.model = &models.Get("titbar.x"), .placement = PlaceStartBar(course)},
@@ -90,23 +91,24 @@ namespace ace::render {
 
   Scene DrawnCourse::MakeScene(const math::Vector3& viewer,
                                const math::Orientation& orientation,
-                               float ticks) const {
+                               float ticks,
+                               const std::optional<math::Pose>& sign) const {
     constexpr float SIGN_SIGHT = 5000.0f;
     const auto within = [&](const Placement& placement, float sight) {
       return Length(placement.position - viewer) < sight;
     };
 
-    Scene scene{
-        .camera = {.position = viewer, .orientation = orientation},
-        .light = light,
-    };
-    for (const Standing& sign : startSign) {
-      if (within(sign.placement, SIGN_SIGHT)) {
-        sign.model->AddTo(scene.items, sign.placement);
+    Scene scene = MakeOpenGround(viewer, orientation);
+    for (const Standing& standing : startSign) {
+      Placement placement = standing.placement;
+      if (sign && &standing == &startSign.front()) {
+        placement.position = sign->position;
+        placement.orientation = sign->orientation;
+      }
+      if (within(placement, SIGN_SIGHT)) {
+        standing.model->AddTo(scene.items, placement);
       }
     }
-    ground->AddTo(scene.items, GroundAround(viewer));
-    sky->AddTo(scene.items, SkyAround(viewer));
     for (const Piece& piece : road) {
       if (!InSight(piece.reach, viewer)) {
         continue;
@@ -140,6 +142,17 @@ namespace ace::render {
       scene.items.push_back(
           {.mesh = &*pads, .texture = padTexture, .look = look});
     }
+    return scene;
+  }
+
+  Scene DrawnCourse::MakeOpenGround(
+      const math::Vector3& viewer, const math::Orientation& orientation) const {
+    Scene scene{
+        .camera = {.position = viewer, .orientation = orientation},
+        .light = light,
+    };
+    ground->AddTo(scene.items, GroundAround(viewer));
+    sky->AddTo(scene.items, SkyAround(viewer));
     return scene;
   }
 

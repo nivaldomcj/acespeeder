@@ -12,6 +12,15 @@ namespace ace::math {
     bool operator==(const Vector3&) const = default;
   };
 
+  // From parts worked out in double.
+  constexpr Vector3 VectorOf(double x, double y, double z) {
+    return {
+        .x = static_cast<float>(x),
+        .y = static_cast<float>(y),
+        .z = static_cast<float>(z),
+    };
+  }
+
   constexpr Vector3 operator+(const Vector3& a, const Vector3& b) {
     return {.x = a.x + b.x, .y = a.y + b.y, .z = a.z + b.z};
   }
@@ -59,6 +68,15 @@ namespace ace::math {
   // Part of the way (0 to 1) from one to the other.
   constexpr Vector3 Mix(const Vector3& from, const Vector3& to, float part) {
     return (1.0f - part) * from + part * to;
+  }
+
+  // Part of the way (0 to 1) from one to the other on a curve that bends
+  // towards a third point. Original: 0x41da40.
+  constexpr Vector3 Curve(const Vector3& from, const Vector3& towards,
+                          const Vector3& to, double part) {
+    const double rest = 1.0 - part;
+    return rest * rest * (from - towards) + part * part * (to - towards) +
+           towards;
   }
 
   // The same direction, one unit long. The vector must have a length.

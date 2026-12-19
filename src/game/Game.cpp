@@ -9,7 +9,10 @@
 namespace ace::game {
 
   Game::Game(std::uint64_t seed, const CourseSet& replays, const SaveData& save)
-      : random(seed), looks(~seed), replays(replays), save(save) {}
+      : random(seed), looks(~seed), replays(replays), save(save) {
+    // A new size counts from the next start on. Original: 0x41d340.
+    this->save.options.screenSize = save.options.chosenScreenSize;
+  }
 
   void Game::Advance(const ControlSet& held) {
     if (needsReplay || needsCourse) {
@@ -29,7 +32,7 @@ namespace ace::game {
     if (!needed) {
       needsCourse = false;
       replays.reset(static_cast<std::size_t>(setup.course.Index()));
-      screen = MenuScreen(setup);
+      OpenMenu();
       return;
     }
     // The replay picks the machine. Original: 0x41f2e0, in Course_Setup.
@@ -91,26 +94,29 @@ namespace ace::game {
 
   void Game::Run(OpeningScreen& opening) {
     if (opening.Advance(controls)) {
-      screen = MenuScreen(setup);
+      OpenMenu();
     }
   }
 
   void Game::Run(MenuScreen& menu) {
-    const std::optional<MenuScreen::End> end =
+    const std::optional<MenuScreen::Event> event =
         menu.Advance(controls, replays, save);
-    if (!end) {
+    if (!event) {
       return;
     }
-    switch (*end) {
-      case MenuScreen::End::RACE:
+    switch (*event) {
+      case MenuScreen::Event::RACE:
         setup = menu.Setup();
         GoTo(Destination::RACE);
         break;
-      case MenuScreen::End::ATTRACT:
+      case MenuScreen::Event::ATTRACT:
         ShowAttractMode();
         break;
-      case MenuScreen::End::EXIT:
+      case MenuScreen::Event::EXIT:
         screen = ExitScreen{};
+        break;
+      case MenuScreen::Event::SETTINGS_KEPT:
+        ++saveCount;
         break;
     }
   }
@@ -136,14 +142,14 @@ namespace ace::game {
         break;
       case RaceScreen::Event::GAME_OVER:
       case RaceScreen::Event::QUIT:
-        screen = MenuScreen(setup);
+        OpenMenu();
         break;
     }
   }
 
   void Game::Run(CourseDemoScreen& demo) {
     if (demo.Advance(course, controls)) {
-      screen = MenuScreen(setup);
+      OpenMenu();
     }
   }
 
@@ -155,6 +161,12 @@ namespace ace::game {
 
   void Game::Run(ExitScreen& /*exit*/) {}
 
+  // Original: 0x419600, in Menu_Init.
+  void Game::OpenMenu() {
+    setup = {};
+    screen = MenuScreen();
+  }
+
   void Game::ShowAttractMode() {
     const AttractMode::Turn turn = attractMode.Next(random, replays, save);
     ++saveCount;
@@ -162,9 +174,6 @@ namespace ace::game {
     setup.machine = turn.machine;
     if (turn.isReplay) {
       setup.mode = RaceMode::REPLAY;
-      // Whatever the last race left. Original: 0x422bc1.
-      setup.retries = FULL_RETRIES;
-      setup.power = FULL_POWER;
       GoTo(Destination::RACE);
     } else {
       GoTo(Destination::COURSE_DEMO);
@@ -173,7 +182,7 @@ namespace ace::game {
 
   void Game::FinishRace(float power, double time) {
     if (setup.mode != RaceMode::RACING) {
-      screen = MenuScreen(setup);
+      OpenMenu();
       return;
     }
     // What is left goes on to the next course.
@@ -212,7 +221,7 @@ namespace ace::game {
 
   void Game::FailRace() {
     if (setup.mode != RaceMode::RACING) {
-      screen = MenuScreen(setup);
+      OpenMenu();
       return;
     }
     // Once more, at full power: the race goes to the game over when there

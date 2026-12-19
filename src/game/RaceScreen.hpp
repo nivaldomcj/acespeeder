@@ -6,6 +6,7 @@
 #include "game/Controls.hpp"
 #include "game/Course.hpp"
 #include "game/CourseDressing.hpp"
+#include "game/Doors.hpp"
 #include "game/Fingerprint.hpp"
 #include "game/Grid.hpp"
 #include "game/Motion.hpp"
@@ -167,6 +168,8 @@ namespace ace::game {
     // The player's, from 1. Original: 0x407280.
     [[nodiscard]] int PlaceInRace(const Course& course) const;
     [[nodiscard]] const Motion& Camera() const;
+    // They open in the fly-by and close in the end, whichever it is.
+    [[nodiscard]] const Doors& DoorsAhead() const;
     // The player's car part of the way (0 to 1) to the last tick.
     [[nodiscard]] CarPicture PictureOfCar(float part) const;
     // The same for any car, the player's being car 0, and the machine it
@@ -208,6 +211,8 @@ namespace ace::game {
     void StandStill();
     // The camera of a failure.
     void ShowFailure();
+    // They start to at that moment of the step's or the screen's clock.
+    void CloseDoors(double time, double from);
     void Finish(const Course& course);
     void GoTo(Phase next);
     // Starts the step of a phase anew.
@@ -246,6 +251,7 @@ namespace ace::game {
     // random. They drive as machine 7 until the player takes the wheel.
     std::array<int, CARS> machines{};
     RaceCamera camera;
+    Doors doors;
     // Only shows: the game goes on without it.
     std::vector<game::Bump> bumps;
     CourseDressing dressing;

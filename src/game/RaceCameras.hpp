@@ -35,11 +35,15 @@ namespace ace::game {
   // Almost every camera sways a little, as if held by hand: about its x axis,
   // and more slowly about the other two.
   struct HandHeld {
-    // How fast it sways about z and y, next to x.
+    // How fast it sways about x, in radians a tick, and about z and y next to
+    // that.
+    double pace = 0.03;
     double rollPace = 0.5;
     double yawPace = 0.7;
-    // How far about z, in radians.
+    // How far about x, z and y, in radians.
+    double pitch = 0.2;
     double roll = 0.3;
+    double yaw = 0.3;
   };
   math::Orientation Swaying(const math::Orientation& camera, int ticks,
                             const HandHeld& hand = {});

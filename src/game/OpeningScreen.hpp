@@ -1,24 +1,41 @@
 #pragma once
 
 #include "game/Controls.hpp"
+#include "game/Doors.hpp"
 #include "game/Fingerprint.hpp"
+#include "game/Motion.hpp"
+#include "game/Props.hpp"
+#include "math/Vector3.hpp"
 
 namespace ace::game {
 
-  // The sequence the game starts with. For now only its length; what it
-  // shows comes with the screens' own logic. Original: 0x41ad50.
+  // The sequence the game starts with: the camera flies around the maker's
+  // initials, which fly over an endless ground, until they stand still under
+  // the word Production. Original: 0x41ad50.
   class OpeningScreen {
   public:
     // Returns true in the tick it is over.
     bool Advance(const Controls& controls);
 
     [[nodiscard]] int TicksLeft() const;
+
+    [[nodiscard]] const Motion& Camera() const;
+    [[nodiscard]] const Props& Models() const;
+    [[nodiscard]] const Doors& DoorsAhead() const;
+    // The way the light shines after the last tick, one unit long.
+    [[nodiscard]] math::Vector3 Light() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
-    static constexpr int LENGTH = 1360;
+    // Its clock goes on by 1 each tick, not by 1.65 as the other screens',
+    // and starts before 0: the doors stay shut until then.
+    static constexpr int FIRST = -20;
+    static constexpr int LAST = 1360;
 
-    int ticks = 0;
+    int time = FIRST;
+    Motion camera;
+    Props props;
+    Doors doors;
   };
 
 }  // namespace ace::game

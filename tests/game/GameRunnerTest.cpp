@@ -1,3 +1,4 @@
+#include "GamePlayer.hpp"
 #include "MadeCourse.hpp"
 #include "game/GameRunner.hpp"
 
@@ -8,7 +9,6 @@
 #include <optional>
 #include <variant>
 
-using ace::game::Control;
 using ace::game::ControlSet;
 using ace::game::CourseNumber;
 using ace::game::Game;
@@ -74,13 +74,11 @@ TEST_CASE("loading a course drops the time still owed") {
   while (!std::holds_alternative<MenuScreen>(game.CurrentScreen())) {
     asked.Advance(runner, game, milliseconds{33});
   }
-  for (int i = 0; i < 40; ++i) {
+  const ace::tests::Script menu = ace::tests::ThroughMenu({});
+  for (const ControlSet& held : menu.Ticks()) {
+    asked.next = held;
     asked.Advance(runner, game, milliseconds{33});
   }
-  // Opens the menu, then starts its first race.
-  asked.next = {Control::BUTTON};
-  asked.Advance(runner, game, milliseconds{33 * 2});
-  asked.next = {Control::BUTTON};
   bool hasLoaded = false;
   int frames = 0;
   while (!hasLoaded) {

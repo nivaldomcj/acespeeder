@@ -3,8 +3,10 @@
 #include "game/Grid.hpp"
 #include "game/Ticks.hpp"
 #include "render/Effects.hpp"
+#include "render/PropModels.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <optional>
@@ -31,8 +33,38 @@ namespace ace::app {
       using Functions::operator()...;
     };
 
-    render::Scene Plain(const render::Color& color) {
-      return {.background = color};
+    // The scene of a screen around the races, still without its models.
+    render::Scene Stage(const math::Pose& camera, const math::Vector3& light) {
+      constexpr float FARTHEST = 5000.0f;
+      return {
+          .camera =
+              {
+                  .position = camera.position,
+                  .orientation = camera.orientation,
+                  .far = FARTHEST,
+              },
+          .light = {.direction = light},
+      };
+    }
+
+    // The way the menu's light shines. Original: in 0x422d30.
+    math::Vector3 MenuLight() {
+      return Normalized(math::Vector3{.x = -80.0f, .y = -100.0f, .z = 100.0f});
+    }
+
+    // Original: the one color of null_blu.bmp, behind the menu.
+    constexpr render::Color MENU_COLOR{
+        .red = 15.0f / 255.0f,
+        .blue = 31.0f / 255.0f,
+    };
+
+    // The opening's ground goes over into the dark. Original: 0x41a7f0.
+    constexpr render::Fog OPENING_FOG{.start = 1000.0f, .end = 5000.0f};
+
+    std::optional<math::Pose> TurnedSign(const std::vector<game::Prop>& props) {
+      const auto sign = std::ranges::find(props, game::PropKind::START_SIGN,
+                                          &game::Prop::kind);
+      return sign == props.end() ? std::nullopt : std::optional(sign->pose);
     }
 
     // Rounded up: 0 only when nothing is left.
@@ -85,23 +117,101 @@ namespace ace::app {
       return std::format("course {}-{}", number.stage + 1, number.course + 1);
     }
 
+    std::string_view NameOf(MenuScreen::Choice choice) {
+      switch (choice) {
+        case MenuScreen::Choice::RACING:
+          return NameOf(RaceMode::RACING);
+        case MenuScreen::Choice::PRACTICE:
+          return NameOf(RaceMode::PRACTICE);
+        case MenuScreen::Choice::REPLAY:
+          return NameOf(RaceMode::REPLAY);
+        case MenuScreen::Choice::SETTINGS:
+          return "Setting";
+        case MenuScreen::Choice::EXIT:
+          return "Exit";
+      }
+    }
+
+    std::string_view SoundName(const game::Options& options) {
+      if (options.music) {
+        return options.soundEffects ? "music and effects" : "music";
+      }
+      return options.soundEffects ? "effects" : "off";
+    }
+
+    // Original: 0x424e00, in Menu_Draw.
+    std::string_view GraphicsName(const game::Options& options) {
+      constexpr std::array<std::string_view, 8> NAMES{
+          "sky, objects, light",
+          "sky, objects",
+          "sky, light",
+          "objects, light",
+          "sky",
+          "objects",
+          "light",
+          "none",
+      };
+      return NAMES.at(static_cast<std::size_t>(options.graphics));
+    }
+
+    std::string_view SizeName(int size) {
+      constexpr std::array<std::string_view, 3> NAMES{
+          "320 x 240",
+          "640 x 480",
+          "800 x 600",
+      };
+      return NAMES.at(static_cast<std::size_t>(size));
+    }
+
+    std::string SettingOf(const MenuScreen& menu,
+                          const game::Options& options) {
+      switch (menu.ChosenRow()) {
+        case MenuScreen::SettingRow::SOUND:
+          return std::format("sound: {}", SoundName(options));
+        case MenuScreen::SettingRow::GRAPHICS:
+          return std::format("graphics: {}", GraphicsName(options));
+        case MenuScreen::SettingRow::SCREEN_SIZE:
+          return std::format("screen: {}{}", SizeName(options.chosenScreenSize),
+                             options.chosenScreenSize == options.screenSize
+                                 ? ""
+                                 : " from the next start on");
+      }
+    }
+
     std::string NameOf(const MenuScreen& menu, const game::Game& game) {
-      if (menu.IsTitle()) {
-        return "Title (press Enter)";
-      }
-      if (menu.Chosen() == MenuScreen::Choice::EXIT) {
-        return "Menu: Exit";
-      }
+      using Page = MenuScreen::Page;
       const game::RaceSetup setup = menu.Setup();
-      std::string name =
-          std::format("Menu: {}, {}", NameOf(setup.mode), NameOf(setup.course));
-      if (!menu.CanStart(game.Replays(), game.Saved())) {
-        name +=
-            setup.mode == RaceMode::REPLAY
-                ? " (no replay)"
-                : std::format(" (needs stage {} ranked)", setup.course.stage);
+      const std::string_view mode = NameOf(menu.Chosen());
+      const bool canGoOn = menu.CanGoOn(game.Replays(), game.Saved());
+      switch (menu.CurrentPage()) {
+        case Page::INTRO:
+        case Page::TITLE:
+          return "Title (press Enter)";
+        case Page::MODES:
+          return std::format("Menu: {}", mode);
+        case Page::MACHINES:
+          return std::format("{}: machine {}", mode, setup.machine + 1);
+        case Page::STAGES: {
+          const int stage = setup.course.stage;
+          return std::format(
+              "{}: stage {}, rank {}{}", mode, stage + 1,
+              RankName(
+                  game.Saved().bestRanks.at(static_cast<std::size_t>(stage))),
+              canGoOn ? "" : std::format(" (needs stage {} ranked)", stage));
+        }
+        case Page::COURSES:
+          return std::format("{}: {}{}", mode, NameOf(setup.course),
+                             canGoOn ? "" : " (no replay)");
+        case Page::SETTINGS:
+          return std::format("Setting: {}",
+                             SettingOf(menu, game.Saved().options));
+        case Page::TO_RACE:
+          return std::format("{}: {}", mode, NameOf(setup.course));
+        case Page::TO_ATTRACT:
+          return "Title";
+        case Page::TO_EXIT:
+          return "Exit";
       }
-      return name;
     }
 
     // Seconds and hundredths, as the original shows them: 71"04.
@@ -216,7 +326,25 @@ namespace ace::app {
 
   ScreenPictures::ScreenPictures(const render::Gpu& gpu,
                                  const std::filesystem::path& data)
-      : gpu(&gpu), models(gpu, data) {}
+      : gpu(&gpu), models(gpu, data) {
+    // Brings the models of the other screens over now, not with the first
+    // picture of each.
+    std::vector<render::SceneItem> unused;
+    for (int kind = 0; kind <= static_cast<int>(game::PropKind::ROLL); ++kind) {
+      AddProp(unused, models, {.kind = static_cast<game::PropKind>(kind)});
+    }
+    for (int number = 0; number < game::MACHINES; ++number) {
+      AddProp(unused, models,
+              {.kind = game::PropKind::MACHINE, .number = number});
+    }
+    for (int number = 0; number < game::STAGES; ++number) {
+      AddProp(unused, models,
+              {.kind = game::PropKind::STAGE_BOARD, .number = number});
+    }
+    game::Doors doors;
+    doors.Open(0.0);
+    AddDoors(unused, models, doors, 1.0f, {});
+  }
 
   void ScreenPictures::Prepare(const game::Course& next) {
     // Built when the race or course demo dresses it.
@@ -252,48 +380,99 @@ namespace ace::app {
   render::Scene ScreenPictures::Draw(const game::Game& game, float part) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
-    const auto drive = [&](const auto& screen) {
-      const float ticks = game::TicksAt(screen.Ticks(), part);
-      const math::Pose camera = screen.Camera().At(part);
-      const game::CarPicture car = screen.PictureOfCar(part);
-      render::Scene scene =
-          course->MakeScene(camera.position, camera.orientation, ticks);
-      std::optional<render::Placement> shadow;
-      if (car.shadow) {
-        shadow = PlacementOf(*car.shadow);
+    const auto addModels = [&](render::Scene& scene, const auto& screen,
+                               const math::Pose& camera,
+                               const std::optional<render::Fog>& fog = {}) {
+      for (const game::Prop& prop : screen.Models().At(part)) {
+        AddProp(scene.items, models, prop, fog);
       }
-      AddMachine(scene.items, models, game.Setup().machine + 1,
-                 PlacementOf(car.machine), shadow, car.push, ticks);
-      return scene;
+      AddDoors(scene.items, models, screen.DoorsAhead(), part, camera);
     };
     return std::visit(
         Each{
-            [](const OpeningScreen& /*screen*/) {
-              return Plain({.red = 0.1f, .green = 0.1f, .blue = 0.4f});
-            },
-            [](const MenuScreen& menu) {
-              return menu.IsTitle()
-                         ? Plain({.red = 0.0f, .green = 0.3f, .blue = 0.3f})
-                         : Plain({.red = 0.1f, .green = 0.4f, .blue = 0.1f});
-            },
-            [&](const RaceScreen& race) {
-              render::Scene scene = drive(race);
-              const float ticks = game::TicksAt(race.Ticks(), part);
-              AddRivals(scene, models, race, part, ticks);
-              course->AddSearchlights(scene, ticks);
+            [&](const OpeningScreen& opening) {
+              const math::Pose camera = opening.Camera().At(part);
+              render::Scene scene = Stage(camera, opening.Light());
+              addModels(scene, opening, camera, OPENING_FOG);
               return scene;
+            },
+            [&](const MenuScreen& menu) {
+              const math::Pose camera = MenuScreen::Camera();
+              render::Scene scene = Stage(camera, MenuLight());
+              scene.background = MENU_COLOR;
+              addModels(scene, menu, camera);
+              return scene;
+            },
+            // Dressed above, both have their course.
+            [&](const RaceScreen& race) {
+              return course ? DrawRace(game, race, *course, part)
+                            : render::Scene{};
             },
             [&](const CourseDemoScreen& demo) {
-              render::Scene scene = drive(demo);
-              course->AddSearchlights(scene, game::TicksAt(demo.Ticks(), part));
+              return course ? DrawDemo(demo, *course, part) : render::Scene{};
+            },
+            [&](const ClosingScreen& closing) {
+              const math::Pose camera = ClosingScreen::Camera();
+              render::Scene scene = Stage(camera, ClosingScreen::Light());
+              addModels(scene, closing, camera);
               return scene;
             },
-            [](const ClosingScreen& /*screen*/) {
-              return Plain({.red = 0.5f, .green = 0.3f, .blue = 0.0f});
-            },
-            [](const ExitScreen& /*screen*/) { return Plain({}); },
+            [](const ExitScreen& /*screen*/) { return render::Scene{}; },
         },
         game.CurrentScreen());
+  }
+
+  render::Scene ScreenPictures::DrawRace(const game::Game& game,
+                                         const RaceScreen& race,
+                                         const render::DrawnCourse& around,
+                                         float part) {
+    const float ticks = game::TicksAt(race.Ticks(), part);
+    const math::Pose camera = race.Camera().At(part);
+    const game::CarPicture car = race.PictureOfCar(part);
+    render::Scene scene =
+        around.MakeScene(camera.position, camera.orientation, ticks);
+    std::optional<render::Placement> shadow;
+    if (car.shadow) {
+      shadow = PlacementOf(*car.shadow);
+    }
+    AddMachine(scene.items, models, game.Setup().machine + 1,
+               PlacementOf(car.machine), shadow, car.push, ticks);
+    AddRivals(scene, models, race, part, ticks);
+    around.AddSearchlights(scene, ticks);
+    AddDoors(scene.items, models, race.DoorsAhead(), part, camera);
+    return scene;
+  }
+
+  render::Scene ScreenPictures::DrawDemo(const CourseDemoScreen& demo,
+                                         const render::DrawnCourse& around,
+                                         float part) {
+    using Part = CourseDemoScreen::Part;
+    const float ticks = game::TicksAt(demo.Ticks(), part);
+    const math::Pose camera = demo.Camera().At(part);
+    const std::vector<game::Prop> props = demo.Models().At(part);
+    render::Scene scene;
+    switch (demo.ShownPart()) {
+      case Part::FLIGHT:
+        scene = around.MakeOpenGround(camera.position, camera.orientation);
+        break;
+      case Part::TUNNEL:
+        // Nothing but the sign and the tunnel, in the course's light.
+        scene = around.MakeOpenGround(camera.position, camera.orientation);
+        scene.items.clear();
+        for (const game::Prop& prop : props) {
+          AddProp(scene.items, models, prop);
+        }
+        break;
+      case Part::DRIVE:
+      case Part::SIGN:
+      case Part::CLOSING:
+        scene = around.MakeScene(camera.position, camera.orientation, ticks,
+                                 TurnedSign(props));
+        around.AddSearchlights(scene, ticks);
+        break;
+    }
+    AddDoors(scene.items, models, demo.DoorsAhead(), part, camera);
+    return scene;
   }
 
   std::string ScreenName(const game::Game& game) {

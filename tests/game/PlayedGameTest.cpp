@@ -24,9 +24,13 @@ using ace::game::RoadKind;
 using ace::game::TICK_LENGTH;
 using ace::game::TrackZone;
 using ace::game::ZoneKind;
+using ace::tests::AllOpen;
+using ace::tests::Pick;
 using ace::tests::Play;
 using ace::tests::Script;
+using ace::tests::ThroughMenu;
 using std::chrono::nanoseconds;
+using Choice = ace::game::MenuScreen::Choice;
 
 namespace {
 
@@ -115,15 +119,18 @@ namespace {
     return race;
   }
 
+  // Through the menu, and until its doors are closed and the race begins.
+  void Add(Script& script, const Pick& pick) {
+    constexpr int DOORS = 60;
+    script.Append(ThroughMenu(pick)).Wait(DOORS);
+  }
+
   // From the opening to a practice race, with every view.
-  Script ToPractice(int courseSteps) {
+  Script ToPractice(const CourseNumber& course) {
     Script script;
-    script.Wait(70).Press(Control::BUTTON).Wait(260);
-    script.Press(Control::BUTTON).Press(Control::DOWN);
-    for (int i = 0; i < courseSteps; ++i) {
-      script.Press(Control::RIGHT);
-    }
-    script.Press(Control::BUTTON).Wait(70);
+    script.Wait(90).Press(Control::BUTTON).Wait(210);
+    Add(script, Pick{.mode = Choice::PRACTICE, .machine = 1, .course = course});
+    script.Wait(10);
     script.Press(Control::VIEW_1).Wait(10);
     script.Press(Control::VIEW_3).Wait(10);
     script.Press(Control::VIEW_4).Wait(10);
@@ -146,37 +153,45 @@ namespace {
 
   // From the menu to the replay of that race, which is paused on the way and
   // left alone.
-  Script Watch(int length) {
+  Script Watch() {
     Script script;
-    script.Wait(40).Press(Control::BUTTON).Press(Control::DOWN);
-    script.Press(Control::BUTTON).Wait(140);
+    Add(script, Pick{.mode = Choice::REPLAY});
+    script.Wait(80);
     script.Press(Control::BUTTON).Wait(10).Press(Control::BUTTON);
-    return script.Wait(length);
+    return script.Wait(1000);
   }
 
-  // The menu left alone for a course demo and a replay that plays itself
-  // out, then on to Racing.
-  Script ToRacing(int attract) {
+  // A look at the settings, and out of them with other ones.
+  Script Settings() {
+    constexpr int PAGE = 45;
+    constexpr int TURN = 11;
     Script script;
-    script.Wait(attract);
-    script.Wait(40).Press(Control::BUTTON).Press(Control::UP);
-    script.Press(Control::UP).Press(Control::BUTTON).Wait(60);
-    return script;
+    script.Wait(55).Press(Control::BUTTON).Wait(PAGE);
+    for (int i = 0; i < static_cast<int>(Choice::SETTINGS); ++i) {
+      script.Press(Control::RIGHT).Wait(TURN);
+    }
+    script.Press(Control::BUTTON).Wait(PAGE);
+    script.Press(Control::RIGHT).Press(Control::DOWN).Press(Control::RIGHT);
+    script.Press(Control::DOWN).Press(Control::LEFT);
+    script.Press(Control::BACK).Wait(PAGE);
+    return script.Press(Control::BACK).Wait(PAGE);
   }
 
   // Every screen: a practice race that is paused, finished and saved, its
-  // replay, paused too, then the menu left alone for a course demo and the
-  // same replay on another course, then a whole stage, in which the car
-  // falls off the second course twice and is lapped on the third. Each race's
-  // part is as long as the race was when it was recorded, so that the next one
-  // starts with its race.
+  // replay, paused too, then the settings, the menu left alone for a course
+  // demo and the same replay on another course, then a whole stage, in which
+  // the car falls off the second course twice and is lapped on the third. Each
+  // race's part is as long as the race was when it was recorded, so that the
+  // next one starts with its race.
   Script EveryScreen() {
-    Script script = ToPractice(0);
+    Script script = ToPractice({});
     Add(script, Practice(), 467);
-    Add(script, Watch(1000), 884);
-    const Script racing = ToRacing(3563);
-    Add(script, racing, static_cast<int>(racing.Ticks().size()));
-    Add(script, Finish(), 487);
+    Add(script, Watch(), 1051);
+    script.Append(Settings());
+    script.Wait(3510);
+    // Each machine jumps in a way of its own, and this one falls.
+    Add(script, Pick{.mode = Choice::RACING, .machine = 2});
+    Add(script, Finish(), 507);
     Add(script, FallOff(), 375);
     Add(script, FallOff(), 375);
     Add(script, Finish(), 507);
@@ -195,7 +210,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0x9B4A52819FA66B39U);
+  CHECK(played.fingerprint == 0x8AE845E3492118B4U);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==
@@ -250,7 +265,7 @@ TEST_CASE("print the fingerprints of the real courses", "[.fingerprints]") {
   const std::vector<Course> courses = ace::tests::PlayerCourses();
   for (int i = 0; i < ace::game::COURSES; ++i) {
     // Most courses soon throw a car off that is driven like this.
-    Script script = ToPractice(i);
+    Script script = ToPractice(CourseNumber::At(i));
     script.DriveAround(2000);
     const auto bring = [&](const CourseNumber& number) {
       return courses.at(static_cast<std::size_t>(number.Index()));
@@ -258,7 +273,7 @@ TEST_CASE("print the fingerprints of the real courses", "[.fingerprints]") {
     const CourseNumber number = CourseNumber::At(i);
     std::cout << "course " << number.stage + 1 << '-' << number.course + 1
               << ": " << std::hex
-              << Play(script, bring, TICK_LENGTH).fingerprint << std::dec
-              << '\n';
+              << Play(script, bring, TICK_LENGTH, 1, AllOpen()).fingerprint
+              << std::dec << '\n';
   }
 }

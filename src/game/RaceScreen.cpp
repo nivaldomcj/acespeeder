@@ -85,6 +85,7 @@ namespace ace::game {
     ++ticks;
     bumps.clear();
     message.reset();
+    doors.Advance();
     std::optional<Event> event;
     switch (phase) {
       case Phase::FLY_BY:
@@ -136,6 +137,7 @@ namespace ace::game {
     AdvanceCars(course, {});
     Car& player = cars.front();
     camera.FlyBy(course, player.State(), controls, clockTicks);
+    doors.Open(ScreenTimeAt(clockTicks));
     if (player.State().lap == 1) {
       player.Launch(course);
       player.TakeWheel(machines.front());
@@ -262,10 +264,13 @@ namespace ace::game {
   }
 
   std::optional<RaceScreen::Event> RaceScreen::Leave() {
+    constexpr double DOORS_FROM = 100.0;
     constexpr double LENGTH = 200.0;
     StandStill();
     camera.ShowPowerDown(cars.front().State(), clockTicks);
-    if (ScreenTimeAt(clockTicks) > LENGTH) {
+    const double time = ScreenTimeAt(clockTicks);
+    CloseDoors(time, DOORS_FROM);
+    if (time > LENGTH) {
       return Event::QUIT;
     }
     return std::nullopt;
@@ -364,7 +369,9 @@ namespace ace::game {
     // On without bumps.
     AdvanceCars(course, KeysOf(controls));
     camera.ShowResults(cars.front().State());
-    if (ScreenTimeAt(clockTicks) > LENGTH) {
+    const double time = ScreenTimeAt(clockTicks);
+    CloseDoors(time, 0.0);
+    if (time > LENGTH) {
       return Event::FINISHED;
     }
     return std::nullopt;
@@ -375,6 +382,7 @@ namespace ace::game {
     constexpr double PACE = 0.01;
     constexpr double PATIENCE = 300.0;
     constexpr double TO_GAME_OVER = 50.0;
+    constexpr double DOORS_FROM = 50.0;
     constexpr double CLOSED = 150.0;
     if (failure == Failure::FELL_OFF || failure == Failure::BELOW_GROUND) {
       Fall();
@@ -410,6 +418,7 @@ namespace ace::game {
         break;
       case EndingStep::CLOSING:
         message = {.word = word, .progress = Going(time)};
+        CloseDoors(time, DOORS_FROM);
         if (time > CLOSED) {
           return Event::FAILED;
         }
@@ -456,6 +465,7 @@ namespace ace::game {
     constexpr double COMING = 100.0;
     constexpr double PACE = 0.01;
     constexpr double PATIENCE = 300.0;
+    constexpr double DOORS_FROM = 50.0;
     constexpr double CLOSED = 150.0;
     StandStill();
     camera.ShowGameOver(course, clockTicks);
@@ -483,6 +493,7 @@ namespace ace::game {
       case EndingStep::CLOSING:
       case EndingStep::TO_GAME_OVER:
         message = {.word = Word::GAME_OVER, .progress = Going(time)};
+        CloseDoors(time, DOORS_FROM);
         if (time > CLOSED) {
           return Event::GAME_OVER;
         }
@@ -521,6 +532,12 @@ namespace ace::game {
   void RaceScreen::StandStill() {
     for (CarLook& look : looks) {
       look.Stay();
+    }
+  }
+
+  void RaceScreen::CloseDoors(double time, double from) {
+    if (time >= from) {
+      doors.Close(time - from);
     }
   }
 
@@ -606,6 +623,10 @@ namespace ace::game {
     return camera.Place();
   }
 
+  const Doors& RaceScreen::DoorsAhead() const {
+    return doors;
+  }
+
   CarPicture RaceScreen::PictureOfCar(float part) const {
     return looks.front().At(part);
   }
@@ -654,6 +675,7 @@ namespace ace::game {
       fingerprint.Add(machine);
     }
     camera.AddTo(fingerprint);
+    doors.AddTo(fingerprint);
     dressing.AddTo(fingerprint);
   }
 

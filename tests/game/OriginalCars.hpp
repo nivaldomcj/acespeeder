@@ -29,8 +29,10 @@ namespace ace::tests {
   // Reads one of those files from start to end.
   class OriginalFile {
   public:
-    explicit OriginalFile(std::string_view name)
-        : bytes(LocalFile("analysis/phase2/car/" + std::string(name))) {}
+    explicit OriginalFile(std::string_view name,
+                          std::string_view folder = "car")
+        : bytes(LocalFile("analysis/phase2/" + std::string(folder) + "/" +
+                          std::string(name))) {}
 
     [[nodiscard]] bool IsAtEnd() const {
       return at == bytes.size();

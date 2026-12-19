@@ -14,9 +14,8 @@
 
 namespace ace::app {
 
-  // What the game's screens look like. For now the course and the machine
-  // where there is one, and a plain color for each other screen; the real
-  // pictures come with the game's own drawing.
+  // What the game's screens look like. For now only their models; the words
+  // and the flat pictures come with the game's own drawing.
   class ScreenPictures {
   public:
     // data is the game's data folder. The Gpu must outlive the pictures.
@@ -36,6 +35,11 @@ namespace ace::app {
     [[nodiscard]] render::Scene Draw(const game::Game& game, float part);
 
   private:
+    render::Scene DrawRace(const game::Game& game, const game::RaceScreen& race,
+                           const render::DrawnCourse& around, float part);
+    render::Scene DrawDemo(const game::CourseDemoScreen& demo,
+                           const render::DrawnCourse& around, float part);
+
     const render::Gpu* gpu;
     render::ModelCache models;
     std::optional<game::Course> loaded;

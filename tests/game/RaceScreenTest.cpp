@@ -187,6 +187,46 @@ TEST_CASE("a failure shows its word, waits, and the race is run again") {
   CHECK(race.Screen().PlayersCar().State() == car);
 }
 
+TEST_CASE("the doors open on the race and close in the end") {
+  Course course = LongStraight();
+  course.baseTime = 1.0;
+  Race race(course, {.retries = 0});
+  const auto areShown = [&race] {
+    return race.Screen().DoorsAhead().AreShown();
+  };
+  race.Tick();
+  CHECK(areShown());
+  race.Hold({}, 70);
+  CHECK(!areShown());
+  SECTION("after a failure and the game over") {
+    race.FlyBy();
+    race.Through(Phase::RACE);
+    race.Through(EndingStep::WORD);
+    race.Through(EndingStep::WAITING);
+    race.Through(EndingStep::TO_GAME_OVER);
+    race.Through(EndingStep::WORD);
+    race.Through(EndingStep::WAITING);
+    // The word goes first.
+    race.Hold({}, 30);
+    CHECK(!areShown());
+  }
+  SECTION("after Return Menu") {
+    race.FlyBy();
+    race.Press(Control::BACK);
+    race.Press(Control::RIGHT);
+    race.Tick({Control::BUTTON});
+    race.Hold({}, 60);
+    CHECK(!areShown());
+  }
+  while (!race.IsOver()) {
+    race.Tick();
+  }
+  REQUIRE(areShown());
+  // Shut, but for a last small bounce.
+  const auto halves = race.Screen().DoorsAhead().At(1.0f, {});
+  CHECK(halves.front().position.y < 3.0f);
+}
+
 TEST_CASE("the time-out screen lasts as long as the original's") {
   Course course = LongStraight();
   course.baseTime = 1.0;

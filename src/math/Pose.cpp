@@ -30,6 +30,19 @@ namespace ace::math {
 
   }  // namespace
 
+  Pose ToWorld(const Pose& own, const Pose& base) {
+    return {
+        .position = base.position + ToWorld(own.position, base.orientation),
+        .orientation = own.orientation * base.orientation,
+    };
+  }
+
+  Pose LookingFrom(const Vector3& place, const Vector3& target,
+                   const Pose& base) {
+    return ToWorld(
+        Pose{.position = place, .orientation = Facing(place, target)}, base);
+  }
+
   Pose Between(const Pose& from, const Pose& to, float part) {
     // Exactly, so that what stands still does not tremble.
     if (part <= 0.0f || from == to) {

@@ -24,6 +24,10 @@ namespace ace::game {
   // Where something stands at a place on the road, facing along it.
   math::Pose PoseOnRoad(const Course& course, const RoadPlace& place);
 
+  // Where the sign with the game's name stands, over the start line.
+  // Original: 0x4189de, in Course_Setup.
+  math::Pose PlaceOfStartSign(const Course& course);
+
   // The road's middle half way along a segment, and how far its ends are
   // from there. That leaves out the road's width. Original: 0x40b640.
   struct Reach {

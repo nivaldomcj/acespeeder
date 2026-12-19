@@ -95,6 +95,39 @@ TEST_CASE("what is far from the viewer is left out") {
   CHECK(count(20'000.0f) == std::pair(std::size_t{2}, std::size_t{0}));
 }
 
+TEST_CASE("the open ground is only that, and the sky") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  const DrawnCourse course(gpu.Get(), PavedRing(), models);
+  const Scene scene = course.MakeOpenGround({.y = 50.0f}, {});
+  CHECK(scene.items.size() == 2);
+  CHECK(CountAt(scene, GROUND) == 1);
+  CHECK(CountAt(scene, SKY) == 1);
+}
+
+TEST_CASE("the start sign can stand another way, but not its bar") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  const DrawnCourse course(gpu.Get(), PavedRing(), models);
+  const ace::math::Pose turned{
+      .position = {.x = 10.0f, .y = 20.0f},
+      .orientation = ace::math::AroundY(1.0f),
+  };
+  const auto at = [&](const Scene& scene) {
+    return std::ranges::count_if(scene.items, [&](const SceneItem& item) {
+      return item.placement.position == turned.position &&
+             item.placement.orientation == turned.orientation;
+    });
+  };
+  const Scene usual = course.MakeScene({}, {}, 0.0f);
+  const Scene other = course.MakeScene({}, {}, 0.0f, turned);
+  CHECK(at(usual) == 0);
+  CHECK(at(other) == 1);
+  CHECK(other.items.size() == usual.items.size());
+}
+
 TEST_CASE("the course is fogged and the searchlights shine") {
   const TestGpu gpu;
   const MadeData data(CourseModels());

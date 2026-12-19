@@ -173,6 +173,11 @@ namespace ace::game {
     };
   }
 
+  math::Pose PlaceOfStartSign(const Course& course) {
+    constexpr float HEIGHT = 180.0f;
+    return PoseOnRoad(course, PlaceOnRoad(0.0f, ROAD_MIDDLE, HEIGHT));
+  }
+
   Orientation RoadOrientation(const Course& course, const RoadPlace& place) {
     const Stretch stretch = StretchAt(course, place);
     const Curve curve(stretch);

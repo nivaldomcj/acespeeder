@@ -22,7 +22,7 @@ namespace ace::game {
     bool operator==(const CourseRecord&) const = default;
   };
 
-  // The options, kept as they are read until the menu's pages come.
+  // The options, which the menu's settings change.
   struct Options {
     // Which of the sky, the scenery and the lights are drawn: 0 for all
     // three, 7 for none.
