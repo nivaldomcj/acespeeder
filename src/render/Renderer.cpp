@@ -116,8 +116,7 @@ namespace ace::render {
     }
 
     // A list of commands for the graphics processor. It is sent even when
-    // something fails before it is complete: SDL can't take back one that
-    // has a window's picture, and would never get that picture back.
+    // something fails before it is complete.
     class Commands {
     public:
       explicit Commands(SDL_GPUDevice* device)
@@ -646,19 +645,17 @@ namespace ace::render {
     SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
   }
 
-  void Renderer::DrawTo(const GpuWindow& window, const Scene& scene) {
-    Commands commands(device);
-    SDL_GPUTexture* target = nullptr;
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-    Check(SDL_WaitAndAcquireGPUSwapchainTexture(commands.Get(), window.Handle(),
-                                                &target, &width, &height),
-          "SDL_WaitAndAcquireGPUSwapchainTexture");
-    // No texture while the window is minimized.
-    if (target != nullptr) {
-      Draw(scene, commands.Get(), target, width, height);
+  void Renderer::DrawTo(GpuWindow& window, const Scene& scene) {
+    WindowPicture picture = window.TakePicture();
+    if (picture.target != nullptr) {
+      Draw(scene, picture.commands.get(), picture.target, picture.width,
+           picture.height);
     }
-    commands.Submit();
+    Check(SDL_SubmitGPUCommandBuffer(picture.commands.release()),
+          "SDL_SubmitGPUCommandBuffer");
+    // Not before drawing: whatever the caller does next, such as taking the
+    // keys, is then as new as it can be when it is shown.
+    window.WaitForPicture();
   }
 
   PictureRenderer::PictureRenderer(const Gpu& gpu)

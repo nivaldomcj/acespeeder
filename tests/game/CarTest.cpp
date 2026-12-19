@@ -1,5 +1,5 @@
-// How the car drives, against the original's measured feel and with its
-// tolerances (docs/original.md, Feel).
+// How the car drives. Its speed, its turns and its start are measured next to
+// the original's in FeelTest.cpp.
 #include "MadeCourse.hpp"
 #include "game/Car.hpp"
 #include "game/Road.hpp"
@@ -10,16 +10,11 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
-#include <array>
-#include <cmath>
 #include <cstddef>
-#include <cstdlib>
-#include <utility>
 
 using ace::game::Bump;
 using ace::game::Car;
 using ace::game::CarEvents;
-using ace::game::CarInput;
 using ace::game::CarState;
 using ace::game::Course;
 using ace::game::FULL_POWER;
@@ -27,175 +22,6 @@ using ace::game::RoadKind;
 using ace::game::WallHit;
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-
-namespace {
-
-  constexpr CarInput BUTTON{.button = true};
-
-  // A car on the long straight, and how fast it goes.
-  class Run {
-  public:
-    explicit Run(int machine)
-        : course(ace::tests::StraightCourse()),
-          car(course, 0.0f, machine, FULL_POWER) {}
-
-    void Tick(const CarInput& input, int count = 1) {
-      for (int i = 0; i < count; ++i) {
-        const ace::math::Vector3 before = car.State().pose.position;
-        const int segment = car.State().place.segment;
-        car.Advance(course, input);
-        // The straight's end is its start, somewhere else.
-        if (car.State().place.segment >= segment) {
-          speed = Length(car.State().pose.position - before);
-        }
-      }
-    }
-
-    // How many ticks it takes until the speed is past this one.
-    int TicksTo(float wanted, const CarInput& input) {
-      const bool isFaster = wanted > speed;
-      int ticks = 0;
-      while ((speed < wanted) == isFaster) {
-        REQUIRE(ticks < 1000);
-        Tick(input);
-        ++ticks;
-      }
-      return ticks;
-    }
-
-    [[nodiscard]] float Speed() const {
-      return speed;
-    }
-
-    [[nodiscard]] const CarState& State() const {
-      return car.State();
-    }
-
-    void Launch() {
-      car.Launch(course);
-    }
-
-  private:
-    Course course;
-    Car car;
-    float speed = 0.0f;
-  };
-
-  struct Feel {
-    float topSpeed = 0.0f;
-    // From rest to 90 % and 99 % of it.
-    int to90 = 0;
-    int to99 = 0;
-    // From top speed to half and to a tenth.
-    int toHalf = 0;
-    int toTenth = 0;
-  };
-
-  // The original's, by machine.
-  Feel FeelOf(int machine) {
-    constexpr Feel STRONG{
-        .topSpeed = 64.66f,
-        .to90 = 42,
-        .to99 = 60,
-        .toHalf = 25,
-        .toTenth = 42,
-    };
-    constexpr Feel WEAK{
-        .topSpeed = 57.85f,
-        .to90 = 39,
-        .to99 = 57,
-        .toHalf = 23,
-        .toTenth = 39,
-    };
-    constexpr Feel MIDDLE{
-        .topSpeed = 61.26f,
-        .to90 = 40,
-        .to99 = 58,
-        .toHalf = 24,
-        .toTenth = 40,
-    };
-    constexpr Feel STRONGEST{
-        .topSpeed = 68.06f,
-        .to90 = 43,
-        .to99 = 61,
-        .toHalf = 26,
-        .toTenth = 43,
-    };
-    constexpr std::array FEELS{
-        STRONG, WEAK, MIDDLE, STRONGEST, WEAK, STRONG, MIDDLE, STRONGEST,
-    };
-    return FEELS.at(static_cast<std::size_t>(machine));
-  }
-
-}  // namespace
-
-TEST_CASE("every machine speeds up and coasts like the original's") {
-  const int machine = GENERATE(range(0, 8));
-  CAPTURE(machine);
-  const Feel feel = FeelOf(machine);
-  Run run(machine);
-  const int to90 = run.TicksTo(0.9f * feel.topSpeed, BUTTON);
-  const int to99 = to90 + run.TicksTo(0.99f * feel.topSpeed, BUTTON);
-  CHECK(std::abs(to90 - feel.to90) <= 2);
-  CHECK(std::abs(to99 - feel.to99) <= 2);
-  run.Tick(BUTTON, 100);
-  CHECK_THAT(run.Speed(), WithinRel(feel.topSpeed, 0.02f));
-  CHECK(run.State().power == FULL_POWER);
-
-  const int toHalf = run.TicksTo(0.5f * feel.topSpeed, {});
-  const int toTenth = toHalf + run.TicksTo(0.1f * feel.topSpeed, {});
-  CHECK(std::abs(toHalf - feel.toHalf) <= 2);
-  CHECK(std::abs(toTenth - feel.toTenth) <= 2);
-  run.Tick({}, 100);
-  CHECK(run.Speed() < 0.01f);
-}
-
-TEST_CASE("steering takes 8 ticks to full lock and turns at any speed") {
-  constexpr float FULL_TURN = 0.045f;
-  const auto [input, side] = GENERATE(std::pair{CarInput{.left = true}, -1.0f},
-                                      std::pair{CarInput{.right = true}, 1.0f});
-  Run run(0);
-  run.Tick(input, 7);
-  CHECK(std::abs(run.State().steering) < 0.03f);
-  run.Tick(input);
-  CHECK(run.State().steering == side * 0.03f);
-
-  // Right is towards x while the car looks along z.
-  const auto heading = [&run] {
-    const ace::math::Vector3& nose = run.State().pose.orientation.forward;
-    return std::atan2(nose.x, nose.z);
-  };
-  const float before = heading();
-  run.Tick(input, 10);
-  CHECK_THAT(heading() - before, WithinRel(10.0f * side * FULL_TURN, 0.02f));
-  // It slides sideways too, in a small circle.
-  run.Tick(input, 50);
-  CHECK_THAT(run.Speed(), WithinAbs(3.2f, 0.2f));
-
-  // Let go, it keeps 0.8 of the steering each tick.
-  run.Tick({}, 3);
-  CHECK_THAT(run.State().steering, WithinRel(side * 0.03f * 0.512f, 0.001f));
-}
-
-TEST_CASE("the flying start speeds up for a moment and then coasts") {
-  const int machine = GENERATE(range(0, 8));
-  CAPTURE(machine);
-  Run run(machine);
-  run.Launch();
-  CHECK(run.State().lap == 1);
-  float fastest = 0.0f;
-  int when = 0;
-  for (int tick = 1; tick <= 60; ++tick) {
-    run.Tick({});
-    if (run.Speed() > fastest) {
-      fastest = run.Speed();
-      when = tick;
-    }
-  }
-  CHECK(std::abs(when - 6) <= 2);
-  CHECK_THAT(fastest, WithinRel(56.0f, 0.02f));
-  CHECK(run.Speed() < 5.0f);
-}
 
 TEST_CASE("the car comes down on the road and says so once") {
   const Course course = ace::tests::StraightCourse();

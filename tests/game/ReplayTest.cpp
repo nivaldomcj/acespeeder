@@ -4,6 +4,7 @@
 #include "MadeCourse.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
+#include "Scout.hpp"
 #include "assets/ReplayFolders.hpp"
 #include "game/RaceScreen.hpp"
 #include "game/Replay.hpp"
@@ -16,8 +17,6 @@
 #include <utility>
 #include <vector>
 
-using ace::game::Car;
-using ace::game::CarInput;
 using ace::game::CarState;
 using ace::game::Control;
 using ace::game::Controls;
@@ -28,6 +27,7 @@ using ace::game::RaceMode;
 using ace::game::RaceScreen;
 using ace::game::RaceSetup;
 using ace::game::Replay;
+using ace::tests::Scout;
 using Phase = ace::game::RaceScreen::Phase;
 
 namespace {
@@ -126,70 +126,6 @@ namespace {
   ControlSet AmongTheOthers(const RaceScreen& /*race*/, int /*tick*/) {
     return {Control::BUTTON};
   }
-
-  // Drives the game's own courses: every few ticks it tries on a copy of the
-  // car what steering to each side, or not, would lead to.
-  class Scout {
-  public:
-    explicit Scout(const Course& course) : course(&course) {}
-
-    ControlSet operator()(const RaceScreen& race, int tick) {
-      constexpr int EVERY = 4;
-      if (tick % EVERY == 0) {
-        Choose(race.PlayersCar());
-      }
-      ControlSet held{Control::BUTTON};
-      if (best.left) {
-        held.Add(Control::LEFT);
-      }
-      if (best.right) {
-        held.Add(Control::RIGHT);
-      }
-      return held;
-    }
-
-  private:
-    void Choose(const Car& car) {
-      float most = -1.0e9f;
-      for (const CarInput& input : {
-               CarInput{.button = true},
-               CarInput{.button = true, .left = true},
-               CarInput{.button = true, .right = true},
-           }) {
-        if (const float worth = Worth(car, input); worth > most) {
-          most = worth;
-          best = input;
-        }
-      }
-    }
-
-    // How far the car comes this way, less what it costs: power, and being
-    // away from the middle.
-    [[nodiscard]] float Worth(Car car, const CarInput& input) const {
-      constexpr int STEER = 6;
-      constexpr int STRAIGHT = 18;
-      constexpr float LOST = 1000.0f;
-      // Across its lane, from 0 to 1.
-      constexpr float MIDDLE = 0.5f;
-      const auto segments = static_cast<float>(course->segments.size());
-      const auto progress = [&] {
-        const CarState& state = car.State();
-        return static_cast<float>(state.lap) * segments +
-               static_cast<float>(state.place.segment) + state.place.along;
-      };
-      const float power = car.State().power;
-      for (int tick = 0; tick < STEER + STRAIGHT; ++tick) {
-        car.Advance(*course, tick < STEER ? input : CarInput{.button = true});
-      }
-      const CarState& state = car.State();
-      const float off = state.place.across - MIDDLE;
-      return progress() - (power - state.power) * 0.1f - off * off -
-             (state.isOnCourse ? 0.0f : LOST);
-    }
-
-    const Course* course;
-    CarInput best;
-  };
 
 }  // namespace
 

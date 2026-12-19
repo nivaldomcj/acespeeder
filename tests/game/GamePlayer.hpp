@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <set>
 #include <variant>
@@ -75,6 +76,23 @@ namespace ace::tests {
       static_cast<void>(race.Advance(course, controls));
     }
     return race.RaceReplay();
+  }
+
+  // How many ticks go by until a screen says it is over, with the button
+  // pressed in one of them (none: -1). 0 when it never does.
+  inline int TicksUntilOver(
+      const std::function<bool(const game::Controls&)>& advance,
+      int pressAt = -1) {
+    constexpr int LONGEST = 10'000;
+    game::Controls controls;
+    for (int tick = 0; tick < LONGEST; ++tick) {
+      controls.Advance(tick == pressAt ? game::ControlSet{game::Control::BUTTON}
+                                       : game::ControlSet{});
+      if (advance(controls)) {
+        return tick + 1;
+      }
+    }
+    return 0;
   }
 
   // The controls held in each tick of a game that is played without a

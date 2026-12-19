@@ -1,5 +1,7 @@
 #include "render/Gpu.hpp"
 
+#include <utility>
+
 namespace ace::render {
 
   namespace {
@@ -27,6 +29,10 @@ namespace ace::render {
 
   SDL_GPUDevice* Gpu::Device() const {
     return device.get();
+  }
+
+  void WindowPicture::Submit::operator()(SDL_GPUCommandBuffer* handle) const {
+    SDL_SubmitGPUCommandBuffer(handle);
   }
 
   void GpuWindow::Destroy::operator()(SDL_Window* handle) const {
@@ -60,6 +66,28 @@ namespace ace::render {
   SDL_GPUTextureFormat GpuWindow::ColorFormat() const {
     return SDL_GetGPUSwapchainTextureFormat(claim.get_deleter().device,
                                             window.get());
+  }
+
+  void GpuWindow::WaitForPicture() {
+    next.commands.reset(
+        SDL_AcquireGPUCommandBuffer(claim.get_deleter().device));
+    if (!next.commands) {
+      throw RenderError("SDL_AcquireGPUCommandBuffer");
+    }
+    if (!SDL_WaitAndAcquireGPUSwapchainTexture(next.commands.get(),
+                                               window.get(), &next.target,
+                                               &next.width, &next.height)) {
+      const RenderError error("SDL_WaitAndAcquireGPUSwapchainTexture");
+      next = {};
+      throw error;
+    }
+  }
+
+  WindowPicture GpuWindow::TakePicture() {
+    if (next.target == nullptr) {
+      WaitForPicture();
+    }
+    return std::exchange(next, {});
   }
 
 }  // namespace ace::render

@@ -239,6 +239,7 @@ if(ACE_TESTS)
     tests/game/CourseDemoScreenTest.cpp
     tests/game/CourseDressingTest.cpp
     tests/game/DoorsTest.cpp
+    tests/game/FeelTest.cpp
     tests/game/FixedTimestepTest.cpp
     tests/game/GameRunnerTest.cpp
     tests/game/GameTest.cpp
@@ -260,6 +261,7 @@ if(ACE_TESTS)
     tests/game/ScreenReferenceTest.cpp
     tests/game/SoundReferenceTest.cpp
     tests/game/SoundsTest.cpp
+    tests/game/StageTest.cpp
     tests/game/WallsTest.cpp
     tests/game/ZonesTest.cpp
     tests/math/OrientationTest.cpp

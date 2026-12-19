@@ -2,6 +2,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -31,6 +32,20 @@ namespace ace::render {
     std::unique_ptr<SDL_GPUDevice, Destroy> device;
   };
 
+  // A picture for a window, to be drawn. It goes to the screen when this
+  // does, drawn or not: SDL can't take it back.
+  struct WindowPicture {
+    struct Submit {
+      void operator()(SDL_GPUCommandBuffer* handle) const;
+    };
+    std::unique_ptr<SDL_GPUCommandBuffer, Submit> commands;
+    // None while the window is minimized. It is as large as the window was
+    // when it was waited for, so one picture is stretched after a resize.
+    SDL_GPUTexture* target = nullptr;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+  };
+
   // A window the graphics processor draws into. The Gpu must outlive it.
   class GpuWindow {
   public:
@@ -41,6 +56,11 @@ namespace ace::render {
     [[nodiscard]] SDL_Window* Handle() const;
     [[nodiscard]] SDL_GPUTextureFormat ColorFormat() const;
 
+    // Waits until the screen can take another picture. Throws RenderError.
+    void WaitForPicture();
+    // The one waited for; waits now if there is none.
+    [[nodiscard]] WindowPicture TakePicture();
+
   private:
     struct Destroy {
       void operator()(SDL_Window* handle) const;
@@ -50,9 +70,11 @@ namespace ace::render {
       void operator()(SDL_Window* handle) const;
     };
 
-    // Destroyed in reverse order: the claim first, then the window.
+    // Destroyed in reverse order: the next picture first, then the claim,
+    // then the window.
     std::unique_ptr<SDL_Window, Destroy> window;
     std::unique_ptr<SDL_Window, Release> claim;
+    WindowPicture next;
   };
 
   // Releases something made on a device with the SDL function for its kind.

@@ -63,9 +63,9 @@ namespace ace::render {
               SDL_GPUTexture* target, std::uint32_t width,
               std::uint32_t height);
 
-    // Draws the scene into a window. Nothing happens while the window can't
-    // be seen.
-    void DrawTo(const GpuWindow& window, const Scene& scene);
+    // Draws the scene into a window, then waits until the screen can take
+    // the next picture. Nothing is drawn while the window can't be seen.
+    void DrawTo(GpuWindow& window, const Scene& scene);
 
   private:
     GpuPipeline MakePipeline(SDL_GPUShader* vertexShader,

@@ -227,15 +227,6 @@ TEST_CASE("the doors open on the race and close in the end") {
   CHECK(halves.front().position.y < 3.0f);
 }
 
-TEST_CASE("the time-out screen lasts as long as the original's") {
-  Course course = LongStraight();
-  course.baseTime = 1.0;
-  Race race(course);
-  race.FlyBy();
-  race.Through(Phase::RACE);
-  CHECK(std::abs(race.Through(Phase::FAILURE) - 334) <= 2);
-}
-
 TEST_CASE("with no retries left a failure leads to the game over") {
   Course course = LongStraight();
   course.baseTime = 1.0;

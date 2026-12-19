@@ -110,9 +110,9 @@ namespace {
 
   void RunWindow(const Gpu& gpu, const Options& options,
                  std::unique_ptr<View> view) {
-    const GpuWindow window(gpu, view->Title().c_str(),
-                           static_cast<int>(options.width),
-                           static_cast<int>(options.height));
+    GpuWindow window(gpu, view->Title().c_str(),
+                     static_cast<int>(options.width),
+                     static_cast<int>(options.height));
     Renderer renderer(gpu, window.ColorFormat());
     std::uint64_t last = SDL_GetTicksNS();
     while (HandleEvents(gpu, options.data, view, window.Handle())) {

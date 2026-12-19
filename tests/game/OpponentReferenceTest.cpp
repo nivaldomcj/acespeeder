@@ -1,6 +1,6 @@
 // The cars that drive themselves, the grid and whole races of eight next to
 // the original's own, down to the last bit (OriginalCars.hpp says where
-// they come from), and the opponents' laps next to the measured ones.
+// they come from).
 #include "OriginalCars.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
@@ -13,7 +13,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -328,48 +327,4 @@ TEST_CASE("races driven with the shipped replays' keys go as the original's") {
 
 TEST_CASE("our own replays play back as in the original") {
   RaceAll("port.bin", OurReplays(), RaceMode::REPLAY);
-}
-
-TEST_CASE("alone, a car that drives itself laps as the opponents did") {
-  // Course and the laps traced in the original, in seconds (docs/original.md,
-  // Feel: Opponents), within 2 %.
-  struct Laps {
-    int course = 0;
-    double fastest = 0.0;
-    double slowest = 0.0;
-  };
-  constexpr std::array TRACED{
-      Laps{.course = 0, .fastest = 25.97, .slowest = 26.07},
-      Laps{.course = 1, .fastest = 39.57, .slowest = 39.70},
-      Laps{.course = 2, .fastest = 42.93, .slowest = 42.93},
-      Laps{.course = 3, .fastest = 27.36, .slowest = 27.49},
-      Laps{.course = 4, .fastest = 42.24, .slowest = 42.50},
-      Laps{.course = 5, .fastest = 32.14, .slowest = 32.31},
-      Laps{.course = 6, .fastest = 29.34, .slowest = 29.60},
-  };
-  constexpr double TOLERANCE = 0.02;
-  constexpr double SECONDS_PER_TICK = 0.033;
-  const std::vector<Course> courses = ace::tests::PlayerCourses();
-  for (const Laps& traced : TRACED) {
-    const Course& course = courses.at(static_cast<std::size_t>(traced.course));
-    // The first opponent on the grid, alone. Its first lap starts at rest;
-    // the next two are timed.
-    Car car = ace::game::LineUp(course, FULL_POWER).at(1);
-    std::vector<int> crossings;
-    for (int tick = 0; crossings.size() < 3; ++tick) {
-      REQUIRE(tick < 10'000);
-      const int lap = car.State().lap;
-      car.Advance(course, {});
-      if (car.State().lap > lap) {
-        crossings.push_back(tick);
-      }
-    }
-    for (std::size_t lap = 1; lap < crossings.size(); ++lap) {
-      const double seconds =
-          (crossings.at(lap) - crossings.at(lap - 1)) * SECONDS_PER_TICK;
-      INFO("course " << traced.course << ", lap " << lap << ": " << seconds);
-      CHECK(seconds > traced.fastest * (1.0 - TOLERANCE));
-      CHECK(seconds < traced.slowest * (1.0 + TOLERANCE));
-    }
-  }
 }

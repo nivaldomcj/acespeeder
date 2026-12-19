@@ -14,6 +14,7 @@ The simulation gives the same bits on every platform (AGENTS.md, "Code"), so a w
 - `game::GameRunner` turns real time into ticks, controls and loaded courses. The app and the tests share it.
 - `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
 - `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy.
+- `tests/game/Scout.hpp` drives the real courses, looking a little ahead; `StageTest.cpp` finishes every stage with it, from the menu to the closing.
 - `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor and in an optimized build for Intel, and compares them. `scripts/check.sh` runs it.
 
 ## When you add state
@@ -28,7 +29,7 @@ The simulation gives the same bits on every platform (AGENTS.md, "Code"), so a w
 2. If it is expected, run `scripts/compare-builds.sh` first, then record the new number. Never record a number that only one build gives.
 3. Never record from a build with a failing unit test.
 
-A recording guards against drift; it doesn't say the game is right. What is right comes from the original: use its measured values (`docs/original.md`, "Feel") with their tolerances in a test of their own, as `ScreenLengthTest.cpp` does.
+A recording guards against drift; it doesn't say the game is right. What is right comes from the original: use its measured values (`docs/original.md`, "Feel") with their tolerances, as `FeelTest.cpp` does.
 
 ## When two builds disagree
 
