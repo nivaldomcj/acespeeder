@@ -66,8 +66,7 @@ namespace ace::render {
       road.push_back({
           .textured = MeshOf(gpu, piece.textured),
           .plain = MeshOf(gpu, piece.plain),
-          .middle = piece.middle,
-          .radius = piece.radius,
+          .reach = piece.reach,
       });
     }
     for (const game::Gate& gate : course.gates) {
@@ -109,7 +108,7 @@ namespace ace::render {
     ground->AddTo(scene.items, GroundAround(viewer));
     sky->AddTo(scene.items, SkyAround(viewer));
     for (const Piece& piece : road) {
-      if (!InSight(piece.middle, piece.radius, viewer)) {
+      if (!InSight(piece.reach, viewer)) {
         continue;
       }
       const Look look{.fog = RaceFog()};

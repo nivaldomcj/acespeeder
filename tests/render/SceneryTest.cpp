@@ -123,9 +123,9 @@ TEST_CASE("the game's courses have a pad for every zone") {
 }
 
 TEST_CASE("road pieces are in sight up to 5,000 units past their ends") {
-  const Vector3 middle{.x = 100.0f};
-  CHECK(ace::render::InSight(middle, 50.0f, {.x = 5149.0f}));
-  CHECK_FALSE(ace::render::InSight(middle, 50.0f, {.x = 5151.0f}));
+  const ace::game::Reach reach{.middle = {.x = 100.0f}, .radius = 50.0f};
+  CHECK(ace::render::InSight(reach, {.x = 5149.0f}));
+  CHECK_FALSE(ace::render::InSight(reach, {.x = 5151.0f}));
 }
 
 TEST_CASE("the game's gates and buildings stand where the original puts them") {

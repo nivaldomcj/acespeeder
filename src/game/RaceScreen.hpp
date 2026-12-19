@@ -1,6 +1,5 @@
 #pragma once
 
-#include "game/CameraBehind.hpp"
 #include "game/Car.hpp"
 #include "game/CarLook.hpp"
 #include "game/CarPicture.hpp"
@@ -10,6 +9,7 @@
 #include "game/Fingerprint.hpp"
 #include "game/Grid.hpp"
 #include "game/Motion.hpp"
+#include "game/RaceCamera.hpp"
 #include "game/RaceClock.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/Replay.hpp"
@@ -196,15 +196,18 @@ namespace ace::game {
     [[nodiscard]] ResultStep AfterQuestion() const;
     std::optional<Event> Close(const Course& course, const Controls& controls);
     std::optional<Event> Fail(const Controls& controls);
-    std::optional<Event> ShowGameOver(const Controls& controls);
+    std::optional<Event> ShowGameOver(const Course& course,
+                                      const Controls& controls);
     // One tick of all eight, each followed by its look.
     void AdvanceCars(const Course& course, const CarInput& input);
     // The others that bump into the player's car.
     void BumpPlayer(const Course& course);
     // The player's car falls; the others stand still.
     void Fall();
-    // Nothing moves in this tick.
+    // No car moves in this tick.
     void StandStill();
+    // The camera of a failure.
+    void ShowFailure();
     void Finish(const Course& course);
     void GoTo(Phase next);
     // Starts the step of a phase anew.
@@ -242,7 +245,7 @@ namespace ace::game {
     // What each shows: the player's chosen one, the others' picked at
     // random. They drive as machine 7 until the player takes the wheel.
     std::array<int, CARS> machines{};
-    CameraBehind camera;
+    RaceCamera camera;
     // Only shows: the game goes on without it.
     std::vector<game::Bump> bumps;
     CourseDressing dressing;

@@ -79,6 +79,11 @@ namespace ace::tests {
       return low | high << 32U;
     }
 
+    // Position, right, up, forward.
+    math::Pose ReadPose() {
+      return Pose();
+    }
+
     // Four for the button, two for right, one for left.
     game::CarInput Input() {
       const int code = Int();

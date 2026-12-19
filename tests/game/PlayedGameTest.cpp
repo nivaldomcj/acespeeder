@@ -195,7 +195,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0x4DC34FA367CF87EFU);
+  CHECK(played.fingerprint == 0x9B4A52819FA66B39U);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==

@@ -120,7 +120,8 @@ TEST_CASE("a race shows the others near the camera, not the far ones") {
   // On a ring this wide the others start up to a quarter of it ahead.
   pictures.Prepare(ace::tests::WideRing());
   game.GiveCourse(ace::tests::WideRing());
-  Run(game, 2);
+  // Until the camera has come down to the player's car.
+  Run(game, 100);
 
   const auto& race = std::get<RaceScreen>(game.CurrentScreen());
   const Scene scene = pictures.Draw(game, 0.5f);

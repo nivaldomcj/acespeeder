@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 
 namespace ace::game {
 
@@ -229,6 +230,25 @@ namespace ace::game {
         .x = static_cast<float>(above * up.x + sideways * right.x + middle.x),
         .y = static_cast<float>(above * up.y + sideways * right.y + middle.y),
         .z = static_cast<float>(above * up.z + sideways * right.z + middle.z),
+    };
+  }
+
+  Reach ReachOf(const Course& course, int segment) {
+    const auto at = [&](int number, float along) {
+      RoadPlace place = PlaceOnRoad(0.0f, ROAD_MIDDLE, 0.0f);
+      place.segment = number;
+      place.along = along;
+      return PositionInWorld(course, place);
+    };
+    const Vector3 middle = at(segment, 0.5f);
+    // It ends where the next one starts, whose outline can differ. After
+    // the last there is only the one that closes the loop.
+    const bool isLast = segment + 2 == std::ssize(course.segments);
+    const Vector3 end = isLast ? at(segment, 1.0f) : at(segment + 1, 0.0f);
+    return {
+        .middle = middle,
+        .radius =
+            std::max(Length(at(segment, 0.0f) - middle), Length(end - middle)),
     };
   }
 

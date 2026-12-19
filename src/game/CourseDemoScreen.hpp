@@ -1,6 +1,5 @@
 #pragma once
 
-#include "game/CameraBehind.hpp"
 #include "game/Car.hpp"
 #include "game/CarLook.hpp"
 #include "game/CarPicture.hpp"
@@ -9,14 +8,15 @@
 #include "game/CourseDressing.hpp"
 #include "game/Fingerprint.hpp"
 #include "game/Motion.hpp"
+#include "game/PlayersCamera.hpp"
 
 #include <cstdint>
 
 namespace ace::game {
 
   // Shows a course while the menu is left alone: the player's machine
-  // drives itself round it. What the original's camera does comes with the
-  // cameras. Original: 0x415ef0.
+  // drives itself round it. Until the demo's own cameras are ported, it is
+  // seen from the player's. Original: 0x415ef0.
   class CourseDemoScreen {
   public:
     // seed: for what only shows.
@@ -41,7 +41,8 @@ namespace ace::game {
     int end = LENGTH;
     Car car;
     CarLook look;
-    CameraBehind camera;
+    PlayersCamera camera;
+    Motion cameraPlace;
     CourseDressing dressing;
   };
 

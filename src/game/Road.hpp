@@ -24,6 +24,14 @@ namespace ace::game {
   // Where something stands at a place on the road, facing along it.
   math::Pose PoseOnRoad(const Course& course, const RoadPlace& place);
 
+  // The road's middle half way along a segment, and how far its ends are
+  // from there. That leaves out the road's width. Original: 0x40b640.
+  struct Reach {
+    math::Vector3 middle;
+    float radius = 0.0f;
+  };
+  Reach ReachOf(const Course& course, int segment);
+
   // How wide the road between the walls is there.
   double RoadWidth(const Course& course, const RoadPlace& place);
 

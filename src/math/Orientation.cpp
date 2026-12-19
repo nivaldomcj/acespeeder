@@ -57,8 +57,13 @@ namespace ace::math {
   }
 
   Orientation Facing(const Vector3& from, const Vector3& to) {
+    return Facing(from, to, {.y = 1.0f});
+  }
+
+  Orientation Facing(const Vector3& from, const Vector3& to,
+                     const Vector3& up) {
     const Vector3 forward = Normalized(to - from);
-    const Vector3 right = Normalized(Vector3{.x = forward.z, .z = -forward.x});
+    const Vector3 right = Normalized(Cross(up, forward));
     return {
         .right = right,
         .up = Normalized(Cross(forward, right)),

@@ -147,10 +147,7 @@ namespace ace::render {
           AddEnd(index, ALMOST_ONE);
         }
 
-        piece.middle = At(index, 0.5f, ROAD_MIDDLE, 0.0f);
-        piece.radius =
-            std::max(Length(At(index, 0.0f, ROAD_MIDDLE, 0.0f) - piece.middle),
-                     Length(At(index, 1.0f, ROAD_MIDDLE, 0.0f) - piece.middle));
+        piece.reach = game::ReachOf(*course, static_cast<int>(index));
         return std::move(piece);
       }
 
@@ -318,10 +315,9 @@ namespace ace::render {
 
   }  // namespace
 
-  bool InSight(const math::Vector3& middle, float radius,
-               const math::Vector3& viewer) {
+  bool InSight(const game::Reach& reach, const math::Vector3& viewer) {
     constexpr float SIGHT = 5000.0f;
-    return Length(middle - viewer) < radius + SIGHT;
+    return Length(reach.middle - viewer) < reach.radius + SIGHT;
   }
 
   math::Orientation CourseLight(const game::Course& course) {

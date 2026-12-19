@@ -8,7 +8,10 @@
 namespace ace::game {
 
   CourseDemoScreen::CourseDemoScreen(const Course& course, std::uint64_t seed)
-      : car(DemoCar(course)), look(course, car), camera(car.State().pose) {
+      : car(DemoCar(course)),
+        look(course, car),
+        camera(car.State()),
+        cameraPlace(camera.Place()) {
     Random random(seed);
     dressing = DressCourse(course, random);
   }
@@ -24,7 +27,8 @@ namespace ace::game {
                             .right = controls.IsHeld(Control::RIGHT),
                         });
     look.Advance(course, car, ticks + 1);
-    camera.Advance(car.State().pose, controls);
+    camera.Advance(course, car.State(), controls, ticks);
+    cameraPlace.MoveTo(camera.Place());
     const bool isOver = ticks >= end;
     ++ticks;
     return isOver;
@@ -39,7 +43,7 @@ namespace ace::game {
   }
 
   const Motion& CourseDemoScreen::Camera() const {
-    return camera.Place();
+    return cameraPlace;
   }
 
   const Car& CourseDemoScreen::PlayersCar() const {
@@ -57,6 +61,7 @@ namespace ace::game {
     car.AddTo(fingerprint);
     look.AddTo(fingerprint);
     camera.AddTo(fingerprint);
+    cameraPlace.AddTo(fingerprint);
   }
 
 }  // namespace ace::game

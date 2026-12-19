@@ -1,6 +1,7 @@
 #include "game/RaceScreen.hpp"
 
 #include "game/Random.hpp"
+#include "game/Ticks.hpp"
 
 #include <cstddef>
 #include <utility>
@@ -8,16 +9,6 @@
 namespace ace::game {
 
   namespace {
-
-    // The original times each phase of a race with a clock that goes on by
-    // 1.65 a tick (param_1 + 0x1c, and 0x455250 for the screen's). None of
-    // the marks below falls on a multiple of it, so counting ticks and
-    // multiplying gives the same answers as adding up.
-    constexpr double SCREEN_TIME = 1.65;
-
-    double TimeOf(int ticks) {
-      return ticks * SCREEN_TIME;
-    }
 
     float Progress(double value) {
       return static_cast<float>(value);
@@ -71,7 +62,7 @@ namespace ace::game {
         retries(setup.retries),
         replay(std::move(played)),
         cars(LineUp(course, setup.power)),
-        camera(cars.front().State().pose) {
+        camera(course, cars.front().State(), Random(~seed)) {
     if (mode == RaceMode::REPLAY) {
       replay.AddTo(replayed);
     } else {
@@ -118,7 +109,7 @@ namespace ace::game {
         event = Fail(controls);
         break;
       case Phase::GAME_OVER:
-        event = ShowGameOver(controls);
+        event = ShowGameOver(course, controls);
         break;
     }
     // Both clocks go on in every phase, the pause too, as the original's
@@ -133,7 +124,7 @@ namespace ace::game {
     constexpr double WORD_FROM = 100.0;
     constexpr double WORD_TO = 300.0;
     constexpr double WORD_PACE = 0.005;
-    const double time = TimeOf(stepTicks);
+    const double time = ScreenTimeAt(stepTicks);
     if (time > WORD_FROM) {
       message = {
           .word = Word::START,
@@ -144,10 +135,11 @@ namespace ace::game {
     // The keys do nothing yet, and nobody bumps.
     AdvanceCars(course, {});
     Car& player = cars.front();
-    camera.Advance(player.State().pose, controls);
+    camera.FlyBy(course, player.State(), controls, clockTicks);
     if (player.State().lap == 1) {
       player.Launch(course);
       player.TakeWheel(machines.front());
+      camera.StartRace(course, player.State());
       GoTo(Phase::RACE);
     }
   }
@@ -155,7 +147,7 @@ namespace ace::game {
   void RaceScreen::Drive(const Course& course, const Controls& controls) {
     constexpr double WORD_UNTIL = 40.0;
     constexpr double WORD_PACE = 0.025;
-    const double time = TimeOf(stepTicks);
+    const double time = ScreenTimeAt(stepTicks);
     if (time < WORD_UNTIL) {
       message = {
           .word = Word::START,
@@ -168,6 +160,7 @@ namespace ace::game {
         (mode == RaceMode::REPLAY && controls.IsPressed(Control::BUTTON))) {
       phase = Phase::PAUSE;
       StandStill();
+      camera.Stay();
       return;
     }
     ++raceTicks;
@@ -176,7 +169,12 @@ namespace ace::game {
     input.button = input.button && clock.TimeLeft(course) > 0.0;
     AdvanceCars(course, input);
     BumpPlayer(course);
-    camera.Advance(cars.front().State().pose, controls);
+    const CarState& player = cars.front().State();
+    if (mode == RaceMode::REPLAY) {
+      camera.ShowReplay(course, player);
+    } else {
+      camera.Drive(course, player, controls, clockTicks);
+    }
     CheckEndings(course);
   }
 
@@ -245,6 +243,7 @@ namespace ace::game {
 
   void RaceScreen::Pause(const Controls& controls) {
     StandStill();
+    camera.Stay();
     if (controls.IsPressed(Control::BUTTON) ||
         controls.IsPressed(Control::BACK)) {
       if (isLeaving) {
@@ -265,7 +264,8 @@ namespace ace::game {
   std::optional<RaceScreen::Event> RaceScreen::Leave() {
     constexpr double LENGTH = 200.0;
     StandStill();
-    if (TimeOf(clockTicks) > LENGTH) {
+    camera.ShowPowerDown(cars.front().State(), clockTicks);
+    if (ScreenTimeAt(clockTicks) > LENGTH) {
       return Event::QUIT;
     }
     return std::nullopt;
@@ -276,7 +276,7 @@ namespace ace::game {
     // The keys still make every car lean.
     AdvanceCars(course, KeysOf(controls));
     BumpPlayer(course);
-    camera.Advance(cars.front().State().pose, {});
+    camera.ShowResults(cars.front().State());
     if (resultStep == ResultStep::TAKEN) {
       GoTo(Phase::CLOSING);
       return Event::RESULTS_TAKEN;
@@ -288,7 +288,7 @@ namespace ace::game {
       const Controls& controls) {
     constexpr double FIRST_PRESS = 10.0;
     constexpr double PATIENCE = 500.0;
-    const double time = TimeOf(stepTicks);
+    const double time = ScreenTimeAt(stepTicks);
     const bool goesOn =
         time > FIRST_PRESS &&
         (controls.IsPressed(Control::BUTTON) || time > PATIENCE);
@@ -363,8 +363,8 @@ namespace ace::game {
     constexpr double LENGTH = 100.0;
     // On without bumps.
     AdvanceCars(course, KeysOf(controls));
-    camera.Advance(cars.front().State().pose, {});
-    if (TimeOf(clockTicks) > LENGTH) {
+    camera.ShowResults(cars.front().State());
+    if (ScreenTimeAt(clockTicks) > LENGTH) {
       return Event::FINISHED;
     }
     return std::nullopt;
@@ -381,8 +381,9 @@ namespace ace::game {
     } else {
       StandStill();
     }
+    ShowFailure();
     const Word word = WordOf(failure);
-    const double time = TimeOf(stepTicks);
+    const double time = ScreenTimeAt(stepTicks);
     switch (endingStep) {
       case EndingStep::WORD:
         message = {.word = word, .progress = Progress(time * PACE)};
@@ -398,6 +399,13 @@ namespace ace::game {
           endingStep =
               retries < 1 ? EndingStep::TO_GAME_OVER : EndingStep::CLOSING;
           Restart();
+          if (failure == Failure::POWER_DOWN &&
+              endingStep == EndingStep::CLOSING) {
+            // Only here the original starts the screen's clock again too, and
+            // with it the camera's circle. Original: 0x412751.
+            clockTicks = 0;
+            camera.Cut();
+          }
         }
         break;
       case EndingStep::CLOSING:
@@ -417,14 +425,41 @@ namespace ace::game {
     return std::nullopt;
   }
 
+  void RaceScreen::ShowFailure() {
+    // While the car is higher than this, the camera only looks after it.
+    constexpr float HIGH = 500.0f;
+    const CarState& player = cars.front().State();
+    switch (failure) {
+      case Failure::FELL_OFF:
+        if (player.pose.position.y > HIGH &&
+            (endingStep == EndingStep::WORD ||
+             endingStep == EndingStep::WAITING)) {
+          camera.LookAfter(player);
+        } else {
+          camera.ShowFall(player, clockTicks);
+        }
+        break;
+      case Failure::BELOW_GROUND:
+        camera.ShowFall(player, clockTicks);
+        break;
+      case Failure::TIME_OUT:
+        camera.ShowTimeOut(player, clockTicks);
+        break;
+      case Failure::POWER_DOWN:
+        camera.ShowPowerDown(player, clockTicks);
+        break;
+    }
+  }
+
   std::optional<RaceScreen::Event> RaceScreen::ShowGameOver(
-      const Controls& controls) {
+      const Course& course, const Controls& controls) {
     constexpr double COMING = 100.0;
     constexpr double PACE = 0.01;
     constexpr double PATIENCE = 300.0;
     constexpr double CLOSED = 150.0;
     StandStill();
-    const double time = TimeOf(stepTicks);
+    camera.ShowGameOver(course, clockTicks);
+    const double time = ScreenTimeAt(stepTicks);
     switch (endingStep) {
       case EndingStep::WORD:
         message = {.word = Word::GAME_OVER, .progress = Progress(time * PACE)};
@@ -481,14 +516,12 @@ namespace ace::game {
     for (std::size_t car = 1; car < looks.size(); ++car) {
       looks.at(car).Stay();
     }
-    camera.Stay();
   }
 
   void RaceScreen::StandStill() {
     for (CarLook& look : looks) {
       look.Stay();
     }
-    camera.Stay();
   }
 
   void RaceScreen::GoTo(Phase next) {

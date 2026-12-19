@@ -1,5 +1,6 @@
 #include "GamePlayer.hpp"
 #include "MadeCourse.hpp"
+#include "MadeRace.hpp"
 #include "game/Grid.hpp"
 #include "game/RaceScreen.hpp"
 
@@ -26,6 +27,7 @@ using ace::game::RaceSetup;
 using ace::game::Replay;
 using ace::game::RoadKind;
 using ace::game::SELF_DRIVING_MACHINE;
+using ace::tests::Race;
 using Catch::Matchers::WithinAbs;
 using Event = ace::game::RaceScreen::Event;
 using Phase = ace::game::RaceScreen::Phase;
@@ -35,127 +37,6 @@ using ResultStep = ace::game::RaceScreen::ResultStep;
 using Word = ace::game::RaceScreen::Word;
 
 namespace {
-
-  // A race on a course, and what it told the game.
-  class Race {
-  public:
-    explicit Race(const Course& course, const RaceSetup& setup = {},
-                  std::uint64_t looks = 1, Replay played = {})
-        : course(course), screen(course, setup, looks, std::move(played)) {}
-
-    // Holds these controls for so many ticks, or until the screen is over.
-    void Hold(const ControlSet& held, int most = 1) {
-      for (int i = 0; i < most && !IsOver(); ++i) {
-        Tick(held);
-      }
-    }
-
-    void Tick(const ControlSet& held = {}) {
-      controls.Advance(held);
-      last = screen.Advance(course, controls);
-      if (last == Event::REPLAY_SAVED) {
-        saved = true;
-      } else if (last == Event::RESULTS_TAKEN) {
-        taken = true;
-      } else if (last) {
-        end = last;
-      }
-    }
-
-    // One tick down, one tick up.
-    void Press(Control control) {
-      Tick({control});
-      Tick();
-    }
-
-    // Holds these until the fly-by is over.
-    void FlyBy(const ControlSet& held = {}) {
-      while (screen.IsFlyingBy()) {
-        REQUIRE(screen.Ticks() < 1000);
-        Tick(held);
-      }
-    }
-
-    // Ticks, holding these, until the phase changes; returns how many.
-    int Through(Phase phase, const ControlSet& held = {}) {
-      int ticks = 0;
-      while (screen.CurrentPhase() == phase && !IsOver()) {
-        REQUIRE(ticks < 10'000);
-        Tick(held);
-        ++ticks;
-      }
-      return ticks;
-    }
-
-    // The same, until the step of a failure or a game over changes.
-    int Through(EndingStep step, const ControlSet& held = {}) {
-      int ticks = 0;
-      const Phase phase = screen.CurrentPhase();
-      while (screen.CurrentPhase() == phase &&
-             screen.CurrentEndingStep() == step && !IsOver()) {
-        REQUIRE(ticks < 10'000);
-        Tick(held);
-        ++ticks;
-      }
-      return ticks;
-    }
-
-    // The same, until the step of the results changes.
-    int Through(ResultStep step, const ControlSet& held = {}) {
-      int ticks = 0;
-      while (screen.CurrentPhase() == Phase::RESULTS &&
-             screen.CurrentResultStep() == step && !IsOver()) {
-        REQUIRE(ticks < 10'000);
-        Tick(held);
-        ++ticks;
-      }
-      return ticks;
-    }
-
-    // On a made-up straight to the finish, out of the others' way; a
-    // replay is only watched.
-    void DriveToTheEnd(bool isReplay = false) {
-      FlyBy();
-      ace::tests::SideLane lane;
-      for (int tick = 0; screen.CurrentPhase() == Phase::RACE; ++tick) {
-        REQUIRE(tick < 5000);
-        Tick(isReplay ? ControlSet{} : lane.Next(screen.PlayersCar().State()));
-      }
-    }
-
-    [[nodiscard]] bool IsOver() const {
-      return end.has_value();
-    }
-
-    [[nodiscard]] std::optional<Event> End() const {
-      return end;
-    }
-
-    [[nodiscard]] bool HasTaken() const {
-      return taken;
-    }
-
-    [[nodiscard]] bool HasSaved() const {
-      return saved;
-    }
-
-    [[nodiscard]] const RaceScreen& Screen() const {
-      return screen;
-    }
-
-    [[nodiscard]] const Course& TheCourse() const {
-      return course;
-    }
-
-  private:
-    Course course;
-    RaceScreen screen;
-    Controls controls;
-    std::optional<Event> last;
-    std::optional<Event> end;
-    bool taken = false;
-    bool saved = false;
-  };
 
   // The word on the screen after the last tick, if any.
   std::optional<Word> WordOn(const RaceScreen& screen) {
@@ -386,13 +267,10 @@ TEST_CASE("a car that falls off goes on falling through the failure") {
   CHECK(race.Screen().FailureOf() == Failure::FELL_OFF);
   CHECK(!race.Screen().PlayersCar().State().isOnCourse);
   CHECK(race.Screen().RaceTicks() < 200);
-  // The camera stays behind while the car goes down, without its shadow,
-  // and the others wait.
-  const auto camera = race.Screen().Camera().Now();
+  // The car goes down, without its shadow, and the others wait.
   const auto before = race.Screen().PictureOfCar(1.0f);
   const auto other = race.Screen().Cars().back().State();
   race.Hold({}, 10);
-  CHECK(race.Screen().Camera().Now() == camera);
   const auto after = race.Screen().PictureOfCar(1.0f);
   CHECK(after.machine.position.y < before.machine.position.y - 50.0f);
   CHECK(!after.shadow.has_value());

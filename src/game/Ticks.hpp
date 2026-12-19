@@ -19,6 +19,14 @@ namespace ace::game {
   // and changes on them follows. It goes on by this much each tick.
   constexpr float SCREEN_TIME_PER_TICK = 1.65f;
 
+  // That clock so many ticks after it started. The original adds 1.65 up;
+  // what it compares the sum with never falls on a multiple of it, so
+  // multiplying gives the same answers.
+  constexpr double ScreenTimeAt(int ticks) {
+    constexpr double PER_TICK = 1.65;
+    return ticks * PER_TICK;
+  }
+
   // How long a screen takes to close when the player leaves it.
   constexpr int CLOSING_TICKS = 61;
 

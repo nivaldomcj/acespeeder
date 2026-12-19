@@ -157,9 +157,10 @@ TEST_CASE("a road has rows of two triangles in every lane") {
   CHECK(std::abs(flat.at(3 * FLOOR + 1).v - 0.9975f) < 1.0e-6f);
 
   // Half way along, and a quarter circle's chord away from its ends.
-  CHECK(Length(pieces.at(1).middle - Vector3{.x = 750.0f, .z = 750.0f}) <
+  CHECK(Length(pieces.at(1).reach.middle - Vector3{.x = 750.0f, .z = 750.0f}) <
         0.001f);
-  CHECK(std::abs(pieces.at(1).radius - std::hypot(750.0f, 250.0f)) < 0.001f);
+  CHECK(std::abs(pieces.at(1).reach.radius - std::hypot(750.0f, 250.0f)) <
+        0.001f);
 }
 
 TEST_CASE("open ends are closed with dark faces that look outwards") {

@@ -37,4 +37,7 @@ namespace ace::math {
   // be one above the other. Original: 0x41dbd0.
   Orientation Facing(const Vector3& from, const Vector3& to);
 
+  // The same, but leaning so that up is its way up.
+  Orientation Facing(const Vector3& from, const Vector3& to, const Vector3& up);
+
 }  // namespace ace::math

@@ -29,7 +29,6 @@ target_link_libraries(ace_math PRIVATE ace_options)
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
   src/game/AttractMode.cpp
-  src/game/CameraBehind.cpp
   src/game/Car.cpp
   src/game/CarLook.cpp
   src/game/CarState.cpp
@@ -42,8 +41,12 @@ add_library(ace_game STATIC
   src/game/GameRunner.cpp
   src/game/MenuScreen.cpp
   src/game/OpeningScreen.cpp
+  src/game/PlayersCamera.cpp
+  src/game/RaceCamera.cpp
+  src/game/RaceCameras.cpp
   src/game/RaceClock.cpp
   src/game/RaceScreen.cpp
+  src/game/ReplayCamera.cpp
   src/game/Road.cpp
   src/game/SaveData.cpp
   src/game/Walls.cpp
@@ -181,7 +184,7 @@ if(ACE_TESTS)
   # them for another processor too.
   add_executable(ace_game_tests
     tests/game/AttractModeTest.cpp
-    tests/game/CameraBehindTest.cpp
+    tests/game/CameraReferenceTest.cpp
     tests/game/CarLookTest.cpp
     tests/game/CarReferenceTest.cpp
     tests/game/CarTest.cpp
@@ -196,6 +199,8 @@ if(ACE_TESTS)
     tests/game/MotionTest.cpp
     tests/game/OpponentReferenceTest.cpp
     tests/game/PlayedGameTest.cpp
+    tests/game/PlayersCameraTest.cpp
+    tests/game/RaceCameraTest.cpp
     tests/game/RaceScreenTest.cpp
     tests/game/ReplayTest.cpp
     tests/game/RandomTest.cpp

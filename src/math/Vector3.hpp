@@ -56,6 +56,11 @@ namespace ace::math {
     return static_cast<float>(std::sqrt(DoubleDot(a, a)));
   }
 
+  // Part of the way (0 to 1) from one to the other.
+  constexpr Vector3 Mix(const Vector3& from, const Vector3& to, float part) {
+    return (1.0f - part) * from + part * to;
+  }
+
   // The same direction, one unit long. The vector must have a length.
   inline Vector3 Normalized(const Vector3& a) {
     return 1.0f / Length(a) * a;

@@ -38,8 +38,7 @@ namespace ace::render {
       std::optional<Mesh> textured;
       std::optional<Mesh> plain;
       // How far it can be seen.
-      math::Vector3 middle;
-      float radius = 0.0f;
+      game::Reach reach;
     };
     struct StandingGate {
       const DrawnModel* model = nullptr;

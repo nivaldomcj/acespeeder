@@ -2,6 +2,7 @@
 
 #include "game/Course.hpp"
 #include "game/CourseDressing.hpp"
+#include "game/Road.hpp"
 #include "math/Orientation.hpp"
 #include "math/Vector3.hpp"
 #include "render/Scene.hpp"
@@ -20,17 +21,13 @@ namespace ace::render {
     std::vector<Vertex> textured;
     // The dark ends where the road's outline changes, which have no texture.
     std::vector<Vertex> plain;
-    // The road's middle half way along, and how far its ends are from there.
-    // That leaves out the road's width, as in the original, which uses it
-    // only to see what is near. Original: 0x40b640.
-    math::Vector3 middle;
-    float radius = 0.0f;
+    // To see whether it is near.
+    game::Reach reach;
   };
 
-  // Whether the original draws a piece with this middle and radius for a
-  // viewer at this place.
-  bool InSight(const math::Vector3& middle, float radius,
-               const math::Vector3& viewer);
+  // Whether the original draws a piece that reaches this far for a viewer at
+  // this place.
+  bool InSight(const game::Reach& reach, const math::Vector3& viewer);
 
   // Which way the light of a race points: down from the right, for someone
   // who looks along the road at the course's start.
