@@ -18,6 +18,16 @@ namespace ace::game {
 
   }  // namespace
 
+  Detail DetailOf(const Options& options) {
+    const int graphics = options.graphics;
+    return {
+        .sky = graphics < 3 || graphics == 4,
+        .objects = graphics < 2 || graphics == 3 || graphics == 5,
+        .lights =
+            graphics == 0 || graphics == 2 || graphics == 3 || graphics == 6,
+    };
+  }
+
   bool SaveData::IsOpen(int stage) const {
     return stage == 0 ||
            bestRanks.at(static_cast<std::size_t>(stage - 1)) != Rank::NONE;

@@ -28,6 +28,17 @@ ace_declare_archive(SDL3 SDL3-3.4.22.tar.gz
 )
 FetchContent_MakeAvailable(SDL3)
 
+# Draws the letters of a font: one file, taken as it was on 2026-11-12.
+set(ACE_STB_COMMIT 9f755b604db3492df2cbeb39bf84b81e3e3932e3)
+set(ACE_STB_FOLDER ${CMAKE_SOURCE_DIR}/.cache/downloads/stb-${ACE_STB_COMMIT})
+file(DOWNLOAD
+  https://raw.githubusercontent.com/nothings/stb/${ACE_STB_COMMIT}/stb_truetype.h
+  ${ACE_STB_FOLDER}/stb_truetype.h
+  EXPECTED_HASH SHA256=428cfe93520f2aed5e413a220b0db5bba5b17e2ebe5a64e4a8efa9eeeb67ec5f
+)
+add_library(stb_truetype INTERFACE)
+target_include_directories(stb_truetype SYSTEM INTERFACE ${ACE_STB_FOLDER})
+
 if(ACE_TESTS)
   ace_declare_archive(Catch2 Catch2-3.16.1.tar.gz
     https://github.com/catchorg/Catch2/archive/refs/tags/v3.16.1.tar.gz

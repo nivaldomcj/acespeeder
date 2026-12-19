@@ -12,7 +12,7 @@ namespace ace::assets {
   class DataFolder {
   public:
     // Raise it whenever ace_extract writes something differently.
-    static constexpr int VERSION = 2;
+    static constexpr int VERSION = 3;
 
     // The one installer we support, acespeeder.exe.
     static constexpr std::string_view INSTALLER_SHA256 =

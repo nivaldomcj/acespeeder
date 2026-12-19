@@ -46,6 +46,7 @@ add_library(ace_game STATIC
   src/game/MenuScreen.cpp
   src/game/OpeningScene.cpp
   src/game/OpeningScreen.cpp
+  src/game/Particles.cpp
   src/game/PlayersCamera.cpp
   src/game/Props.cpp
   src/game/RaceCamera.cpp
@@ -82,8 +83,10 @@ target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 # What differs from device to device: the keys, where the files are.
 add_library(ace_platform STATIC
   src/platform/DataPlace.cpp
+  src/platform/Gamepads.cpp
   src/platform/Keyboard.cpp
   src/platform/SavePlace.cpp
+  src/platform/SystemFont.cpp
 )
 target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
@@ -96,16 +99,19 @@ add_library(ace_render STATIC
   src/render/DrawnCourse.cpp
   src/render/DrawnModel.cpp
   src/render/Effects.cpp
+  src/render/Font.cpp
   src/render/Gpu.cpp
   src/render/ModelCache.cpp
   src/render/ModelLook.cpp
+  src/render/ParticleCloud.cpp
   src/render/PropModels.cpp
   src/render/Renderer.cpp
   src/render/Scenery.cpp
+  src/render/Text.cpp
 )
 target_link_libraries(ace_render
   PUBLIC ace_assets SDL3::SDL3
-  PRIVATE ace_options
+  PRIVATE ace_options stb_truetype
 )
 
 # Makes the data folder from the player's installer, while the game is
@@ -140,8 +146,15 @@ endif()
 # The application: window, GPU, input and the main loop, on SDL3.
 add_executable(acespeeder
   src/app/App.cpp
+  src/app/GameFont.cpp
+  src/app/GlowingWords.cpp
   src/app/Main.cpp
+  src/app/OverlayPainter.cpp
+  src/app/RaceOverlay.cpp
+  src/app/ScreenOverlays.cpp
   src/app/ScreenPictures.cpp
+  src/app/StartMessage.cpp
+  src/app/WindowMode.cpp
 )
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
 target_link_libraries(acespeeder
@@ -206,6 +219,7 @@ if(ACE_TESTS)
     tests/game/MenuScreenTest.cpp
     tests/game/MotionTest.cpp
     tests/game/OpponentReferenceTest.cpp
+    tests/game/ParticlesTest.cpp
     tests/game/PlayedGameTest.cpp
     tests/game/PlayersCameraTest.cpp
     tests/game/PropsTest.cpp
@@ -225,7 +239,11 @@ if(ACE_TESTS)
     tests/math/Vector3Test.cpp
   )
   add_executable(ace_tests
+    tests/app/GlowingWordsTest.cpp
+    tests/app/OverlayTest.cpp
     tests/app/ScreenPicturesTest.cpp
+    tests/app/StartMessageTest.cpp
+    tests/app/WindowModeTest.cpp
     tests/assets/CourseFileTest.cpp
     tests/assets/DataFolderTest.cpp
     tests/assets/GameTextTest.cpp
@@ -241,6 +259,7 @@ if(ACE_TESTS)
     tests/assets/extractor/Sha256Test.cpp
     tests/assets/extractor/X86InterpreterTest.cpp
     tests/DifferencesTest.cpp
+    tests/platform/GamepadsTest.cpp
     tests/platform/KeyboardTest.cpp
     tests/render/CourseMeshTest.cpp
     tests/render/DrawnCourseTest.cpp
@@ -250,8 +269,16 @@ if(ACE_TESTS)
     tests/render/PropModelsTest.cpp
     tests/render/RendererTest.cpp
     tests/render/SceneryTest.cpp
+    tests/render/TextTest.cpp
     tests/viewer/OptionsTest.cpp
+    src/app/GlowingWords.cpp
+    src/app/OverlayPainter.cpp
+    src/app/RaceOverlay.cpp
+    src/app/ScreenOverlays.cpp
     src/app/ScreenPictures.cpp
+    src/app/StartMessage.cpp
+    src/app/WindowMode.cpp
+    src/app/GameFont.cpp
     src/viewer/Options.cpp
   )
   include(Catch)

@@ -46,15 +46,20 @@ namespace ace::render {
       };
     }
 
+    // Behind everything when the sky isn't drawn. Original: null_blu.bmp.
+    constexpr Color NO_SKY{.red = 15.0f / 255.0f, .blue = 31.0f / 255.0f};
+
   }  // namespace
 
   DrawnCourse::DrawnCourse(const Gpu& gpu, const game::Course& course,
                            ModelCache& models,
                            std::vector<Searchlight> searchlights,
-                           std::span<const TintedStretch> tinted)
+                           std::span<const TintedStretch> tinted,
+                           const game::Detail& detail)
       : models(&models),
         course(course),
         searchlights(std::move(searchlights)),
+        detail(detail),
         padTexture(models.Textures().Find("jboard.bmp")) {
     const int set = course.scenerySet + 1;
     sky = &models.Get(std::format("sky{}.x", set));
@@ -70,12 +75,18 @@ namespace ace::render {
       });
     }
     for (const game::Gate& gate : course.gates) {
+      if (!detail.objects) {
+        break;
+      }
       gates.push_back({
           .model = &models.Get(std::format("gate{}.x", gate.model + 1)),
           .gate = gate,
       });
     }
     for (const game::Building& building : course.buildings) {
+      if (!detail.objects) {
+        break;
+      }
       buildings.push_back({
           .model = &models.Get(std::format("build{}.x", building.model + 1)),
           .placement = PlaceBuilding(course, building),
@@ -152,11 +163,18 @@ namespace ace::render {
         .light = light,
     };
     ground->AddTo(scene.items, GroundAround(viewer));
-    sky->AddTo(scene.items, SkyAround(viewer));
+    if (detail.sky) {
+      sky->AddTo(scene.items, SkyAround(viewer));
+    } else {
+      scene.background = NO_SKY;
+    }
     return scene;
   }
 
   void DrawnCourse::AddSearchlights(Scene& scene, float ticks) const {
+    if (!detail.lights) {
+      return;
+    }
     for (const Searchlight& searchlight : searchlights) {
       const Placement placement = PlaceSearchlight(course, searchlight, ticks);
       if (Length(placement.position - scene.camera.position) < SCENERY_SIGHT) {

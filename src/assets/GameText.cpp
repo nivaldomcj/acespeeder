@@ -205,6 +205,8 @@ namespace ace::assets {
             {.key = Text::SAVE_QUESTION, .name = "SAVE_QUESTION"},
             {.key = Text::TRIAL_END_LINE_1, .name = "TRIAL_END_LINE_1"},
             {.key = Text::TRIAL_END_LINE_2, .name = "TRIAL_END_LINE_2"},
+            {.key = Text::START_LOADING, .name = "START_LOADING"},
+            {.key = Text::START_WAIT, .name = "START_WAIT"},
         },
     };
 

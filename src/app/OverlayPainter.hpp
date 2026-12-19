@@ -1,0 +1,35 @@
+#pragma once
+
+#include "app/Overlay.hpp"
+#include "render/Font.hpp"
+#include "render/Gpu.hpp"
+#include "render/Renderer.hpp"
+#include "render/Scene.hpp"
+#include "render/Text.hpp"
+
+#include <filesystem>
+#include <vector>
+
+namespace ace::app {
+
+  // Draws overlays, with the game's flat pictures and its font. The Gpu must
+  // outlive it.
+  class OverlayPainter {
+  public:
+    // textures is the data folder's. Throws DataError when a picture is
+    // missing.
+    OverlayPainter(const render::Gpu& gpu,
+                   const std::filesystem::path& textures, render::Font font);
+
+    // So many of the real screen's pixels make one unit (render::TextWriter).
+    void SetScale(float scale);
+
+    void Add(std::vector<render::FlatItem>& flats, const Overlay& overlay);
+
+  private:
+    // By Sheet.
+    std::vector<render::Texture> sheets;
+    render::TextWriter writer;
+  };
+
+}  // namespace ace::app

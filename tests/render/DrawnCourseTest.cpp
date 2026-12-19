@@ -163,3 +163,26 @@ TEST_CASE("a machine has its shadow below and its flame behind it") {
   AddMachine(items, models, 3, {}, std::nullopt, 1.0f, 0.0f);
   CHECK(items.size() == 2);
 }
+
+TEST_CASE("without the sky, the objects or the lights they are not drawn") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  Course ring = PavedRing();
+  ring.buildings = {{.position = 1.0f}};
+  const std::vector<ace::game::Searchlight> lights{{.position = 1.0f}};
+  const auto draw = [&](const ace::game::Detail& detail) {
+    const DrawnCourse course(gpu.Get(), ring, models, lights, {}, detail);
+    Scene scene = course.MakeScene({}, {}, 0.0f);
+    course.AddSearchlights(scene, 0.0f);
+    return scene;
+  };
+  const Scene all = draw({});
+  CHECK(CountAt(all, SKY) == 1);
+  const Scene dark = draw({.sky = false});
+  CHECK(CountAt(dark, SKY) == 0);
+  CHECK(dark.background.blue > 0.0f);
+  CHECK(dark.items.size() == all.items.size() - 1);
+  CHECK(draw({.objects = false}).items.size() == all.items.size() - 1);
+  CHECK(draw({.lights = false}).items.size() == all.items.size() - 1);
+}

@@ -5,6 +5,7 @@
 #include "render/Scene.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace ace::render {
@@ -26,10 +27,30 @@ namespace ace::render {
   public:
     Texture(const Gpu& gpu, const assets::Picture& picture);
 
+    // In pixels.
+    [[nodiscard]] float Width() const;
+    [[nodiscard]] float Height() const;
+
   private:
     friend class Renderer;
     GpuTexture texture;
+    float width = 0.0f;
+    float height = 0.0f;
   };
+
+  // A part of a window or a picture, in pixels.
+  struct Area {
+    std::uint32_t left = 0;
+    std::uint32_t top = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+
+    bool operator==(const Area&) const = default;
+  };
+
+  // Where a picture of this shape goes (Scene::aspect).
+  Area AreaOf(std::optional<float> aspect, std::uint32_t width,
+              std::uint32_t height);
 
   // Draws scenes, into a window or into a picture in memory.
   class Renderer {
@@ -50,14 +71,19 @@ namespace ace::render {
     GpuPipeline MakePipeline(SDL_GPUShader* vertexShader,
                              SDL_GPUShader* fragmentShader, Blend blend,
                              bool wireframe) const;
+    [[nodiscard]] GpuPipeline MakeFlatPipeline(Blend blend) const;
     void DrawItem(const SceneItem& item, const Scene& scene, float aspect,
                   SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass);
+    void DrawFlat(const FlatItem& item, SDL_GPUCommandBuffer* commands,
+                  SDL_GPURenderPass* pass);
 
     SDL_GPUDevice* device;
     SDL_GPUTextureFormat colorFormat;
     GpuPipeline covering;
     GpuPipeline adding;
     GpuPipeline wires;
+    GpuPipeline flatCovering;
+    GpuPipeline flatAdding;
     GpuSampler sampler;
     // For meshes without a texture: one white pixel.
     Texture white;

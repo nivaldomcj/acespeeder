@@ -39,6 +39,20 @@ namespace ace::game {
     bool operator==(const Options&) const = default;
   };
 
+  // What the graphics option has drawn of a course's surroundings.
+  struct Detail {
+    bool sky = true;
+    // The gates and the buildings.
+    bool objects = true;
+    // The searchlights.
+    bool lights = true;
+
+    bool operator==(const Detail&) const = default;
+  };
+
+  // Original: the switch in 0x417e50, and 0x41cc20 for the sky.
+  Detail DetailOf(const Options& options);
+
   // What the game keeps between runs, in savedata.dat (docs/formats.md).
   // Original: 0x454718 and on, the parts the file holds.
   struct SaveData {

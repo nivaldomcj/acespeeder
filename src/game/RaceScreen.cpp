@@ -1,8 +1,10 @@
 #include "game/RaceScreen.hpp"
 
 #include "game/Random.hpp"
+#include "game/Road.hpp"
 #include "game/Ticks.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 
@@ -62,7 +64,9 @@ namespace ace::game {
         retries(setup.retries),
         replay(std::move(played)),
         cars(LineUp(course, setup.power)),
-        camera(course, cars.front().State(), Random(~seed)) {
+        camera(course, cars.front().State(), Random(~seed)),
+        chance(seed + 1) {
+    lastZoneAges.fill(LONG_AGO);
     if (mode == RaceMode::REPLAY) {
       replay.AddTo(replayed);
     } else {
@@ -84,7 +88,7 @@ namespace ace::game {
       const Course& course, const Controls& controls) {
     ++ticks;
     bumps.clear();
-    message.reset();
+    lastMessage = std::exchange(message, std::nullopt);
     doors.Advance();
     std::optional<Event> event;
     switch (phase) {
@@ -118,6 +122,9 @@ namespace ace::game {
     // fly while the cars stand still.
     ++stepTicks;
     ++clockTicks;
+    sparks.Advance();
+    smoke.Advance(chance);
+    ++ringAge;
     return event;
   }
 
@@ -228,6 +235,11 @@ namespace ace::game {
       failure = *failed;
       endingStep = EndingStep::WORD;
       GoTo(Phase::FAILURE);
+      if (failure == Failure::POWER_DOWN) {
+        StartRing(player.pose);
+      } else if (failure == Failure::BELOW_GROUND) {
+        StartRingOnGround(player.pose.position);
+      }
     }
   }
 
@@ -389,6 +401,10 @@ namespace ace::game {
     } else {
       StandStill();
     }
+    ++failureTicks;
+    if (failure == Failure::POWER_DOWN) {
+      smoke.Puff(cars.front().State().pose.position);
+    }
     ShowFailure();
     const Word word = WordOf(failure);
     const double time = ScreenTimeAt(stepTicks);
@@ -503,10 +519,14 @@ namespace ace::game {
   }
 
   void RaceScreen::AdvanceCars(const Course& course, const CarInput& input) {
+    KeepZoneAges();
     for (std::size_t car = 0; car < cars.size(); ++car) {
       // The others take the player's keys too, as in the original: they
       // only make them lean, and a bit of difference in how they go.
-      cars.at(car).Advance(course, input);
+      const CarEvents events = cars.at(car).Advance(course, input);
+      if (car == 0) {
+        ThrowSparks(course, events.hit);
+      }
       looks.at(car).Advance(course, cars.at(car), clockTicks);
     }
   }
@@ -516,20 +536,89 @@ namespace ace::game {
     for (std::size_t car = 1; car < cars.size(); ++car) {
       if (const auto bump = player.PushedBy(course, cars.at(car))) {
         bumps.push_back(*bump);
+        ThrowSparks(*bump);
       }
     }
   }
 
+  void RaceScreen::ThrowSparks(const Course& course, WallHit hit) {
+    constexpr int COUNT = 4;
+    constexpr float HEIGHT = 10.0f;
+    if (hit == WallHit::NONE) {
+      return;
+    }
+    if (hit != WallHit::LEFT && hit != WallHit::RIGHT) {
+      sparks.Throw({.y = HEIGHT, .z = -5.0f}, COUNT, chance);
+      return;
+    }
+    const CarState& player = cars.front().State();
+    const float side = hit == WallHit::RIGHT ? 1.0f : -1.0f;
+    const math::Vector3 wall =
+        ToLocal(side * PoseOnRoad(course, player.place).orientation.right,
+                player.pose.orientation);
+    sparks.Throw(
+        {.x = wall.x * 20.0f, .y = HEIGHT, .z = wall.z * 10.0f - 15.0f}, COUNT,
+        chance);
+  }
+
+  void RaceScreen::ThrowSparks(const game::Bump& bump) {
+    constexpr int COUNT = 5;
+    constexpr float AWAY = 20.0f;
+    const math::Vector3 towards =
+        ToLocal(bump.toOther, cars.front().State().pose.orientation);
+    sparks.Throw(AWAY / bump.distance * towards, COUNT, chance);
+  }
+
+  void RaceScreen::StartRing(const math::Pose& pose) {
+    ring = pose;
+    ringAge = 0;
+  }
+
   void RaceScreen::Fall() {
+    // The car lies on the ground from the tick after it got below it.
+    constexpr float BELOW = -1.0f;
     Car& player = cars.front();
+    const math::Vector3 before = player.State().pose.position;
+    if (before.y < BELOW) {
+      StartRingOnGround(before);
+    }
     player.Fall();
+    const math::Vector3 place = player.State().pose.position;
+    if (place.y < 10.0f) {
+      smoke.Puff(place);
+    }
     looks.front().Fall(player);
+    KeepZoneAges();
     for (std::size_t car = 1; car < looks.size(); ++car) {
       looks.at(car).Stay();
     }
   }
 
+  void RaceScreen::StartRingOnGround(const math::Vector3& place) {
+    constexpr float HEIGHT = 5.0f;
+    StartRing({
+        .position =
+            {
+                .x = place.x,
+                .y = HEIGHT,
+                .z = place.z,
+            },
+    });
+  }
+
+  int RaceScreen::ZoneAge(std::size_t car) const {
+    const int age = cars.at(car).State().zone.age;
+    return car == 0 ? age + failureTicks : age;
+  }
+
+  void RaceScreen::KeepZoneAges() {
+    for (std::size_t car = 0; car < cars.size(); ++car) {
+      lastZoneAges.at(car) = ZoneAge(car);
+    }
+  }
+
   void RaceScreen::StandStill() {
+    KeepZoneAges();
     for (CarLook& look : looks) {
       look.Stay();
     }
@@ -553,6 +642,14 @@ namespace ace::game {
 
   int RaceScreen::Ticks() const {
     return ticks;
+  }
+
+  double RaceScreen::ScreenTime() const {
+    return ScreenTimeAt(clockTicks);
+  }
+
+  bool RaceScreen::TakesBack() const {
+    return phase == Phase::RACE || phase == Phase::PAUSE;
   }
 
   RaceScreen::Phase RaceScreen::CurrentPhase() const {
@@ -603,8 +700,14 @@ namespace ace::game {
     return isDeclining;
   }
 
-  std::optional<RaceScreen::Message> RaceScreen::MessageShown() const {
-    return message;
+  std::optional<RaceScreen::Message> RaceScreen::MessageShown(
+      float part) const {
+    std::optional<Message> shown = message;
+    if (shown && lastMessage && shown->word == lastMessage->word) {
+      shown->progress = lastMessage->progress +
+                        part * (shown->progress - lastMessage->progress);
+    }
+    return shown;
   }
 
   const std::vector<Car>& RaceScreen::Cars() const {
@@ -641,6 +744,53 @@ namespace ace::game {
 
   const std::vector<game::Bump>& RaceScreen::Bumps() const {
     return bumps;
+  }
+
+  std::optional<RaceScreen::ZoneShown> RaceScreen::ZoneOn(const Course& course,
+                                                          int car,
+                                                          float part) const {
+    if (car == 0 && ring) {
+      // The ring takes its place.
+      return std::nullopt;
+    }
+    const auto index = static_cast<std::size_t>(car);
+    const ZoneEffect& zone = cars.at(index).State().zone;
+    const bool isRamp = zone.kind == ZoneKind::RAMP;
+    float life = isRamp ? 50.0f : 24.0f;
+    if (isRamp && car == 0) {
+      life = course.zones.at(static_cast<std::size_t>(zone.ramp)).flight.ticks;
+    }
+    // Another zone, or the same one again, begins anew.
+    const int now = ZoneAge(index);
+    const int last = std::min(lastZoneAges.at(index), now);
+    const float age =
+        static_cast<float>(last) + part * static_cast<float>(now - last);
+    if (age >= life) {
+      return std::nullopt;
+    }
+    return ZoneShown{.kind = zone.kind, .progress = age / life};
+  }
+
+  std::optional<RaceScreen::RingShown> RaceScreen::RingAround(
+      float part) const {
+    constexpr float FIRST = 20.0f;
+    constexpr float LIFE = 50.0f;
+    const float age = TicksAt(ringAge, part);
+    if (!ring || age >= LIFE) {
+      return std::nullopt;
+    }
+    return RingShown{
+        .pose = *ring,
+        .progress = age < FIRST ? age / FIRST : (age - FIRST) / (LIFE - FIRST),
+    };
+  }
+
+  const Sparks& RaceScreen::SparksOff() const {
+    return sparks;
+  }
+
+  const Smoke& RaceScreen::SmokeOver() const {
+    return smoke;
   }
 
   const CourseDressing& RaceScreen::Dressing() const {

@@ -290,6 +290,8 @@ TEST_CASE("where more than one ending applies, the original's last wins") {
   if (expected) {
     CHECK(race.Screen().CurrentPhase() == Phase::FAILURE);
     CHECK(race.Screen().FailureOf() == *expected);
+    CHECK(race.Screen().RingAround(1.0f).has_value() ==
+          (expected != Failure::TIME_OUT));
   } else {
     CHECK(race.Screen().CurrentPhase() == Phase::RESULTS);
   }
@@ -320,6 +322,25 @@ TEST_CASE("a car that falls off goes on falling through the failure") {
   CHECK(race.Screen().PictureOf(last, 0.0f).machine ==
         race.Screen().PictureOf(last, 1.0f).machine);
   CHECK(WordOn(race.Screen()) == Word::COURSE_OUT);
+
+  // Where it comes down there is a ring, flat on the ground, and smoke.
+  CHECK(!race.Screen().RingAround(1.0f).has_value());
+  while (race.Screen().PlayersCar().State().pose.position.y > 0.0f) {
+    race.Tick();
+  }
+  race.Tick();
+  REQUIRE(race.Screen().CurrentPhase() == Phase::FAILURE);
+  const auto ring =
+      race.Screen().RingAround(1.0f).value_or(RaceScreen::RingShown{});
+  CHECK(ring.progress > 0.0f);
+  CHECK(ring.progress < 0.2f);
+  CHECK(ring.pose.position.y == 5.0f);
+  CHECK(ring.pose.position.x ==
+        race.Screen().PlayersCar().State().pose.position.x);
+  CHECK(!race.Screen().SmokeOver().Puffs().empty());
+  // Only once.
+  race.Hold({}, 60);
+  CHECK(!race.Screen().RingAround(1.0f).has_value());
 
   race.Through(Phase::FAILURE);
   CHECK(race.End() == Event::FAILED);
@@ -529,4 +550,140 @@ TEST_CASE("the others' machines are picked anew for every race") {
     isDifferent = isDifferent || other.Screen().MachineOf(car) != machine;
   }
   CHECK(isDifferent);
+}
+
+TEST_CASE("sparks fly where the player's machine hits something") {
+  const Course course = ace::tests::RingCourse();
+  Race race(course);
+  race.FlyBy();
+  REQUIRE(race.Screen().SparksOff().Flying().empty());
+  // Into the left wall.
+  for (int tick = 0; race.Screen().SparksOff().Flying().empty(); ++tick) {
+    REQUIRE(tick < 300);
+    race.Tick({Control::BUTTON, Control::LEFT});
+  }
+  const auto& sparks = race.Screen().SparksOff().Flying();
+  CHECK(sparks.size() % 4 == 0);
+  CHECK(sparks.front().before.x < 0.0f);
+  CHECK(!race.Screen().RingAround(1.0f).has_value());
+  CHECK(race.Screen().SmokeOver().Puffs().empty());
+}
+
+TEST_CASE("a machine without power has a ring around it, then smoke over it") {
+  const Course course = LongStraight();
+  Race race(course, {.power = 0.5f});
+  race.FlyBy();
+  // Bumped or scraping along a wall until nothing is left.
+  for (int tick = 0; race.Screen().CurrentPhase() == Phase::RACE; ++tick) {
+    REQUIRE(tick < 3000);
+    race.Tick({Control::BUTTON, Control::LEFT});
+  }
+  const RaceScreen& screen = race.Screen();
+  REQUIRE(screen.FailureOf() == Failure::POWER_DOWN);
+  REQUIRE(screen.RingAround(1.0f).has_value());
+  const auto progress = [&screen] {
+    return screen.RingAround(1.0f).value_or(RaceScreen::RingShown{}).progress;
+  };
+  // It grows twice: for 20 ticks, then for 30.
+  float last = progress();
+  int shrinks = 0;
+  int ticks = 1;
+  for (; screen.RingAround(1.0f).has_value(); ++ticks) {
+    shrinks += progress() < last ? 1 : 0;
+    last = progress();
+    race.Tick();
+  }
+  CHECK(shrinks == 1);
+  CHECK(std::abs(ticks - 50) <= 1);
+  CHECK(!screen.SmokeOver().Puffs().empty());
+}
+
+TEST_CASE(
+    "what a zone does to a machine shows for a while, and not in a pause") {
+  Course course = ace::tests::StraightCourse();
+  course.zones = {
+      {
+          .kind = ace::game::ZoneKind::BOOST,
+          .segment = 1,
+          .begin = 0.0f,
+          .end = 0.01f,
+          .left = 0.0f,
+          .right = 1.0f,
+      },
+  };
+  Race race(course);
+  race.FlyBy();
+  const RaceScreen& screen = race.Screen();
+  for (int tick = 0; !screen.ZoneOn(course, 0, 1.0f); ++tick) {
+    REQUIRE(tick < 1000);
+    race.Tick({Control::BUTTON});
+  }
+  const RaceScreen::ZoneShown now =
+      screen.ZoneOn(course, 0, 1.0f).value_or(RaceScreen::ZoneShown{});
+  CHECK(now.kind == ace::game::ZoneKind::BOOST);
+  CHECK(now.progress < 0.2f);
+  // Out of the zone, which is 100 units long.
+  race.Hold({Control::BUTTON}, 5);
+  const auto shown = [&](float part) {
+    return screen.ZoneOn(course, 0, part)
+        .value_or(RaceScreen::ZoneShown{})
+        .progress;
+  };
+  CHECK(shown(0.5f) < shown(1.0f));
+  // It stands still with the machine.
+  race.Press(Control::BACK);
+  REQUIRE(screen.CurrentPhase() == Phase::PAUSE);
+  CHECK(shown(0.0f) == shown(1.0f));
+  race.Press(Control::BACK);
+  int ticks = 0;
+  for (; screen.ZoneOn(course, 0, 1.0f); ++ticks) {
+    race.Tick({Control::BUTTON});
+  }
+  CHECK(ticks < 24);
+}
+
+TEST_CASE("what a zone does to a machine runs out in a failure too") {
+  Course course = ace::tests::StraightCourse();
+  course.baseTime = 2.0;
+  const auto fail = [&course] {
+    Race race(course);
+    race.FlyBy();
+    race.Through(Phase::RACE, {Control::BUTTON});
+    REQUIRE(race.Screen().FailureOf() == Failure::TIME_OUT);
+    return race;
+  };
+  // A pad just before where the time is out: the machine hardly moves there.
+  const ace::game::RoadPlace place = fail().Screen().PlayersCar().State().place;
+  REQUIRE(place.along > 0.02f);
+  course.zones = {
+      {
+          .kind = ace::game::ZoneKind::BOOST,
+          .segment = place.segment,
+          .begin = place.along - 0.001f,
+          .end = place.along - 0.0004f,
+          .left = 0.0f,
+          .right = 1.0f,
+      },
+  };
+  Race race = fail();
+  REQUIRE(race.Screen().ZoneOn(course, 0, 1.0f).has_value());
+  race.Hold({}, 24);
+  REQUIRE(race.Screen().CurrentPhase() == Phase::FAILURE);
+  CHECK(!race.Screen().ZoneOn(course, 0, 1.0f).has_value());
+}
+
+TEST_CASE("Back does something only in the race and in its pause") {
+  Course course = LongStraight();
+  course.baseTime = 1.0;
+  Race race(course);
+  CHECK(!race.Screen().TakesBack());
+  race.FlyBy();
+  CHECK(race.Screen().TakesBack());
+  race.Press(Control::BACK);
+  REQUIRE(race.Screen().CurrentPhase() == Phase::PAUSE);
+  CHECK(race.Screen().TakesBack());
+  race.Press(Control::BACK);
+  race.Through(Phase::RACE);
+  REQUIRE(race.Screen().CurrentPhase() == Phase::FAILURE);
+  CHECK(!race.Screen().TakesBack());
 }

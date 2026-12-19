@@ -177,6 +177,16 @@ namespace ace::game {
     return std::nullopt;
   }
 
+  std::optional<float> CourseDemoScreen::NameShown(float tickPart) const {
+    constexpr float FROM = 1100.0f;
+    constexpr float TO = 1450.0f;
+    const float time = TicksAt(partTicks, tickPart) * SCREEN_TIME_PER_TICK;
+    if (shown != Part::FLIGHT || time < FROM || time >= TO) {
+      return std::nullopt;
+    }
+    return (time - FROM) / (TO - FROM);
+  }
+
   const Motion& CourseDemoScreen::Camera() const {
     return camera;
   }

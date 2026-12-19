@@ -127,6 +127,8 @@ namespace ace::assets::extractor {
             {.key = Text::SAVE_QUESTION, .address = 0x44D1D0},
             {.key = Text::TRIAL_END_LINE_1, .address = 0x44D0E8},
             {.key = Text::TRIAL_END_LINE_2, .address = 0x44D0C8},
+            {.key = Text::START_LOADING, .address = 0x44D410},
+            {.key = Text::START_WAIT, .address = 0x44D400},
         },
     };
 

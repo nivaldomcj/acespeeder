@@ -1,6 +1,8 @@
 #include "render/Renderer.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <string_view>
@@ -43,6 +45,17 @@ namespace ace::render {
     struct LookUniforms {
       Float4 fogColor;
       Float4 fogAndShading;
+    };
+
+    // What Flat.vert.hlsl calls Place and Flat.frag.hlsl calls Look.
+    struct FlatPlaceUniforms {
+      Float4 to;
+      Float4 from;
+      Float4 lean;
+    };
+    struct FlatLookUniforms {
+      Float4 tint;
+      Float4 bounds;
     };
 
     Float4 With(const math::Vector3& vector, float fourth = 0.0f) {
@@ -252,24 +265,56 @@ namespace ace::render {
     });
   }
 
-  Texture::Texture(const Gpu& gpu, const assets::Picture& picture) {
+  Texture::Texture(const Gpu& gpu, const assets::Picture& picture)
+      : width(static_cast<float>(picture.width)),
+        height(static_cast<float>(picture.height)) {
     SDL_GPUDevice* const device = gpu.Device();
-    const auto width = static_cast<std::uint32_t>(picture.width);
-    const auto height = static_cast<std::uint32_t>(picture.height);
+    const auto wide = static_cast<std::uint32_t>(picture.width);
+    const auto high = static_cast<std::uint32_t>(picture.height);
     texture = MakeTexture(device, PICTURE_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER,
-                          width, height);
+                          wide, high);
     const GpuTransferBuffer upload =
         Upload(device, std::as_bytes(std::span(picture.pixels)));
     Copy(device, [&](SDL_GPUCopyPass* pass) {
       const SDL_GPUTextureTransferInfo from{.transfer_buffer = upload.get()};
       const SDL_GPUTextureRegion to{
           .texture = texture.get(),
-          .w = width,
-          .h = height,
+          .w = wide,
+          .h = high,
           .d = 1,
       };
       SDL_UploadToGPUTexture(pass, &from, &to, false);
     });
+  }
+
+  float Texture::Width() const {
+    return width;
+  }
+
+  float Texture::Height() const {
+    return height;
+  }
+
+  Area AreaOf(std::optional<float> aspect, std::uint32_t width,
+              std::uint32_t height) {
+    Area area{.width = width, .height = height};
+    if (!aspect) {
+      return area;
+    }
+    const auto wide = static_cast<float>(width);
+    const auto high = static_cast<float>(height);
+    // Never less than a pixel, however thin the window is.
+    const auto whole = [](float length) {
+      return std::max(static_cast<std::uint32_t>(std::lround(length)), 1U);
+    };
+    if (wide > high * *aspect) {
+      area.width = std::min(whole(high * *aspect), width);
+    } else {
+      area.height = std::min(whole(wide / *aspect), height);
+    }
+    area.left = (width - area.width) / 2;
+    area.top = (height - area.height) / 2;
+    return area;
   }
 
   Renderer::Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat)
@@ -289,6 +334,8 @@ namespace ace::render {
     covering = pipeline(Blend::COVER, false);
     adding = pipeline(Blend::ADD, false);
     wires = pipeline(Blend::COVER, true);
+    flatCovering = MakeFlatPipeline(Blend::COVER);
+    flatAdding = MakeFlatPipeline(Blend::ADD);
 
     // As the original asks of Direct3D: smooth, and no smaller copies of a
     // texture for far away. Textures repeat past their edges.
@@ -390,6 +437,48 @@ namespace ace::render {
         "SDL_CreateGPUGraphicsPipeline");
   }
 
+  GpuPipeline Renderer::MakeFlatPipeline(Blend blend) const {
+    const GpuShader vertexShader =
+        MakeShader(device, {.metal = FLAT_VERT_MSL, .vulkan = FLAT_VERT_SPIRV},
+                   SDL_GPU_SHADERSTAGE_VERTEX, 0);
+    const GpuShader fragmentShader =
+        MakeShader(device, {.metal = FLAT_FRAG_MSL, .vulkan = FLAT_FRAG_SPIRV},
+                   SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+    const SDL_GPUColorTargetDescription target{
+        .format = colorFormat,
+        .blend_state =
+            {
+                .src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+                .dst_color_blendfactor =
+                    blend == Blend::ADD
+                        ? SDL_GPU_BLENDFACTOR_ONE
+                        : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+                .color_blend_op = SDL_GPU_BLENDOP_ADD,
+                .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
+                .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+                .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+                .enable_blend = true,
+            },
+    };
+    // Flat pictures neither look at what is near or far nor hide anything
+    // that comes after them.
+    const SDL_GPUGraphicsPipelineCreateInfo info{
+        .vertex_shader = vertexShader.get(),
+        .fragment_shader = fragmentShader.get(),
+        .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+        .target_info =
+            {
+                .color_target_descriptions = &target,
+                .num_color_targets = 1,
+                .depth_stencil_format = DEPTH_FORMAT,
+                .has_depth_stencil_target = true,
+            },
+    };
+    return Checked(
+        GpuPipeline(SDL_CreateGPUGraphicsPipeline(device, &info), {device}),
+        "SDL_CreateGPUGraphicsPipeline");
+  }
+
   void Renderer::Draw(const Scene& scene, SDL_GPUCommandBuffer* commands,
                       SDL_GPUTexture* target, std::uint32_t width,
                       std::uint32_t height) {
@@ -400,13 +489,16 @@ namespace ace::render {
       depthWidth = width;
       depthHeight = height;
     }
+    const Area area = AreaOf(scene.aspect, width, height);
+    const bool isWhole = area == Area{.width = width, .height = height};
+    const Color around = isWhole ? scene.background : Color{};
     const SDL_GPUColorTargetInfo colorTarget{
         .texture = target,
         .clear_color =
             {
-                .r = scene.background.red,
-                .g = scene.background.green,
-                .b = scene.background.blue,
+                .r = around.red,
+                .g = around.green,
+                .b = around.blue,
                 .a = 1.0f,
             },
         .load_op = SDL_GPU_LOADOP_CLEAR,
@@ -422,8 +514,37 @@ namespace ace::render {
     };
     SDL_GPURenderPass* const pass =
         SDL_BeginGPURenderPass(commands, &colorTarget, 1, &depthTarget);
-    const float aspect = static_cast<float>(width) / static_cast<float>(height);
+    const SDL_GPUViewport viewport{
+        .x = static_cast<float>(area.left),
+        .y = static_cast<float>(area.top),
+        .w = static_cast<float>(area.width),
+        .h = static_cast<float>(area.height),
+        .max_depth = 1.0f,
+    };
+    const SDL_Rect inside{
+        .x = static_cast<int>(area.left),
+        .y = static_cast<int>(area.top),
+        .w = static_cast<int>(area.width),
+        .h = static_cast<int>(area.height),
+    };
+    SDL_SetGPUViewport(pass, &viewport);
+    SDL_SetGPUScissor(pass, &inside);
+    if (!isWhole) {
+      DrawFlat(
+          {
+              .to = {.right = SCREEN_WIDTH, .bottom = SCREEN_HEIGHT},
+              .tint = scene.background,
+          },
+          commands, pass);
+    }
+    const float aspect = viewport.w / viewport.h;
     for (const SceneItem& item : scene.items) {
+      DrawItem(item, scene, aspect, commands, pass);
+    }
+    for (const FlatItem& item : scene.flats) {
+      DrawFlat(item, commands, pass);
+    }
+    for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, aspect, commands, pass);
     }
     SDL_EndGPURenderPass(pass);
@@ -475,6 +596,54 @@ namespace ace::render {
     };
     SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
     SDL_DrawGPUPrimitives(pass, item.mesh->cornerCount, 1, 0, 0);
+  }
+
+  void Renderer::DrawFlat(const FlatItem& item, SDL_GPUCommandBuffer* commands,
+                          SDL_GPURenderPass* pass) {
+    const Texture& texture = item.texture == nullptr ? white : *item.texture;
+    const Rectangle from =
+        item.texture == nullptr
+            ? Rectangle{.right = texture.width, .bottom = texture.height}
+            : item.from;
+    const FlatPlaceUniforms place{
+        .to =
+            {
+                item.to.left / SCREEN_WIDTH * 2.0f - 1.0f,
+                1.0f - item.to.top / SCREEN_HEIGHT * 2.0f,
+                item.to.right / SCREEN_WIDTH * 2.0f - 1.0f,
+                1.0f - item.to.bottom / SCREEN_HEIGHT * 2.0f,
+            },
+        .from =
+            {
+                from.left / texture.width,
+                from.top / texture.height,
+                from.right / texture.width,
+                from.bottom / texture.height,
+            },
+        .lean = {item.lean / SCREEN_WIDTH * 2.0f},
+    };
+    // From the middle of its first pixel to the middle of its last.
+    const FlatLookUniforms look{
+        .tint = With(item.tint),
+        .bounds =
+            {
+                (from.left + 0.5f) / texture.width,
+                (from.top + 0.5f) / texture.height,
+                (from.right - 0.5f) / texture.width,
+                (from.bottom - 0.5f) / texture.height,
+            },
+    };
+    SDL_PushGPUVertexUniformData(commands, 0, &place, sizeof place);
+    SDL_PushGPUFragmentUniformData(commands, 0, &look, sizeof look);
+    const GpuPipeline& pipeline =
+        item.blend == Blend::ADD ? flatAdding : flatCovering;
+    SDL_BindGPUGraphicsPipeline(pass, pipeline.get());
+    const SDL_GPUTextureSamplerBinding binding{
+        .texture = texture.texture.get(),
+        .sampler = sampler.get(),
+    };
+    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+    SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
   }
 
   void Renderer::DrawTo(const GpuWindow& window, const Scene& scene) {

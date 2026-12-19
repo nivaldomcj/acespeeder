@@ -106,12 +106,50 @@ namespace ace::render {
     math::Vector3 direction{.z = 1.0f};
   };
 
+  // Flat pictures are placed as on the original's screen, which is so many
+  // units wide and high whatever the real one is.
+  constexpr float SCREEN_WIDTH = 640.0f;
+  constexpr float SCREEN_HEIGHT = 480.0f;
+
+  struct Rectangle {
+    float left = 0.0f;
+    float top = 0.0f;
+    float right = 0.0f;
+    float bottom = 0.0f;
+
+    bool operator==(const Rectangle&) const = default;
+  };
+
+  // A part of a picture, flat on the screen.
+  struct FlatItem {
+    // None for a plain color.
+    const Texture* texture = nullptr;
+    // In the picture's own pixels.
+    Rectangle from;
+    // In the screen's units.
+    Rectangle to;
+    // Multiplies the picture's colors.
+    Color tint = WHITE;
+    Blend blend = Blend::COVER;
+    // How much farther right its top is than its bottom, in units.
+    float lean = 0.0f;
+
+    bool operator==(const FlatItem&) const = default;
+  };
+
   // One picture's worth: what there is, drawn in this order.
   struct Scene {
     Camera camera;
     Light light;
     Color background;
     std::vector<SceneItem> items;
+    // Over all of those, and then what stands in front of these again.
+    std::vector<FlatItem> flats;
+    std::vector<SceneItem> front;
+    // How many times wider than high the picture is. It is as large as it
+    // can be and in the middle, with black around it. None: it fills what
+    // it is drawn into.
+    std::optional<float> aspect;
   };
 
 }  // namespace ace::render

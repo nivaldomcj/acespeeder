@@ -122,9 +122,11 @@ namespace ace::assets {
     SAVE_QUESTION,
     TRIAL_END_LINE_1,
     TRIAL_END_LINE_2,
+    START_LOADING,
+    START_WAIT,
   };
 
-  constexpr std::size_t TEXT_COUNT = 108;
+  constexpr std::size_t TEXT_COUNT = 110;
 
   // Every text of the game.
   class GameText {

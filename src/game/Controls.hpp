@@ -38,7 +38,11 @@ namespace ace::game {
     }
 
     void Add(Control control) {
-      bits.set(static_cast<std::size_t>(control));
+      Set(control, true);
+    }
+
+    void Set(Control control, bool isHeld) {
+      bits.set(static_cast<std::size_t>(control), isHeld);
     }
 
     void Add(const ControlSet& others) {

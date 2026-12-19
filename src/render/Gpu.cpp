@@ -37,10 +37,12 @@ namespace ace::render {
     SDL_ReleaseWindowFromGPUDevice(device, handle);
   }
 
-  GpuWindow::GpuWindow(const Gpu& gpu, const char* title, int width, int height)
+  GpuWindow::GpuWindow(const Gpu& gpu, const char* title, int width, int height,
+                       bool isFullscreen)
       : window(SDL_CreateWindow(
             title, width, height,
-            SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)) {
+            SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+                (isFullscreen ? SDL_WINDOW_FULLSCREEN : 0))) {
     if (!window) {
       throw RenderError("SDL_CreateWindow");
     }

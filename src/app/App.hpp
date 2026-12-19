@@ -1,13 +1,17 @@
 #pragma once
 
 #include "app/ScreenPictures.hpp"
+#include "app/StartMessage.hpp"
+#include "app/WindowMode.hpp"
 #include "assets/DataFolder.hpp"
+#include "assets/GameText.hpp"
 #include "assets/ReplayFolders.hpp"
 #include "game/Course.hpp"
 #include "game/Game.hpp"
 #include "game/GameRunner.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/Replay.hpp"
+#include "platform/Gamepads.hpp"
 #include "platform/Keyboard.hpp"
 #include "render/Gpu.hpp"
 #include "render/Renderer.hpp"
@@ -16,14 +20,14 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
-#include <string>
 
 namespace ace::app {
 
   // The running application: the game, its window, the GPU device that draws
-  // into it, the keyboard and the clock that drives the game's ticks. SDL
-  // calls it through the callbacks in Main.cpp.
+  // into it, the keyboard, the gamepads and the clock that drives the game's
+  // ticks. SDL calls it through the callbacks in Main.cpp.
   class App {
   public:
     // Opens the game's data, the window and the GPU device. Throws, with a
@@ -37,6 +41,13 @@ namespace ace::app {
     SDL_AppResult Iterate();
 
   private:
+    // Shows the start message, loads everything behind it and, when it has
+    // been there long enough, goes on to the game.
+    void ShowStart();
+    // Whether the window can't be seen at all.
+    [[nodiscard]] bool IsHidden() const;
+    // Into fullscreen or out of it, as the window has just gone.
+    void KeepWindowMode(bool isFullscreen);
     // Reads a course the game needs and readies its pictures.
     game::Course LoadCourse(const game::CourseNumber& number);
     // Reads a replay the game needs, or says in the log why it can't.
@@ -48,33 +59,40 @@ namespace ace::app {
     void KeepSave();
     // Writes the race the player has just chosen to keep.
     void KeepReplay();
-    void Draw();
+    void Draw(const render::Scene& scene);
 
     assets::DataFolder data;
+    assets::GameText texts;
     // The player's own folder. None when the system has none: the game goes
     // on without keeping anything.
     std::optional<std::filesystem::path> saveFolder;
     // None also when the save in it can't be read.
     std::optional<std::filesystem::path> saveFile;
     assets::ReplayFolders replays;
+    WindowMode windowMode;
+    game::Game game;
 
     // Destroyed in reverse order.
     render::Gpu gpu;
     render::GpuWindow window;
     render::Renderer renderer;
-    ScreenPictures pictures;
+    // None once the game has started, and when the message came.
+    std::optional<StartMessage> startMessage;
+    std::optional<std::uint64_t> startedNs;
+    // None until everything is loaded.
+    std::unique_ptr<ScreenPictures> pictures;
 
-    game::Game game;
     int savedCount = 0;
     int keptReplayCount = 0;
     platform::Keyboard keyboard;
+    platform::Gamepads gamepads;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;
-    // What the window's title says after the game's name.
-    std::string screenName;
     // Set while iOS has the app inactive or in the background: no GPU work
     // is allowed then, and that time is not game time.
     bool inBackground = false;
+    // Nor is the time while the window can't be seen.
+    bool wasHidden = false;
   };
 
 }  // namespace ace::app

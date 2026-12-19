@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Course.hpp"
+#include "game/SaveData.hpp"
 #include "render/CourseMesh.hpp"
 #include "render/ModelCache.hpp"
 #include "render/Renderer.hpp"
@@ -19,7 +20,8 @@ namespace ace::render {
   public:
     DrawnCourse(const Gpu& gpu, const game::Course& course, ModelCache& models,
                 std::vector<Searchlight> searchlights = {},
-                std::span<const TintedStretch> tinted = {});
+                std::span<const TintedStretch> tinted = {},
+                const game::Detail& detail = {});
 
     // Makes a scene of what there is around a viewer. ticks is how long the
     // course has been shown. The camera's place and direction are the
@@ -59,6 +61,7 @@ namespace ace::render {
     ModelCache* models;
     game::Course course;
     std::vector<Searchlight> searchlights;
+    game::Detail detail;
     Light light;
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;

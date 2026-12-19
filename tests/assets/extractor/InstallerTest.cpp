@@ -106,14 +106,20 @@ TEST_CASE("the texts are the ones the original draws") {
     CAPTURE(text);
     CHECK(ours.find("=" + text + "\n") != std::string::npos);
   }
-  // And nothing else, but for the 14 formats the game puts numbers into.
+  // And nothing else, but for the 14 formats the game puts numbers into and
+  // the two lines at the start, which it draws onto the window itself.
   std::istringstream lines(ours);
   int formats = 0;
+  int atStart = 0;
   for (std::string line; std::getline(lines, line);) {
     if (line.starts_with('#')) {
       continue;
     }
     CAPTURE(line);
+    if (line.starts_with("START_")) {
+      ++atStart;
+      continue;
+    }
     const std::string text = line.substr(line.find('=') + 1);
     if (text.find('%') != std::string::npos) {
       ++formats;
@@ -122,6 +128,7 @@ TEST_CASE("the texts are the ones the original draws") {
     }
   }
   CHECK(formats == 14);
+  CHECK(atStart == 2);
 }
 
 TEST_CASE("the font package holds the font and its license") {

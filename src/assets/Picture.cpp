@@ -54,4 +54,17 @@ namespace ace::assets {
     return picture;
   }
 
+  Picture WithoutBlack(Picture picture) {
+    for (std::size_t at = 0; at < picture.pixels.size();
+         at += Picture::BYTES_PER_PIXEL) {
+      const bool isBlack = picture.pixels.at(at) == 0 &&
+                           picture.pixels.at(at + 1) == 0 &&
+                           picture.pixels.at(at + 2) == 0;
+      if (isBlack) {
+        picture.pixels.at(at + 3) = 0;
+      }
+    }
+    return picture;
+  }
+
 }  // namespace ace::assets

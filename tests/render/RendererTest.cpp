@@ -366,3 +366,101 @@ TEST_CASE("a look can color a mesh and move its texture") {
   item.look.moveU = 0.75f;
   CHECK(Near(PixelAt(renderer.Draw(SceneOf({item}), SIZE, SIZE), 32, 32), {}));
 }
+
+TEST_CASE("a picture keeps its shape in the middle of what it is drawn into") {
+  using ace::render::Area;
+  using ace::render::AreaOf;
+  constexpr float SHAPE = 4.0f / 3.0f;
+  CHECK(AreaOf(SHAPE, 640, 480) == Area{.width = 640, .height = 480});
+  CHECK(AreaOf(SHAPE, 1920, 1080) ==
+        Area{.left = 240, .width = 1440, .height = 1080});
+  CHECK(AreaOf(SHAPE, 600, 800) ==
+        Area{.top = 175, .width = 600, .height = 450});
+  CHECK(AreaOf(std::nullopt, 600, 800) == Area{.width = 600, .height = 800});
+  CHECK(AreaOf(SHAPE, 1, 1) == Area{.width = 1, .height = 1});
+}
+
+TEST_CASE("flat pictures lie over the scene, and more can stand before them") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  // A sheet of two cells, four by four pixels each: red with a black middle,
+  // and green.
+  Picture sheet{.width = 8, .height = 4};
+  for (std::size_t y = 0; y < 4; ++y) {
+    for (std::size_t x = 0; x < 8; ++x) {
+      const bool isHole = (x == 1 || x == 2) && (y == 1 || y == 2);
+      const std::uint8_t red = x < 4 && !isHole ? 255 : 0;
+      const std::uint8_t green = x < 4 ? 0 : 255;
+      for (const std::uint8_t value : {red, green, std::uint8_t{0}}) {
+        sheet.pixels.push_back(value);
+      }
+      sheet.pixels.push_back(255);
+    }
+  }
+  const Texture texture(gpu.Get(), ace::assets::WithoutBlack(sheet));
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  // The square fills the middle, from pixel 16 to 48. The first cell covers
+  // the left half of the screen, one pixel of it 8 by 16.
+  Scene scene = SceneOf({At(mesh, 10.0f)});
+  scene.background = {.blue = 1.0f};
+  scene.flats.push_back({
+      .texture = &texture,
+      .from = {.right = 4.0f, .bottom = 4.0f},
+      .to = {.right = 320.0f, .bottom = 480.0f},
+      .tint = {.red = 0.5f, .green = 1.0f, .blue = 1.0f},
+  });
+  Picture picture = renderer.Draw(scene, SIZE, SIZE);
+  CHECK(Near(PixelAt(picture, 2, 4), {.red = 0.5f}));
+  // Nothing of the green cell beside it.
+  CHECK(Near(PixelAt(picture, 31, 4), {.red = 0.5f}));
+  // Through the hole, the background and the square.
+  CHECK(Near(PixelAt(picture, 12, 32), {.blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 18, 32), ORANGE));
+  CHECK(Near(PixelAt(picture, 40, 32), ORANGE));
+
+  // In front of the flat picture; behind the square it stays hidden.
+  const Mesh green(gpu.Get(), Square({.green = 1.0f}));
+  scene.front = {At(green, 5.0f)};
+  scene.camera.halfHeight = 0.4f;
+  CHECK(
+      Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 20, 18), {.green = 1.0f}));
+  scene.front = {At(green, 20.0f)};
+  CHECK(Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 33, 33), ORANGE));
+}
+
+TEST_CASE("beside a picture with a shape of its own it is black") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  Scene scene = SceneOf({At(mesh, 10.0f)});
+  scene.background = {.blue = 1.0f};
+  scene.aspect = 1.0f;
+  const Picture picture = renderer.Draw(scene, SIZE * 2, SIZE);
+  CHECK(Near(PixelAt(picture, 31, 32), {}));
+  CHECK(Near(PixelAt(picture, 33, 32), {.blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 64, 32), ORANGE));
+  CHECK(Near(PixelAt(picture, 94, 32), {.blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 97, 32), {}));
+  // Something too near to fit stays within the picture.
+  scene.items = {At(mesh, 1.5f)};
+  CHECK(Near(PixelAt(renderer.Draw(scene, SIZE * 2, SIZE), 31, 32), {}));
+}
+
+TEST_CASE("a flat picture can add its light, and lean") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  Scene scene{.background = {.blue = 1.0f}};
+  // The left half, whose top is farther right by a quarter of the screen.
+  scene.flats.push_back({
+      .to = {.right = 320.0f, .bottom = 480.0f},
+      .tint = {.red = 0.5f},
+      .blend = Blend::ADD,
+      .lean = 160.0f,
+  });
+  const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+  CHECK(Near(PixelAt(picture, 24, 32), {.red = 0.5f, .blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 4, 4), {.blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 44, 4), {.red = 0.5f, .blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 4, 60), {.red = 0.5f, .blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 44, 60), {.blue = 1.0f}));
+}

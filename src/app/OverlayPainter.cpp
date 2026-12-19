@@ -1,0 +1,63 @@
+#include "app/OverlayPainter.hpp"
+
+#include "assets/Files.hpp"
+#include "assets/Picture.hpp"
+
+#include <array>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace ace::app {
+
+  namespace {
+
+    // By Sheet. Original: 0x419d70 for most of them.
+    constexpr std::array<std::string_view, SHEETS> FILES{
+        "number2.bmp", "number3.bmp", "kigo.bmp", "inf.bmp",  "left.bmp",
+        "power.bmp",   "menu.bmp",    "ace.bmp",  "info.bmp", "remix.bmp",
+    };
+
+    bool Shines(Sheet sheet) {
+      return sheet == Sheet::NAME || sheet == Sheet::WORDS ||
+             sheet == Sheet::BARS;
+    }
+
+  }  // namespace
+
+  OverlayPainter::OverlayPainter(const render::Gpu& gpu,
+                                 const std::filesystem::path& textures,
+                                 render::Font font)
+      : writer(gpu, std::move(font)) {
+    sheets.reserve(FILES.size());
+    for (const std::string_view file : FILES) {
+      sheets.emplace_back(gpu, assets::WithoutBlack(assets::ReadPicture(
+                                   assets::ReadFile(textures / file), file)));
+    }
+  }
+
+  void OverlayPainter::SetScale(float scale) {
+    writer.SetScale(scale);
+  }
+
+  void OverlayPainter::Add(std::vector<render::FlatItem>& flats,
+                           const Overlay& overlay) {
+    for (const SheetPart& part : overlay.pictures) {
+      const float light = part.brightness;
+      flats.push_back({
+          .texture = &sheets.at(static_cast<std::size_t>(part.sheet)),
+          .from = part.from,
+          .to = part.to,
+          .tint = {.red = light, .green = light, .blue = light},
+          .blend =
+              Shines(part.sheet) ? render::Blend::ADD : render::Blend::COVER,
+          .lean = part.lean,
+      });
+    }
+    for (const render::TextLine& line : overlay.lines) {
+      writer.Add(flats, line);
+    }
+  }
+
+}  // namespace ace::app

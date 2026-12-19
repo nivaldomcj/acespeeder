@@ -34,7 +34,9 @@ namespace ace::render {
   // A window the graphics processor draws into. The Gpu must outlive it.
   class GpuWindow {
   public:
-    GpuWindow(const Gpu& gpu, const char* title, int width, int height);
+    // The size is the window's when it is not in fullscreen.
+    GpuWindow(const Gpu& gpu, const char* title, int width, int height,
+              bool isFullscreen = false);
 
     [[nodiscard]] SDL_Window* Handle() const;
     [[nodiscard]] SDL_GPUTextureFormat ColorFormat() const;

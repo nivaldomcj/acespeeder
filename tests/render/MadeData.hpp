@@ -1,7 +1,10 @@
 #pragma once
 
+#include "MadeBitmap.hpp"
+#include "MadeTexts.hpp"
 #include "PlayerFiles.hpp"
 #include "assets/Files.hpp"
+#include "assets/GameText.hpp"
 
 #include <filesystem>
 #include <string>
@@ -44,15 +47,22 @@ Mesh {
 }
 )";
 
-  // A data folder with a made-up triangle for every model asked for.
+  // A data folder with a made-up triangle for every model asked for, a small
+  // picture for every one of these, and texts of our own.
   class MadeData {
   public:
-    explicit MadeData(const std::vector<std::string>& models) {
+    explicit MadeData(const std::vector<std::string>& models,
+                      const std::vector<std::string>& pictures = {}) {
       std::filesystem::create_directories(folder.Path() / "models");
       std::filesystem::create_directories(folder.Path() / "textures");
       for (const std::string& model : models) {
         assets::WriteFile(folder.Path() / "models" / model, MADE_MODEL);
       }
+      for (const std::string& picture : pictures) {
+        assets::WriteFile(folder.Path() / "textures" / picture, SmallBitmap());
+      }
+      assets::WriteFile(folder.Path() / "texts.txt",
+                        assets::GameText(MadeTexts()).Write());
     }
 
     [[nodiscard]] const std::filesystem::path& Path() const {

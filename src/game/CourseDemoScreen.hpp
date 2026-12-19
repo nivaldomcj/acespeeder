@@ -51,6 +51,9 @@ namespace ace::game {
     // next, that is still the first one.
     [[nodiscard]] Part ShownPart() const;
     [[nodiscard]] std::optional<Credit> CreditShown() const;
+    // The game's name, which shines at the end of the flight: how far along
+    // it is, from 0 to 1, part of the way to the last tick.
+    [[nodiscard]] std::optional<float> NameShown(float tickPart) const;
     [[nodiscard]] const Motion& Camera() const;
     [[nodiscard]] const Car& PlayersCar() const;
     // The start sign is here from the moment it turns; before, it stands

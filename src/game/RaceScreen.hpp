@@ -10,10 +10,13 @@
 #include "game/Fingerprint.hpp"
 #include "game/Grid.hpp"
 #include "game/Motion.hpp"
+#include "game/Particles.hpp"
 #include "game/RaceCamera.hpp"
 #include "game/RaceClock.hpp"
 #include "game/RaceSetup.hpp"
+#include "game/Random.hpp"
 #include "game/Replay.hpp"
+#include "game/Walls.hpp"
 
 #include <array>
 #include <cstdint>
@@ -128,6 +131,20 @@ namespace ace::game {
       QUIT,
     };
 
+    // What a zone of the road does to a machine, as it shows: how far along
+    // it is, from 0 to 1.
+    struct ZoneShown {
+      ZoneKind kind = ZoneKind::BOOST;
+      float progress = 0.0f;
+    };
+
+    // The ring around a machine that has lost its power, or has fallen to
+    // the ground. It grows twice: how far along it is, from 0 to 1.
+    struct RingShown {
+      math::Pose pose;
+      float progress = 0.0f;
+    };
+
     // The word a failure shows.
     static Word WordOf(Failure failure);
 
@@ -141,7 +158,12 @@ namespace ace::game {
 
     // Since the screen started.
     [[nodiscard]] int Ticks() const;
+    // The screen's own clock, which starts again with most phases.
+    // Original: 0x455250.
+    [[nodiscard]] double ScreenTime() const;
     [[nodiscard]] Phase CurrentPhase() const;
+    // Whether Back does something: it pauses the race, or ends the pause.
+    [[nodiscard]] bool TakesBack() const;
     [[nodiscard]] bool IsFlyingBy() const;
     // Valid in a failure.
     [[nodiscard]] Failure FailureOf() const;
@@ -160,7 +182,8 @@ namespace ace::game {
     // Save.
     [[nodiscard]] bool IsLeaving() const;
     [[nodiscard]] bool IsDeclining() const;
-    [[nodiscard]] std::optional<Message> MessageShown() const;
+    // Part of the way (0 to 1) from the last tick but one to the last.
+    [[nodiscard]] std::optional<Message> MessageShown(float part = 1.0f) const;
 
     // The player's first.
     [[nodiscard]] const std::vector<Car>& Cars() const;
@@ -176,8 +199,14 @@ namespace ace::game {
     // shows, from 0.
     [[nodiscard]] CarPicture PictureOf(int car, float part) const;
     [[nodiscard]] int MachineOf(int car) const;
-    // Those of the last tick, for the crash's sound and sparks.
+    // Those of the last tick, for the crash's sound.
     [[nodiscard]] const std::vector<game::Bump>& Bumps() const;
+    [[nodiscard]] std::optional<ZoneShown> ZoneOn(const Course& course, int car,
+                                                  float part) const;
+    [[nodiscard]] std::optional<RingShown> RingAround(float part) const;
+    // The player's machine's.
+    [[nodiscard]] const Sparks& SparksOff() const;
+    [[nodiscard]] const Smoke& SmokeOver() const;
     [[nodiscard]] const CourseDressing& Dressing() const;
     void AddTo(Fingerprint& fingerprint) const;
 
@@ -205,6 +234,17 @@ namespace ace::game {
     void AdvanceCars(const Course& course, const CarInput& input);
     // The others that bump into the player's car.
     void BumpPlayer(const Course& course);
+    // Where the player's car hit a wall or another car: towards that, in the
+    // car's own directions.
+    void ThrowSparks(const Course& course, WallHit hit);
+    void ThrowSparks(const game::Bump& bump);
+    void StartRing(const math::Pose& pose);
+    void StartRingOnGround(const math::Vector3& place);
+    // For how long what a zone did to a car shows: on the player's it goes on
+    // through a failure, in which the cars themselves stand still.
+    [[nodiscard]] int ZoneAge(std::size_t car) const;
+    // Before the cars move, or when they don't.
+    void KeepZoneAges();
     // The player's car falls; the others stand still.
     void Fall();
     // No car moves in this tick.
@@ -243,8 +283,9 @@ namespace ace::game {
     // The original keeps both in param_1[0x20].
     bool isLeaving = false;
     bool isDeclining = false;
-    // What the last tick put on the screen.
+    // What the last tick put on the screen, and the one before.
     std::optional<Message> message;
+    std::optional<Message> lastMessage;
     std::vector<Car> cars;
     std::vector<CarLook> looks;
     // What each shows: the player's chosen one, the others' picked at
@@ -252,8 +293,16 @@ namespace ace::game {
     std::array<int, CARS> machines{};
     RaceCamera camera;
     Doors doors;
-    // Only shows: the game goes on without it.
+    // What follows only shows: the game goes on without it.
     std::vector<game::Bump> bumps;
+    // Each car's ZoneAge before the last tick.
+    std::array<int, CARS> lastZoneAges{};
+    std::optional<math::Pose> ring;
+    int ringAge = 0;
+    int failureTicks = 0;
+    Sparks sparks;
+    Smoke smoke;
+    Random chance;
     CourseDressing dressing;
   };
 

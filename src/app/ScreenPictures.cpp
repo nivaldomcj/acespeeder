@@ -67,14 +67,29 @@ namespace ace::app {
       return sign == props.end() ? std::nullopt : std::optional(sign->pose);
     }
 
-    // Rounded up: 0 only when nothing is left.
-    int SecondsIn(int ticks) {
-      return static_cast<int>(
-          std::ceil(static_cast<float>(ticks) / game::TICKS_PER_SECOND));
-    }
-
     render::Placement PlacementOf(const math::Pose& pose) {
       return {.position = pose.position, .orientation = pose.orientation};
+    }
+
+    // What a boost pad, a jump or a ramp does to a machine.
+    void AddZone(render::Scene& scene, render::ModelCache& models,
+                 const std::optional<RaceScreen::ZoneShown>& zone,
+                 const render::Placement& machine, float ticks) {
+      if (!zone) {
+        return;
+      }
+      const auto effect = [&] {
+        switch (zone->kind) {
+          case game::ZoneKind::BOOST:
+            return render::Effect::SPEED;
+          case game::ZoneKind::JUMP:
+            return render::Effect::JUMP;
+          case game::ZoneKind::RAMP:
+            return render::Effect::RAMP;
+        }
+      };
+      AddEffect(scene.items, models, effect(), machine, zone->progress, ticks,
+                render::RaceFog());
     }
 
     // The others, after the player's machine, as the original draws them:
@@ -82,251 +97,34 @@ namespace ace::app {
     // Which ones is decided for each tick, from where they and the camera
     // are, not where they are drawn. Original: 0x413aeb, in Race_Draw.
     void AddRivals(render::Scene& scene, render::ModelCache& models,
-                   const RaceScreen& race, float part, float ticks) {
+                   const RaceScreen& race, const game::Course& course,
+                   float part, float ticks) {
       constexpr float FARTHEST = 4000.0f;
       const math::Vector3& camera = race.Camera().Now().position;
       for (int car = 1; car < game::CARS; ++car) {
         const math::Vector3& place =
             race.Cars().at(static_cast<std::size_t>(car)).State().pose.position;
         if (Length(place - camera) < FARTHEST) {
-          AddMachine(scene.items, models, race.MachineOf(car) + 1,
-                     PlacementOf(race.PictureOf(car, part).machine),
+          const render::Placement machine =
+              PlacementOf(race.PictureOf(car, part).machine);
+          AddMachine(scene.items, models, race.MachineOf(car) + 1, machine,
                      std::nullopt, 1.0f, ticks);
+          AddZone(scene, models, race.ZoneOn(course, car, part), machine,
+                  ticks);
         }
-      }
-    }
-
-    std::string_view NameOf(RaceMode mode) {
-      switch (mode) {
-        case RaceMode::RACING:
-          return "Racing";
-        case RaceMode::PRACTICE:
-          return "Practice";
-        case RaceMode::REPLAY:
-          return "Replay";
-      }
-    }
-
-    char RankName(game::Rank rank) {
-      return rank == game::Rank::NONE
-                 ? '-'
-                 : static_cast<char>('A' + static_cast<int>(rank));
-    }
-
-    std::string NameOf(const game::CourseNumber& number) {
-      return std::format("course {}-{}", number.stage + 1, number.course + 1);
-    }
-
-    std::string_view NameOf(MenuScreen::Choice choice) {
-      switch (choice) {
-        case MenuScreen::Choice::RACING:
-          return NameOf(RaceMode::RACING);
-        case MenuScreen::Choice::PRACTICE:
-          return NameOf(RaceMode::PRACTICE);
-        case MenuScreen::Choice::REPLAY:
-          return NameOf(RaceMode::REPLAY);
-        case MenuScreen::Choice::SETTINGS:
-          return "Setting";
-        case MenuScreen::Choice::EXIT:
-          return "Exit";
-      }
-    }
-
-    std::string_view SoundName(const game::Options& options) {
-      if (options.music) {
-        return options.soundEffects ? "music and effects" : "music";
-      }
-      return options.soundEffects ? "effects" : "off";
-    }
-
-    // Original: 0x424e00, in Menu_Draw.
-    std::string_view GraphicsName(const game::Options& options) {
-      constexpr std::array<std::string_view, 8> NAMES{
-          "sky, objects, light",
-          "sky, objects",
-          "sky, light",
-          "objects, light",
-          "sky",
-          "objects",
-          "light",
-          "none",
-      };
-      return NAMES.at(static_cast<std::size_t>(options.graphics));
-    }
-
-    std::string_view SizeName(int size) {
-      constexpr std::array<std::string_view, 3> NAMES{
-          "320 x 240",
-          "640 x 480",
-          "800 x 600",
-      };
-      return NAMES.at(static_cast<std::size_t>(size));
-    }
-
-    std::string SettingOf(const MenuScreen& menu,
-                          const game::Options& options) {
-      switch (menu.ChosenRow()) {
-        case MenuScreen::SettingRow::SOUND:
-          return std::format("sound: {}", SoundName(options));
-        case MenuScreen::SettingRow::GRAPHICS:
-          return std::format("graphics: {}", GraphicsName(options));
-        case MenuScreen::SettingRow::SCREEN_SIZE:
-          return std::format("screen: {}{}", SizeName(options.chosenScreenSize),
-                             options.chosenScreenSize == options.screenSize
-                                 ? ""
-                                 : " from the next start on");
-      }
-    }
-
-    std::string NameOf(const MenuScreen& menu, const game::Game& game) {
-      using Page = MenuScreen::Page;
-      const game::RaceSetup setup = menu.Setup();
-      const std::string_view mode = NameOf(menu.Chosen());
-      const bool canGoOn = menu.CanGoOn(game.Replays(), game.Saved());
-      switch (menu.CurrentPage()) {
-        case Page::INTRO:
-        case Page::TITLE:
-          return "Title (press Enter)";
-        case Page::MODES:
-          return std::format("Menu: {}", mode);
-        case Page::MACHINES:
-          return std::format("{}: machine {}", mode, setup.machine + 1);
-        case Page::STAGES: {
-          const int stage = setup.course.stage;
-          return std::format(
-              "{}: stage {}, rank {}{}", mode, stage + 1,
-              RankName(
-                  game.Saved().bestRanks.at(static_cast<std::size_t>(stage))),
-              canGoOn ? "" : std::format(" (needs stage {} ranked)", stage));
-        }
-        case Page::COURSES:
-          return std::format("{}: {}{}", mode, NameOf(setup.course),
-                             canGoOn ? "" : " (no replay)");
-        case Page::SETTINGS:
-          return std::format("Setting: {}",
-                             SettingOf(menu, game.Saved().options));
-        case Page::TO_RACE:
-          return std::format("{}: {}", mode, NameOf(setup.course));
-        case Page::TO_ATTRACT:
-          return "Title";
-        case Page::TO_EXIT:
-          return "Exit";
-      }
-    }
-
-    // Seconds and hundredths, as the original shows them: 71"04.
-    // Original: 0x41458a, in Race_Draw.
-    std::string TimeText(double seconds) {
-      constexpr double HUNDREDTHS = 100.0;
-      const auto whole = static_cast<int>(std::floor(seconds));
-      const int hundredths =
-          static_cast<int>(seconds * HUNDREDTHS) % static_cast<int>(HUNDREDTHS);
-      return std::format("{}\"{:02}", whole, hundredths);
-    }
-
-    // Two choices side by side, the chosen one marked as the original
-    // marks it.
-    std::string Choices(std::string_view first, std::string_view second,
-                        bool isSecond) {
-      return isSecond ? std::format("{} <<{}>>", first, second)
-                      : std::format("<<{}>> {}", first, second);
-    }
-
-    // The words of info.bmp.
-    std::string_view TextOf(RaceScreen::Word word) {
-      using Word = RaceScreen::Word;
-      switch (word) {
-        case Word::START:
-          return "Start";
-        case Word::COURSE_OUT:
-          return "Course out";
-        case Word::TIME_OUT:
-          return "Time out";
-        case Word::POWER_DOWN:
-          return "Power down";
-        case Word::GOAL:
-          return "Goal!";
-        case Word::GAME_OVER:
-          return "Game over";
-        case Word::CONGRATULATION:
-          return "Congratulation!";
-      }
-    }
-
-    // The race's figures and the bests they beat, under the results.
-    std::string FiguresOf(const RaceScreen& race, const game::Game& game) {
-      const game::CourseRecord& record =
-          game.Saved().RecordOf(game.Setup().course);
-      const double time = race.Clock().Time();
-      const bool keeps = game.Setup().mode != RaceMode::REPLAY;
-      return std::format("time {}{}, best lap {}{}, place {}/{}",
-                         TimeText(time),
-                         keeps && time < record.raceTime ? " (best!)" : "",
-                         TimeText(race.BestLap()),
-                         keeps && race.BestLap() < record.lap ? " (best!)" : "",
-                         race.FinishingPlace(), game::CARS);
-    }
-
-    std::string StateOf(const RaceScreen& race, const game::Game& game) {
-      using Phase = RaceScreen::Phase;
-      const game::Course& course = game.CurrentCourse();
-      const game::CarState& car = race.PlayersCar().State();
-      switch (race.CurrentPhase()) {
-        case Phase::FLY_BY:
-          return "fly-by";
-        case Phase::RACE:
-          return std::format(
-              "lap {}/{}, place {}/{}, {} left, power {}", car.lap, course.laps,
-              race.PlaceInRace(course), game::CARS,
-              TimeText(std::max(race.Clock().TimeLeft(course), 0.0)),
-              static_cast<int>(std::ceil(std::max(car.power, 0.0f))));
-        case Phase::PAUSE:
-          return "Pause: " + Choices(game.Setup().mode == RaceMode::REPLAY
-                                         ? "Continue Replay"
-                                         : "Continue Game",
-                                     "Return Menu", race.IsLeaving());
-        case Phase::LEAVING:
-          return "Return Menu";
-        case Phase::FAILURE: {
-          std::string text(TextOf(RaceScreen::WordOf(race.FailureOf())));
-          if (game.Setup().mode == RaceMode::RACING) {
-            text += std::format(", machines left {}", game.Setup().retries);
-          }
-          if (race.CurrentEndingStep() == RaceScreen::EndingStep::WAITING) {
-            text += " (Enter goes on)";
-          }
-          return text;
-        }
-        case Phase::GAME_OVER:
-          return std::string(TextOf(RaceScreen::Word::GAME_OVER));
-        case Phase::RESULTS:
-          switch (race.CurrentResultStep()) {
-            case RaceScreen::ResultStep::GOAL:
-              return std::format("{} {}", TextOf(RaceScreen::Word::GOAL),
-                                 FiguresOf(race, game));
-            case RaceScreen::ResultStep::FIGURES:
-              return "Result: " + FiguresOf(race, game) + " (Enter goes on)";
-            case RaceScreen::ResultStep::REPLAY_QUESTION:
-              return "Save the replay data? " +
-                     Choices("Save Replay", "Don't Save", race.IsDeclining());
-            case RaceScreen::ResultStep::NEXT_COURSE:
-              return "Try Next Stage!";
-            case RaceScreen::ResultStep::CONGRATULATION:
-              return std::string(TextOf(RaceScreen::Word::CONGRATULATION));
-            case RaceScreen::ResultStep::TAKEN:
-              break;
-          }
-          return "Result";
-        case Phase::CLOSING:
-          return "Result";
       }
     }
 
   }  // namespace
 
   ScreenPictures::ScreenPictures(const render::Gpu& gpu,
-                                 const std::filesystem::path& data)
-      : gpu(&gpu), models(gpu, data) {
+                                 const std::filesystem::path& data,
+                                 assets::GameText texts, render::Font font)
+      : gpu(&gpu),
+        models(gpu, data),
+        texts(std::move(texts)),
+        painter(gpu, data / "textures", std::move(font)),
+        particles(gpu) {
     // Brings the models of the other screens over now, not with the first
     // picture of each.
     std::vector<render::SceneItem> unused;
@@ -341,9 +139,14 @@ namespace ace::app {
       AddProp(unused, models,
               {.kind = game::PropKind::STAGE_BOARD, .number = number});
     }
-    game::Doors doors;
-    doors.Open(0.0);
-    AddDoors(unused, models, doors, 1.0f, {});
+    AddDoors(unused, models, game::Doors{}, 1.0f, {});
+    using render::Effect;
+    for (const Effect effect :
+         {Effect::SPEED, Effect::JUMP, Effect::RAMP, Effect::RING}) {
+      AddEffect(unused, models, effect, {}, 0.0f, 0.0f);
+    }
+    static_cast<void>(models.Textures().Find("fire.bmp"));
+    static_cast<void>(models.Textures().Find("smoke.bmp"));
   }
 
   void ScreenPictures::Prepare(const game::Course& next) {
@@ -373,20 +176,54 @@ namespace ace::app {
       return false;
     }
     dressing = *next;
-    course.emplace(*gpu, *loaded, models, next->searchlights, next->tinted);
+    course.emplace(*gpu, *loaded, models, next->searchlights, next->tinted,
+                   DetailOf(game.Saved().options));
     return true;
   }
 
-  render::Scene ScreenPictures::Draw(const game::Game& game, float part) {
+  render::Scene ScreenPictures::Draw(const game::Game& game, float part,
+                                     float scale) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
+    render::Scene scene = DrawModels(game, part);
+    scene.aspect = ASPECT;
+    painter.SetScale(scale);
+    painter.Add(scene.flats, OverlayOf(game, part));
+    return scene;
+  }
+
+  Overlay ScreenPictures::OverlayOf(const game::Game& game, float part) const {
+    const game::RaceSetup& setup = game.Setup();
+    return std::visit(Each{
+                          [&](const RaceScreen& race) {
+                            return RaceOverlay(
+                                race, game.CurrentCourse(), setup,
+                                game.Saved().RecordOf(setup.course), texts,
+                                part);
+                          },
+                          [&](const MenuScreen& menu) {
+                            return MenuOverlay(menu, game.Replays(),
+                                               game.Saved(), texts, part);
+                          },
+                          [&](const CourseDemoScreen& demo) {
+                            return DemoOverlay(demo, setup.course, texts, part);
+                          },
+                          [&](const ClosingScreen& closing) {
+                            return ClosingOverlay(closing, texts);
+                          },
+                          [](const auto& /*none*/) { return Overlay{}; },
+                      },
+                      game.CurrentScreen());
+  }
+
+  render::Scene ScreenPictures::DrawModels(const game::Game& game, float part) {
     const auto addModels = [&](render::Scene& scene, const auto& screen,
                                const math::Pose& camera,
                                const std::optional<render::Fog>& fog = {}) {
       for (const game::Prop& prop : screen.Models().At(part)) {
         AddProp(scene.items, models, prop, fog);
       }
-      AddDoors(scene.items, models, screen.DoorsAhead(), part, camera);
+      AddDoors(scene.front, models, screen.DoorsAhead(), part, camera);
     };
     return std::visit(
         Each{
@@ -437,9 +274,21 @@ namespace ace::app {
     }
     AddMachine(scene.items, models, game.Setup().machine + 1,
                PlacementOf(car.machine), shadow, car.push, ticks);
-    AddRivals(scene, models, race, part, ticks);
+    const game::Course& road = game.CurrentCourse();
+    AddZone(scene, models, race.ZoneOn(road, 0, part), PlacementOf(car.machine),
+            ticks);
+    if (const auto ring = race.RingAround(part)) {
+      AddEffect(scene.items, models, render::Effect::RING,
+                PlacementOf(ring->pose), ring->progress, ticks,
+                render::RaceFog());
+    }
+    AddRivals(scene, models, race, road, part, ticks);
     around.AddSearchlights(scene, ticks);
-    AddDoors(scene.items, models, race.DoorsAhead(), part, camera);
+    particles.Add(scene.items, models.Textures(), race.SparksOff(), car.machine,
+                  camera.orientation, part);
+    particles.Add(scene.items, models.Textures(), race.SmokeOver(),
+                  camera.orientation, part);
+    AddDoors(scene.front, models, race.DoorsAhead(), part, camera);
     return scene;
   }
 
@@ -471,34 +320,8 @@ namespace ace::app {
         around.AddSearchlights(scene, ticks);
         break;
     }
-    AddDoors(scene.items, models, demo.DoorsAhead(), part, camera);
+    AddDoors(scene.front, models, demo.DoorsAhead(), part, camera);
     return scene;
-  }
-
-  std::string ScreenName(const game::Game& game) {
-    const game::RaceSetup& setup = game.Setup();
-    return std::visit(
-        Each{
-            [](const OpeningScreen& opening) {
-              return std::format("Opening, {} s left (Enter skips)",
-                                 SecondsIn(opening.TicksLeft()));
-            },
-            [&](const MenuScreen& menu) { return NameOf(menu, game); },
-            [&](const RaceScreen& race) {
-              return std::format("{}: {} - {}", NameOf(setup.mode),
-                                 NameOf(setup.course), StateOf(race, game));
-            },
-            [&](const CourseDemoScreen& /*screen*/) {
-              return std::format("Course demo: {}", NameOf(setup.course));
-            },
-            [](const ClosingScreen& closing) {
-              return std::format("Closing sequence, rank {}, {} s left",
-                                 RankName(closing.StageRank()),
-                                 SecondsIn(closing.TicksLeft()));
-            },
-            [](const ExitScreen& /*screen*/) { return std::string("Exit"); },
-        },
-        game.CurrentScreen());
   }
 
 }  // namespace ace::app

@@ -19,7 +19,7 @@ namespace ace::game {
   class ClosingScreen {
   public:
     enum class Card : std::uint8_t {
-      // A Takahiro Nakatani Work.
+      // Whose work the game is, in three lines.
       MAKER,
       // The game's name.
       GAME,

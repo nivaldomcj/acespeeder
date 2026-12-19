@@ -106,3 +106,19 @@ TEST_CASE("the save keeps only the better times and ranks") {
   CHECK(save.IsOpen(3));
   CHECK(!save.IsOpen(2));
 }
+
+TEST_CASE(
+    "the graphics option takes away the sky, the objects and the lights") {
+  using ace::game::Detail;
+  const auto detail = [](int graphics) {
+    return DetailOf(ace::game::Options{.graphics = graphics});
+  };
+  CHECK(detail(0) == Detail{});
+  CHECK(detail(1) == Detail{.lights = false});
+  CHECK(detail(2) == Detail{.objects = false});
+  CHECK(detail(3) == Detail{.sky = false});
+  CHECK(detail(4) == Detail{.objects = false, .lights = false});
+  CHECK(detail(5) == Detail{.sky = false, .lights = false});
+  CHECK(detail(6) == Detail{.sky = false, .objects = false});
+  CHECK(detail(7) == Detail{.sky = false, .objects = false, .lights = false});
+}

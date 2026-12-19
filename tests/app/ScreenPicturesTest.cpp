@@ -2,6 +2,7 @@
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "render/MadeData.hpp"
+#include "render/MadeFont.hpp"
 #include "render/TestGpu.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -9,24 +10,26 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
-#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
 #include <variant>
 #include <vector>
 
-using ace::app::ScreenName;
 using ace::app::ScreenPictures;
+using ace::assets::GameText;
+using ace::game::ClosingScreen;
 using ace::game::Control;
 using ace::game::ControlSet;
 using ace::game::CourseDemoScreen;
 using ace::game::CourseNumber;
 using ace::game::Game;
 using ace::game::MenuScreen;
+using ace::game::OpeningScreen;
 using ace::game::RaceScreen;
 using ace::render::Scene;
 using ace::tests::MadeData;
+using ace::tests::MadeTexts;
 using ace::tests::Script;
 using ace::tests::TestGpu;
 using ace::tests::ThroughMenu;
@@ -69,60 +72,6 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("the window's title names the screen and the choice") {
-  // Course 1-2 has a replay.
-  Game game(1, ace::game::CourseSet{}.set(1));
-  CHECK(ScreenName(game) == "Opening, 46 s left (Enter skips)");
-  // Skipped: only its last 210 ticks are left.
-  Run(game, 100);
-  Run(game, 1, {Control::BUTTON});
-  CHECK(ScreenName(game) == "Opening, 7 s left (Enter skips)");
-  Run(game, 280);
-  CHECK(ScreenName(game) == "Title (press Enter)");
-  const auto press = [&game](Control control) {
-    Run(game, 1, {control});
-    Run(game, 50);
-  };
-  press(Control::BUTTON);
-  CHECK(ScreenName(game) == "Menu: Racing");
-  press(Control::BUTTON);
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) == "Racing: machine 2");
-  press(Control::BUTTON);
-  CHECK(ScreenName(game) == "Racing: stage 1, rank -");
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) == "Racing: stage 2, rank - (needs stage 1 ranked)");
-  press(Control::BACK);
-  press(Control::BACK);
-  press(Control::RIGHT);
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) == "Menu: Replay");
-  press(Control::BUTTON);
-  press(Control::BUTTON);
-  CHECK(ScreenName(game) == "Replay: course 1-1 (no replay)");
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) == "Replay: course 1-2");
-  press(Control::BACK);
-  press(Control::BACK);
-  press(Control::RIGHT);
-  press(Control::BUTTON);
-  CHECK(ScreenName(game) == "Setting: sound: music and effects");
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) == "Setting: sound: music");
-  press(Control::DOWN);
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) == "Setting: graphics: sky, objects");
-  press(Control::DOWN);
-  CHECK(ScreenName(game) == "Setting: screen: 640 x 480");
-  press(Control::RIGHT);
-  CHECK(ScreenName(game) ==
-        "Setting: screen: 800 x 600 from the next start on");
-  press(Control::BACK);
-  press(Control::RIGHT);
-  press(Control::BUTTON);
-  CHECK(ScreenName(game) == "Exit");
-}
-
 namespace {
 
   // The game's data with every model a screen shows.
@@ -131,14 +80,30 @@ namespace {
         "sky1.x",    "ground1.x",  "title.x", "titbar.x", "backfire.x",
         "search.x",  "menuback.x", "stage.x", "board.x",  "box.x",
         "tt.x",      "nn.x",       "gro.x",   "pro.x",    "tunnel.x",
-        "endroll.x", "doora.x",    "doorb.x",
+        "endroll.x", "doora.x",    "doorb.x", "speed.x",  "jumpup.x",
+        "special.x", "ring.x",
     };
     for (int number = 1; number <= 8; ++number) {
       names.push_back(std::format("machine{}.x", number));
       names.push_back(std::format("shadow{}.x", number));
       names.push_back(std::format("board{}.x", number));
     }
-    return MadeData(names);
+    return MadeData(names, {
+                               "number2.bmp",
+                               "number3.bmp",
+                               "kigo.bmp",
+                               "inf.bmp",
+                               "left.bmp",
+                               "power.bmp",
+                               "menu.bmp",
+                               "ace.bmp",
+                               "info.bmp",
+                               "remix.bmp",
+                           });
+  }
+
+  ace::render::Font MadeGameFont() {
+    return {ace::tests::MadeFont(), "made.ttf"};
   }
 
   // How many things a scene shows at this place.
@@ -153,7 +118,8 @@ namespace {
 TEST_CASE("a race shows its course and its machine, from its camera") {
   const TestGpu gpu;
   const MadeData data = AllModels();
-  ScreenPictures pictures(gpu.Get(), data.Path());
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
   Game game(1);
   GoToPractice(game);
   REQUIRE(game.NeededCourse().has_value());
@@ -180,7 +146,8 @@ TEST_CASE("a race shows its course and its machine, from its camera") {
 TEST_CASE("a race shows the others near the camera, not the far ones") {
   const TestGpu gpu;
   const MadeData data = AllModels();
-  ScreenPictures pictures(gpu.Get(), data.Path());
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
   Game game(1);
   GoToPractice(game);
   // On a ring this wide the others start up to a quarter of it ahead.
@@ -207,10 +174,11 @@ TEST_CASE("a race shows the others near the camera, not the far ones") {
   CHECK(near < ace::game::CARS - 1);
 }
 
-TEST_CASE("every screen has the picture and the name of its kind") {
+TEST_CASE("every screen has the picture of its kind") {
   const TestGpu gpu;
   const MadeData data = AllModels();
-  ScreenPictures pictures(gpu.Get(), data.Path());
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
   Game game(1);
   const auto run = [&](int ticks, const ControlSet& held = {}) {
     for (int i = 0; i < ticks; ++i) {
@@ -222,21 +190,24 @@ TEST_CASE("every screen has the picture and the name of its kind") {
     }
   };
   // What a screen shows, the halves of its doors included.
-  const auto count = [&] { return pictures.Draw(game, 0.5f).items.size(); };
+  const auto count = [&] {
+    const Scene scene = pictures.Draw(game, 0.5f);
+    return scene.items.size() + scene.front.size();
+  };
 
   // Before its first tick a screen shows its shut doors.
   CHECK(count() == 2);
   run(1);
-  CHECK(ScreenName(game) == "Opening, 46 s left (Enter skips)");
+  REQUIRE(std::holds_alternative<OpeningScreen>(game.CurrentScreen()));
   // The ground and the doors.
   CHECK(count() == 3);
   run(1403);
-  CHECK(ScreenName(game) == "Title (press Enter)");
+  REQUIRE(std::holds_alternative<MenuScreen>(game.CurrentScreen()));
   // Background, disc and title, and the doors, which are still opening.
   CHECK(count() == 5);
   // Left alone, the title goes to the course demo.
   run(400);
-  CHECK(ScreenName(game) == "Course demo: course 1-1");
+  REQUIRE(std::holds_alternative<CourseDemoScreen>(game.CurrentScreen()));
   // The ground and the sky behind the doors, and then alone.
   CHECK(count() == 4);
   run(100);
@@ -256,11 +227,9 @@ TEST_CASE("every screen has the picture and the name of its kind") {
        const ControlSet& held : menu.Ticks()) {
     run(1, held);
   }
-  CHECK(ScreenName(game) == "Racing: course 1-1");
   run(62);
   for (int course = 1; course <= 6; ++course) {
-    CHECK(ScreenName(game) ==
-          std::format("Racing: course 1-{} - fly-by", course));
+    REQUIRE(std::get<RaceScreen>(game.CurrentScreen()).IsFlyingBy());
     CHECK(pictures.Dress(game));
     CHECK_FALSE(pictures.Dress(game));
     CHECK_FALSE(pictures.Draw(game, 0.5f).items.empty());
@@ -284,9 +253,7 @@ TEST_CASE("every screen has the picture and the name of its kind") {
       run(1);
     }
   }
-  const std::string closing = ScreenName(game);
-  CHECK(closing.starts_with("Closing sequence, rank "));
-  CHECK(closing.ends_with(", 54 s left"));
+  REQUIRE(std::holds_alternative<ClosingScreen>(game.CurrentScreen()));
   run(2);
   // The wheel, and the doors.
   CHECK(count() == 3);
@@ -295,7 +262,8 @@ TEST_CASE("every screen has the picture and the name of its kind") {
 TEST_CASE("every race puts its own tints and searchlights on the course") {
   const TestGpu gpu;
   const MadeData data = AllModels();
-  ScreenPictures pictures(gpu.Get(), data.Path());
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
   Game game(1);
   GoToPractice(game);
   const ace::game::Course course = ace::tests::WideRing();
@@ -332,54 +300,19 @@ TEST_CASE("every race puts its own tints and searchlights on the course") {
   CHECK(pictures.Dress(game));
 }
 
-TEST_CASE("the window's title tells how a race goes") {
-  Game game(1);
-  GoToPractice(game, 5);
-  game.GiveCourse(ace::tests::StraightCourse());
-  const auto& race = std::get<RaceScreen>(game.CurrentScreen());
-  while (race.IsFlyingBy()) {
-    Run(game, 1);
-  }
-  Run(game, 1, {Control::BUTTON});
-  CHECK(ScreenName(game) ==
-        "Practice: course 1-6 - lap 1/1, place 8/8, 89\"96 left, power 100");
-  Run(game, 1, {Control::BACK});
-  CHECK(ScreenName(game) ==
-        "Practice: course 1-6 - Pause: <<Continue Game>> Return Menu");
-  Run(game, 1, {Control::RIGHT});
-  CHECK(ScreenName(game).ends_with("Pause: Continue Game <<Return Menu>>"));
-  Run(game, 1, {Control::LEFT});
-  Run(game, 1, {Control::BACK});
-  // On to the finish, out of the others' way.
-  ace::tests::SideLane lane;
-  while (race.CurrentPhase() == RaceScreen::Phase::RACE) {
-    Run(game, 1, lane.Next(race.PlayersCar().State()));
-  }
-  const std::string goal = ScreenName(game);
-  INFO(goal);
-  CHECK(goal.starts_with("Practice: course 1-6 - Goal! time "));
-  CHECK(goal.find("(best!), best lap ") != std::string::npos);
-  Run(game, 152);
-  CHECK(ScreenName(game).find("Result: time ") != std::string::npos);
-  Run(game, 10);
-  Run(game, 1, {Control::BUTTON});
-  CHECK(ScreenName(game).ends_with(
-      "Save the replay data? <<Save Replay>> Don't Save"));
-}
-
 TEST_CASE("every screen begins behind shut doors, also before its first tick") {
   const TestGpu gpu;
   const MadeData data = AllModels();
-  ScreenPictures pictures(gpu.Get(), data.Path());
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
   Game game(1);
   std::set<std::size_t> seen;
   std::size_t last = game.CurrentScreen().index();
   const auto look = [&] {
     const Scene scene = pictures.Draw(game, 0.0f);
-    REQUIRE(scene.items.size() >= 2);
+    REQUIRE(scene.front.size() == 2);
     // Both halves stand right in front of the camera.
-    for (const auto& half :
-         scene.items | std::views::reverse | std::views::take(2)) {
+    for (const auto& half : scene.front) {
       CHECK(Length(half.placement.position - scene.camera.position) < 51.0f);
     }
     seen.insert(game.CurrentScreen().index());

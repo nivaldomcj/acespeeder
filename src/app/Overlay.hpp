@@ -1,0 +1,80 @@
+#pragma once
+
+#include "assets/GameText.hpp"
+#include "game/ClosingScreen.hpp"
+#include "game/Course.hpp"
+#include "game/CourseDemoScreen.hpp"
+#include "game/MenuScreen.hpp"
+#include "game/RaceScreen.hpp"
+#include "game/RaceSetup.hpp"
+#include "game/SaveData.hpp"
+#include "render/Scene.hpp"
+#include "render/Text.hpp"
+
+#include <cstdint>
+#include <vector>
+
+// The flat pictures and the words over a screen's scene, as plain lists:
+// what shows, where and when, in the original's units.
+namespace ace::app {
+
+  // The game's flat pictures, each a file with one or more cells.
+  enum class Sheet : std::uint8_t {
+    LARGE_DIGITS,
+    SMALL_DIGITS,
+    // The stroke between two numbers.
+    SIGNS,
+    // Time, Pos and Lap.
+    LABELS,
+    // The word before the machines left.
+    MACHINES,
+    POWER,
+    MENU_TITLES,
+    // These shine: the game's name, a race's big words and the bars of the
+    // machines' page.
+    NAME,
+    WORDS,
+    BARS,
+  };
+  constexpr int SHEETS = 10;
+
+  // A part of a sheet on the screen.
+  struct SheetPart {
+    Sheet sheet = Sheet::LARGE_DIGITS;
+    render::Rectangle from;
+    render::Rectangle to;
+    // Of one that shines.
+    float brightness = 1.0f;
+    // How much farther right its top is than its bottom.
+    float lean = 0.0f;
+
+    bool operator==(const SheetPart&) const = default;
+  };
+
+  // The same, as large on the screen as in its sheet.
+  SheetPart At(Sheet sheet, const render::Rectangle& from, float x, float y);
+
+  struct Overlay {
+    std::vector<SheetPart> pictures;
+    std::vector<render::TextLine> lines;
+  };
+
+  // Each shows its screen part of the way (0 to 1) from the last tick but one
+  // to the last.
+
+  // record: the course's best times, as they were before this race.
+  Overlay RaceOverlay(const game::RaceScreen& race, const game::Course& course,
+                      const game::RaceSetup& setup,
+                      const game::CourseRecord& record,
+                      const assets::GameText& texts, float part);
+  Overlay MenuOverlay(const game::MenuScreen& menu,
+                      const game::CourseSet& replays,
+                      const game::SaveData& save, const assets::GameText& texts,
+                      float part);
+  Overlay DemoOverlay(const game::CourseDemoScreen& demo,
+                      const game::CourseNumber& number,
+                      const assets::GameText& texts, float part);
+  Overlay ClosingOverlay(const game::ClosingScreen& closing,
+                         const assets::GameText& texts);
+
+}  // namespace ace::app

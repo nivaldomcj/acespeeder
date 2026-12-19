@@ -1,3 +1,4 @@
+#include "MadeTexts.hpp"
 #include "assets/DataError.hpp"
 #include "assets/GameText.hpp"
 
@@ -13,7 +14,7 @@
 using ace::assets::DataError;
 using ace::assets::GameText;
 using ace::assets::Text;
-using ace::assets::TEXT_COUNT;
+using ace::tests::MadeTexts;
 using Catch::Matchers::ContainsSubstring;
 
 namespace {
@@ -22,58 +23,37 @@ namespace {
     return static_cast<std::size_t>(key);
   }
 
-  // Texts of our own, with number marks where the game needs them.
-  std::array<std::string, TEXT_COUNT> OwnTexts() {
-    std::array<std::string, TEXT_COUNT> texts;
-    texts.fill("plain = text");
-    for (const Text key : {
-             Text::RESULT_TIME,
-             Text::RESULT_TIME_ZERO,
-             Text::RESULT_NEW_TIME,
-             Text::RESULT_NEW_TIME_ZERO,
-             Text::RACE_LAP_TIME,
-             Text::RACE_LAP_TIME_ZERO,
-             Text::RACE_BEST_LAP,
-             Text::RACE_BEST_LAP_ZERO,
-             Text::RACE_BEST_TIME,
-             Text::RACE_BEST_TIME_ZERO,
-             Text::RACE_STAGE,
-         }) {
-      texts.at(Index(key)) = "in %d.%2d s";
-    }
-    for (const Text key : {
-             Text::RESULT_POSITION_VALUE,
-             Text::MENU_STAGE_NEEDED,
-             Text::MENU_STAGE_NUMBER,
-         }) {
-      texts.at(Index(key)) = "no. %d";
-    }
-    return texts;
-  }
-
 }  // namespace
 
 TEST_CASE("the texts read back as they were written") {
-  const GameText texts(OwnTexts());
+  const GameText texts(MadeTexts());
   const GameText read = GameText::Read(texts.Write(), "texts.txt");
-  CHECK(read.Get(Text::GAME_NAME) == "plain = text");
-  CHECK(read.Get(Text::RACE_STAGE) == "in %d.%2d s");
+  CHECK(read.Get(Text::GAME_NAME) == "text 0");
+  CHECK(read.Get(Text::RACE_STAGE) == texts.Get(Text::RACE_STAGE));
+  // The first equals sign parts the key from the text.
+  auto with = MadeTexts();
+  with.at(Index(Text::GAME_NAME)) = "one = more";
+  CHECK(GameText::Read(GameText(with).Write(), "texts.txt")
+            .Get(Text::GAME_NAME) == "one = more");
   CHECK(read.Write() == texts.Write());
 }
 
 TEST_CASE("numbers go into a text") {
-  const GameText texts(OwnTexts());
-  CHECK(texts.Get(Text::RESULT_TIME, std::array{71, 5}) == "in 71. 5 s");
-  CHECK(texts.Get(Text::RESULT_TIME, std::array{0, 123}) == "in 0.123 s");
-  CHECK(texts.Get(Text::RESULT_POSITION_VALUE, std::array{8}) == "no. 8");
-  CHECK(texts.Get(Text::GAME_NAME, {}) == "plain = text");
+  const GameText texts(MadeTexts());
+  CHECK(
+      texts.Get(Text::RESULT_TIME, std::array{71, 5}).ends_with(" in 71. 5 s"));
+  CHECK(texts.Get(Text::RESULT_TIME, std::array{0, 123})
+            .ends_with(" in 0.123 s"));
+  CHECK(texts.Get(Text::RESULT_POSITION_VALUE, std::array{8})
+            .ends_with(" no. 8"));
+  CHECK(texts.Get(Text::GAME_NAME, {}) == "text 0");
   CHECK_THROWS_AS(texts.Get(Text::RESULT_TIME, std::array{1}),
                   std::invalid_argument);
 }
 
 TEST_CASE("a text that does not fit its use is refused") {
   const auto with = [](Text key, std::string_view text) {
-    auto texts = OwnTexts();
+    auto texts = MadeTexts();
     texts.at(Index(key)) = text;
     return texts;
   };
@@ -85,7 +65,7 @@ TEST_CASE("a text that does not fit its use is refused") {
 }
 
 TEST_CASE("a damaged text file is refused, with the place") {
-  const std::string file = GameText(OwnTexts()).Write();
+  const std::string file = GameText(MadeTexts()).Write();
   CHECK_THROWS_WITH(GameText::Read("# note\nNO_KEY=x\n", "t.txt"),
                     ContainsSubstring("t.txt, line 2"));
   CHECK_THROWS_WITH(GameText::Read("", "t.txt"),
