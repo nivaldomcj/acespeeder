@@ -6,8 +6,10 @@
 #include "assets/Files.hpp"
 #include "assets/SaveFile.hpp"
 #include "platform/DataPlace.hpp"
+#include "platform/Device.hpp"
 #include "platform/SavePlace.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -29,6 +31,10 @@ namespace ace::app {
     }
 
     render::Gpu StartVideo() {
+      if constexpr (platform::IS_PHONE) {
+        // The first swipe from the edge is the game's, the second iOS's.
+        SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+      }
       if (!SDL_Init(SDL_INIT_VIDEO)) {
         throw render::RenderError("SDL_Init");
       }
@@ -53,13 +59,16 @@ namespace ace::app {
           Size{.width = 800, .height = 600},
       };
       const Size size = SIZES.at(static_cast<std::size_t>(options.screenSize));
-      return {gpu, "AceSpeeder!", size.width, size.height, isFullscreen};
+      return {gpu, "AceSpeeder!", size.width, size.height,
+              isFullscreen || platform::IS_PHONE};
     }
 
     // Alt and Enter, or F11. A Mac's own keys and the window's green button
     // work too.
     bool IsFullscreenKey(const SDL_Event& event) {
-      if (event.type != SDL_EVENT_KEY_DOWN || event.key.repeat) {
+      // A phone has nothing else.
+      if (platform::IS_PHONE || event.type != SDL_EVENT_KEY_DOWN ||
+          event.key.repeat) {
         return false;
       }
       const bool isAlt = (event.key.mod & SDL_KMOD_ALT) != 0;
@@ -108,6 +117,29 @@ namespace ace::app {
       return static_cast<float>(area.height) / render::SCREEN_HEIGHT;
     }
 
+    // The window in the units fingers are placed in, with what the screen's
+    // edges may hide.
+    platform::WindowShape ShapeOf(const render::GpuWindow& window) {
+      int width = 0;
+      int height = 0;
+      SDL_GetWindowSize(window.Handle(), &width, &height);
+      SDL_Rect safe{.w = width, .h = height};
+      SDL_GetWindowSafeArea(window.Handle(), &safe);
+      // An iPad puts its own buttons for the window in the corner, and
+      // doesn't count them.
+      constexpr int WINDOW_BUTTONS = 48;
+      const int top =
+          SDL_IsTablet() ? std::max(safe.y, WINDOW_BUTTONS) : safe.y;
+      return {
+          .width = static_cast<float>(width),
+          .height = static_cast<float>(height),
+          .left = static_cast<float>(safe.x),
+          .top = static_cast<float>(top),
+          .right = static_cast<float>(width - safe.x - safe.w),
+          .bottom = static_cast<float>(height - safe.y - safe.h),
+      };
+    }
+
     // Another number in every run.
     std::uint64_t MakeSeed() {
       SDL_Time now = 0;
@@ -130,7 +162,9 @@ namespace ace::app {
         window(
             OpenWindow(gpu, game.Saved().options, windowMode.IsFullscreen())),
         renderer(gpu, window.ColorFormat()),
-        startMessage(std::in_place, gpu, data.Path(), texts) {
+        startMessage(std::in_place, gpu, data.Path(), texts),
+        touchButtons(gpu),
+        touches(ScreenPictures::ASPECT, platform::IS_PHONE) {
     SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
     if (windowMode.IsFullscreen()) {
       SDL_HideCursor();
@@ -146,6 +180,7 @@ namespace ace::app {
     }
     keyboard.HandleEvent(event);
     gamepads.HandleEvent(event);
+    touches.HandleEvent(event);
     switch (event.type) {
       case SDL_EVENT_QUIT:
         return SDL_APP_SUCCESS;
@@ -162,6 +197,7 @@ namespace ace::app {
       case SDL_EVENT_DID_ENTER_FOREGROUND:
         // The time spent in the background is not game time.
         inBackground = false;
+        pausesRace = true;
         RestartClock();
         break;
       default:
@@ -195,20 +231,14 @@ namespace ace::app {
     SetSoundPaused(false);
     sound->SetEffectsHeard(
         (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_INPUT_FOCUS) != 0);
+    KeepAwake();
+    touches.SetWindow(ShapeOf(window));
     const std::uint64_t now = SDL_GetTicksNS();
     const std::chrono::nanoseconds frameTime{
         static_cast<std::int64_t>(now - lastFrameNs)};
     lastFrameNs = now;
     const bool hasLoaded = runner.Advance(
-        game, frameTime,
-        [this] {
-          const auto* const race =
-              std::get_if<game::RaceScreen>(&game.CurrentScreen());
-          game::ControlSet controls = keyboard.TakeControls();
-          controls.Add(
-              gamepads.TakeControls(race != nullptr && race->TakesBack()));
-          return controls;
-        },
+        game, frameTime, [this] { return TakeControls(); },
         [this](const game::CourseNumber& number) { return LoadCourse(number); },
         [this](const game::CourseNumber& number) { return LoadReplay(number); },
         [this] { sound->Follow(game.Sounds(), game.Music()); });
@@ -223,8 +253,49 @@ namespace ace::app {
     if (std::holds_alternative<game::ExitScreen>(game.CurrentScreen())) {
       return SDL_APP_SUCCESS;
     }
-    Draw(pictures->Draw(game, runner.Fraction(), PixelsPerUnit(window)));
+    render::Scene scene =
+        pictures->Draw(game, runner.Fraction(), PixelsPerUnit(window));
+    touchButtons.AddTo(scene, touches,
+                       SDL_GetWindowPixelDensity(window.Handle()));
+    Draw(scene);
     return SDL_APP_CONTINUE;
+  }
+
+  game::ControlSet App::TakeControls() {
+    const auto* const race =
+        std::get_if<game::RaceScreen>(&game.CurrentScreen());
+    game::ControlSet controls = keyboard.TakeControls();
+    controls.Add(gamepads.TakeControls(race != nullptr && race->TakesBack()));
+    controls.Add(touches.TakeControls(TouchUseOf(game)));
+    const bool isRacing = race != nullptr &&
+                          race->CurrentPhase() == game::RaceScreen::Phase::RACE;
+    if (std::exchange(pausesRace, false) && isRacing) {
+      controls.Add(game::Control::BACK);
+    }
+    return controls;
+  }
+
+  void App::KeepAwake() {
+    if constexpr (platform::IS_PHONE) {
+      if (const auto* const menu =
+              std::get_if<game::MenuScreen>(&game.CurrentScreen())) {
+        isPlayersRace = menu->CurrentPage() == game::MenuScreen::Page::TO_RACE;
+      }
+      const auto* const race =
+          std::get_if<game::RaceScreen>(&game.CurrentScreen());
+      const bool isDriven =
+          race != nullptr && isPlayersRace &&
+          race->CurrentPhase() != game::RaceScreen::Phase::PAUSE;
+      if (isDriven == isAwake) {
+        return;
+      }
+      isAwake = isDriven;
+      if (isDriven) {
+        SDL_DisableScreenSaver();
+      } else {
+        SDL_EnableScreenSaver();
+      }
+    }
   }
 
   void App::ShowStart() {
@@ -252,6 +323,10 @@ namespace ace::app {
   }
 
   void App::KeepWindowMode(bool isFullscreen) {
+    if constexpr (platform::IS_PHONE) {
+      // There is nothing to choose.
+      return;
+    }
     if (isFullscreen) {
       SDL_HideCursor();
     } else {

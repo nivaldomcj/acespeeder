@@ -13,6 +13,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(ACE_WERROR "Treat compiler warnings as errors" OFF)
 option(ACE_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
 option(ACE_TESTS "Build the tests" ON)
+option(ACE_FILL_APP "Put the player's data and icon into the iOS app" OFF)
+option(ACE_SIMULATOR "Build for the iOS simulator, for tests only" OFF)
 
 include(cmake/ProjectOptions.cmake)
 include(cmake/Dependencies.cmake)
@@ -90,6 +92,8 @@ add_library(ace_platform STATIC
   src/platform/Keyboard.cpp
   src/platform/SavePlace.cpp
   src/platform/SystemFont.cpp
+  src/platform/Touches.cpp
+  src/platform/TouchLayout.cpp
 )
 target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
@@ -130,13 +134,17 @@ target_link_libraries(ace_sound
 )
 
 # Makes the data folder from the player's installer, while the game is
-# built. It runs on the machine that builds, so a build for a phone has no
+# built. It runs on the machine that builds: on a phone only the tests have a
 # use for it.
-if(NOT IOS AND NOT ANDROID)
+if(IOS OR ANDROID)
+  set(ACE_PHONE ON)
+endif()
+if(ACE_TESTS OR NOT ACE_PHONE)
   add_library(ace_extractor STATIC
     src/assets/extractor/Cabinet.cpp
     src/assets/extractor/CourseReader.cpp
     src/assets/extractor/FontPackage.cpp
+    src/assets/extractor/IconReader.cpp
     src/assets/extractor/Installer.cpp
     src/assets/extractor/LzxDecoder.cpp
     src/assets/extractor/ProgramMemory.cpp
@@ -146,7 +154,8 @@ if(NOT IOS AND NOT ANDROID)
     src/assets/extractor/X86Interpreter.cpp
   )
   target_link_libraries(ace_extractor PUBLIC ace_assets PRIVATE ace_options)
-
+endif()
+if(NOT ACE_PHONE)
   add_executable(ace_extract src/assets/extractor/Main.cpp)
   target_link_libraries(ace_extract PRIVATE ace_extractor ace_options)
 
@@ -181,6 +190,7 @@ add_executable(acespeeder
   src/app/ScreenOverlays.cpp
   src/app/ScreenPictures.cpp
   src/app/StartMessage.cpp
+  src/app/TouchButtons.cpp
   src/app/WindowMode.cpp
 )
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
@@ -190,7 +200,7 @@ target_link_libraries(acespeeder
 
 # For development: shows the game's models and courses. Not part of what
 # the player builds (docs/dev.md).
-if(NOT IOS AND NOT ANDROID)
+if(NOT ACE_PHONE)
   add_executable(ace_viewer
     src/viewer/CourseView.cpp
     src/viewer/Main.cpp
@@ -203,11 +213,24 @@ if(NOT IOS AND NOT ANDROID)
 endif()
 
 if(IOS)
-  # Your Apple team ID, to run on an iPhone or iPad. Set it in your
-  # git-ignored CMakeUserPresets.json (docs/dev.md), never in the repository.
+  # Your Apple team ID, to run on an iPhone or iPad: build.sh --ios finds it.
+  # It stays in the build folder, never in the repository.
   set(ACE_DEVELOPMENT_TEAM "" CACHE STRING "Apple team ID for device builds")
+  # An ID belongs to one team for good, so each gets one of its own.
   set(ACE_BUNDLE_ID com.nivaldomcj.acespeeder)
+  if(ACE_DEVELOPMENT_TEAM)
+    string(APPEND ACE_BUNDLE_ID .${ACE_DEVELOPMENT_TEAM})
+  endif()
+  # That it is made for iPhones (1) and iPads (2): Xcode writes it itself.
+  if(NOT XCODE)
+    set(ACE_DEVICE_FAMILY "<key>UIDeviceFamily</key>
+  <array>
+    <integer>1</integer>
+    <integer>2</integer>
+  </array>")
+  endif()
   set_target_properties(acespeeder PROPERTIES
+    OUTPUT_NAME AceSpeeder
     MACOSX_BUNDLE TRUE
     MACOSX_BUNDLE_INFO_PLIST ${CMAKE_SOURCE_DIR}/cmake/Info-iOS.plist.in
     MACOSX_BUNDLE_GUI_IDENTIFIER ${ACE_BUNDLE_ID}
@@ -223,12 +246,25 @@ if(IOS)
       XCODE_ATTRIBUTE_CODE_SIGN_STYLE Automatic
     )
   endif()
+  if(ACE_FILL_APP)
+    # One folder for the app, with a name that is known here: this build is
+    # only for devices or only for the simulator.
+    set_property(GLOBAL PROPERTY XCODE_EMIT_EFFECTIVE_PLATFORM_NAME OFF)
+    # Xcode signs the app after this.
+    add_custom_command(TARGET acespeeder POST_BUILD
+      COMMAND ${CMAKE_SOURCE_DIR}/scripts/fill-app.sh
+        $<TARGET_BUNDLE_CONTENT_DIR:acespeeder>
+        $<IF:$<BOOL:${ACE_SIMULATOR}>,iphonesimulator,iphoneos>
+      VERBATIM
+    )
+  endif()
 endif()
 
 if(ACE_TESTS)
   enable_testing()
   # The simulation's tests, without SDL: scripts/compare-builds.sh builds
-  # them for another processor too.
+  # them for another processor and for the iOS simulator too.
+  set(testPrograms ace_game_tests)
   add_executable(ace_game_tests
     tests/game/AttractModeTest.cpp
     tests/game/CameraReferenceTest.cpp
@@ -269,58 +305,67 @@ if(ACE_TESTS)
     tests/math/TrigonometryTest.cpp
     tests/math/Vector3Test.cpp
   )
-  add_executable(ace_tests
-    tests/app/GlowingWordsTest.cpp
-    tests/app/OverlayTest.cpp
-    tests/app/ScreenPicturesTest.cpp
-    tests/app/StartMessageTest.cpp
-    tests/app/WindowModeTest.cpp
-    tests/assets/CourseFileTest.cpp
-    tests/assets/DataFolderTest.cpp
-    tests/assets/GameTextTest.cpp
-    tests/assets/MidiFileTest.cpp
-    tests/assets/ModelTest.cpp
-    tests/assets/PictureTest.cpp
-    tests/assets/ReplayFileTest.cpp
-    tests/assets/ReplayFoldersTest.cpp
-    tests/assets/SaveFileTest.cpp
-    tests/assets/TextureFilesTest.cpp
-    tests/assets/WaveFileTest.cpp
-    tests/assets/extractor/CabinetTest.cpp
-    tests/assets/extractor/CourseReaderTest.cpp
-    tests/assets/extractor/InstallerTest.cpp
-    tests/assets/extractor/Sha256Test.cpp
-    tests/assets/extractor/SoundBankTest.cpp
-    tests/assets/extractor/X86InterpreterTest.cpp
-    tests/DifferencesTest.cpp
-    tests/platform/GamepadsTest.cpp
-    tests/platform/KeyboardTest.cpp
-    tests/render/CourseMeshTest.cpp
-    tests/render/DrawnCourseTest.cpp
-    tests/render/DrawnModelTest.cpp
-    tests/render/EffectsTest.cpp
-    tests/render/ModelLookTest.cpp
-    tests/render/PropModelsTest.cpp
-    tests/render/RendererTest.cpp
-    tests/render/SceneryTest.cpp
-    tests/render/TextTest.cpp
-    tests/sound/BankSynthTest.cpp
-    tests/sound/EffectMixerTest.cpp
-    tests/sound/SongPlayerTest.cpp
-    tests/sound/SoundOutputTest.cpp
-    tests/viewer/OptionsTest.cpp
-    src/app/GlowingWords.cpp
-    src/app/OverlayPainter.cpp
-    src/app/RaceOverlay.cpp
-    src/app/ScreenOverlays.cpp
-    src/app/ScreenPictures.cpp
-    src/app/StartMessage.cpp
-    src/app/WindowMode.cpp
-    src/app/GameFont.cpp
-    src/viewer/Options.cpp
-  )
+  if(NOT ACE_PHONE)
+    add_executable(ace_tests
+      tests/app/GlowingWordsTest.cpp
+      tests/app/OverlayTest.cpp
+      tests/app/ScreenPicturesTest.cpp
+      tests/app/StartMessageTest.cpp
+      tests/app/TouchButtonsTest.cpp
+      tests/app/WindowModeTest.cpp
+      tests/assets/CourseFileTest.cpp
+      tests/assets/DataFolderTest.cpp
+      tests/assets/GameTextTest.cpp
+      tests/assets/MidiFileTest.cpp
+      tests/assets/ModelTest.cpp
+      tests/assets/PictureTest.cpp
+      tests/assets/ReplayFileTest.cpp
+      tests/assets/ReplayFoldersTest.cpp
+      tests/assets/SaveFileTest.cpp
+      tests/assets/TextureFilesTest.cpp
+      tests/assets/WaveFileTest.cpp
+      tests/assets/extractor/CabinetTest.cpp
+      tests/assets/extractor/CourseReaderTest.cpp
+      tests/assets/extractor/IconReaderTest.cpp
+      tests/assets/extractor/InstallerTest.cpp
+      tests/assets/extractor/Sha256Test.cpp
+      tests/assets/extractor/SoundBankTest.cpp
+      tests/assets/extractor/X86InterpreterTest.cpp
+      tests/DifferencesTest.cpp
+      tests/platform/GamepadsTest.cpp
+      tests/platform/KeyboardTest.cpp
+      tests/platform/TouchesTest.cpp
+      tests/platform/TouchLayoutTest.cpp
+      tests/render/CourseMeshTest.cpp
+      tests/render/DrawnCourseTest.cpp
+      tests/render/DrawnModelTest.cpp
+      tests/render/EffectsTest.cpp
+      tests/render/ModelLookTest.cpp
+      tests/render/PropModelsTest.cpp
+      tests/render/RendererTest.cpp
+      tests/render/SceneryTest.cpp
+      tests/render/TextTest.cpp
+      tests/sound/BankSynthTest.cpp
+      tests/sound/EffectMixerTest.cpp
+      tests/sound/SongPlayerTest.cpp
+      tests/sound/SoundOutputTest.cpp
+      tests/viewer/OptionsTest.cpp
+      src/app/GlowingWords.cpp
+      src/app/OverlayPainter.cpp
+      src/app/RaceOverlay.cpp
+      src/app/ScreenOverlays.cpp
+      src/app/ScreenPictures.cpp
+      src/app/StartMessage.cpp
+      src/app/TouchButtons.cpp
+      src/app/WindowMode.cpp
+      src/app/GameFont.cpp
+      src/viewer/Options.cpp
+    )
+    target_link_libraries(ace_tests PRIVATE ace_platform ace_render ace_sound)
+    list(APPEND testPrograms ace_tests)
+  endif()
   include(Catch)
-  foreach(tests ace_game_tests ace_tests)
+  foreach(tests ${testPrograms})
     target_include_directories(${tests} PRIVATE tests)
     # Where the tests look for the player's copy; they skip without it.
     target_compile_definitions(${tests}
@@ -329,11 +374,15 @@ if(ACE_TESTS)
     target_link_libraries(${tests}
       PRIVATE ace_extractor ace_options Catch2::Catch2WithMain
     )
-    catch_discover_tests(${tests})
+    if(ACE_PHONE)
+      # A plain program, which this computer can't run by itself.
+      set_target_properties(${tests} PROPERTIES MACOSX_BUNDLE FALSE)
+    else()
+      catch_discover_tests(${tests})
+    endif()
   endforeach()
-  target_link_libraries(ace_tests PRIVATE ace_platform ace_render ace_sound)
   # The command line itself, on the player's copy when it is there.
-  if(EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
+  if(NOT ACE_PHONE AND EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
     add_test(NAME "ace_extract lists the installer's files"
       COMMAND ace_extract --list ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe
     )

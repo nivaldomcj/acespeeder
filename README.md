@@ -16,11 +16,22 @@ On a Mac with Xcode, CMake and Ninja, put your copy of the installer at `origina
 ./build.sh
 ```
 
-It downloads the libraries it needs and takes the game's files out of your installer. Then it shows Microsoft's license for Arial Black, the font of the game's words: without your `yes` the game uses the copy that comes with macOS. Start the game with:
+It downloads the libraries it needs and takes the game's files out of your installer. Then it shows Microsoft's license for Arial Black, the font of the game's words: without your `yes` the game uses the copy that comes with macOS. The game is then `build/AceSpeeder.app`: open it there, or move it to your Applications folder first.
+
+### On your iPhone or iPad
+
+The same Mac puts the game on an iPhone or iPad with iOS 17 or newer. Once, before the first time:
+
+1. Sign in to Xcode with your Apple account (Xcode, Settings, Accounts) and make a certificate there: Manage Certificates, +, Apple Development. A free account will do, but its apps stop after 7 days; then run the command below again.
+2. Connect the device by cable, unlock it and trust the Mac. Turn on Settings, Privacy & Security, Developer Mode on the device, which restarts it. The setting is at the very bottom, and only there once Xcode has seen the device (Xcode, Window, Devices and Simulators).
+
+Then, with the device connected:
 
 ```sh
-build/AceSpeeder/acespeeder
+./build.sh --ios
 ```
+
+It needs your `yes` to the font's license, as iPhones have no Arial Black of their own. The first time takes some minutes. If you belong to more than one Apple team, name one with `--team <ID>`. If the device says the developer is not trusted, allow it in Settings, General, VPN & Device Management.
 
 The other platforms come later. To work on the code, see [docs/dev.md](docs/dev.md).
 
@@ -30,11 +41,13 @@ In the menu, left and right turn to the next choice, also while held, Enter goes
 
 A race starts with the fly-by, about 9 seconds in which the keys do nothing. Then Enter, Space or X pushes your machine (there is no brake) and left and right steer. Backspace pauses (in a replay Enter does too). F1 to F4 pick how far behind your machine the camera is; a replay picks its own views.
 
+On an iPhone or iPad, swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay a tap pauses. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard.
+
 A gamepad works too, plugged in at any time: the left stick or the directional pad, A, X, the right shoulder or the right trigger to push, B, Y, the left shoulder or Back to go back. Start pauses a race and goes on everywhere else.
 
 Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left: `window.txt` beside the save keeps that. The picture always has the original's shape, with black beside it where the window is wider or higher. While the window can't be seen at all, the game and its sound wait; while another window has the focus, only the sound effects go quiet.
 
-Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac, in the original's layout: delete it to start afresh. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
+Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac (on an iPhone it goes with the app), in the original's layout: delete it to start afresh. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
 
 ## License
 

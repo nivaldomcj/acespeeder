@@ -80,6 +80,10 @@ namespace ace::game {
     kind = next;
   }
 
+  int RaceCamera::PickedView() const {
+    return players.PickedView();
+  }
+
   const Motion& RaceCamera::Place() const {
     return place;
   }

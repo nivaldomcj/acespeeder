@@ -24,6 +24,8 @@ namespace {
   constexpr std::string_view USAGE =
       "usage: ace_extract <acespeeder.exe> <folder>\n"
       "         makes the game's data folder from its installer\n"
+      "       ace_extract --icon <acespeeder.exe> <folder.icon>\n"
+      "         makes the app's icon, as an Icon Composer document\n"
       "       ace_extract --list <acespeeder.exe>\n"
       "         lists the files in the installer\n"
       "       ace_extract --font-license <arialb32.exe>\n"
@@ -40,6 +42,10 @@ namespace {
       for (const Cabinet::File& file : installer.Files()) {
         std::cout << std::format("{:>8}  {}\n", file.size, file.name);
       }
+      return 0;
+    }
+    if (arguments.size() == 3 && arguments.at(0) == "--icon") {
+      Installer(ReadFile(arguments.at(1))).WriteIcon(arguments.at(2));
       return 0;
     }
     if (arguments.size() == 2 && arguments.at(0) == "--font-license") {

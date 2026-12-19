@@ -62,9 +62,35 @@
         "lhs": "${hostSystemName}",
         "rhs": "Darwin"
       }
+    },
+    {
+      "name": "iphone",
+      "displayName": "The player's iPhone and iPad app (build.sh --ios)",
+      "inherits": "ios",
+      "cacheVariables": { "ACE_WERROR": "OFF", "ACE_FILL_APP": "ON" }
+    },
+    {
+      "name": "simulator",
+      "displayName": "iPhone and iPad simulator: the game and its tests",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_SYSTEM_NAME": "iOS",
+        "CMAKE_OSX_SYSROOT": "iphonesimulator",
+        "CMAKE_OSX_ARCHITECTURES": "arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "17.0",
+        "CMAKE_BUILD_TYPE": "Release",
+        "ACE_WERROR": "ON",
+        "ACE_SIMULATOR": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
     }
   ],
   "buildPresets": [
+    { "name": "simulator", "configurePreset": "simulator" },
     { "name": "dev", "configurePreset": "dev" },
     { "name": "asan", "configurePreset": "asan" },
     { "name": "release", "configurePreset": "release" },

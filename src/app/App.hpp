@@ -2,6 +2,7 @@
 
 #include "app/ScreenPictures.hpp"
 #include "app/StartMessage.hpp"
+#include "app/TouchButtons.hpp"
 #include "app/WindowMode.hpp"
 #include "assets/DataFolder.hpp"
 #include "assets/GameText.hpp"
@@ -13,6 +14,7 @@
 #include "game/Replay.hpp"
 #include "platform/Gamepads.hpp"
 #include "platform/Keyboard.hpp"
+#include "platform/Touches.hpp"
 #include "render/Gpu.hpp"
 #include "render/Renderer.hpp"
 #include "sound/SoundOutput.hpp"
@@ -54,6 +56,12 @@ namespace ace::app {
     // Reads a replay the game needs, or says in the log why it can't.
     [[nodiscard]] std::optional<game::Replay> LoadReplay(
         const game::CourseNumber& number) const;
+    // What the player holds in the next tick, on whatever device.
+    game::ControlSet TakeControls();
+    // On a phone: keeps the screen from going dark while the player drives
+    // or watches a replay, and lets it in the menu, in a pause and in the
+    // races the game shows by itself.
+    void KeepAwake();
     // While the game waits, its sound does.
     void SetSoundPaused(bool isPaused);
     // Starts counting time anew, so what went by is never made up for.
@@ -85,16 +93,23 @@ namespace ace::app {
     // None until everything is loaded.
     std::unique_ptr<ScreenPictures> pictures;
     std::unique_ptr<sound::SoundOutput> sound;
+    TouchButtons touchButtons;
 
     int savedCount = 0;
     int keptReplayCount = 0;
     platform::Keyboard keyboard;
     platform::Gamepads gamepads;
+    platform::Touches touches;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;
     // Set while iOS has the app inactive or in the background: no GPU work
     // is allowed then, and that time is not game time.
     bool inBackground = false;
+    // Set when it comes back from there in a race, which is then paused.
+    bool pausesRace = false;
+    bool isAwake = true;
+    // Whether the last way out of the menu was the player's choice.
+    bool isPlayersRace = false;
     // Nor is the time while the window can't be seen.
     bool wasHidden = false;
   };

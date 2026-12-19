@@ -47,6 +47,8 @@ namespace ace::game {
     void Cut();
 
     [[nodiscard]] const Motion& Place() const;
+    // The player's, as PlayersCamera's.
+    [[nodiscard]] int PickedView() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:

@@ -689,6 +689,10 @@ namespace ace::game {
     return phase;
   }
 
+  int RaceScreen::PickedView() const {
+    return camera.PickedView();
+  }
+
   bool RaceScreen::IsFlyingBy() const {
     return phase == Phase::FLY_BY;
   }

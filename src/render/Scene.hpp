@@ -150,6 +150,8 @@ namespace ace::render {
     // can be and in the middle, with black around it. None: it fills what
     // it is drawn into.
     std::optional<float> aspect;
+    // Over all of that and the black, in pixels of what it is drawn into.
+    std::vector<FlatItem> top;
   };
 
 }  // namespace ace::render

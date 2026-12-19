@@ -9,6 +9,9 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 readonly TOOLS=.venv/bin
+# Half the processors, so that the computer stays usable.
+JOBS=$(($(getconf _NPROCESSORS_ONLN) / 2))
+readonly JOBS
 if [[ ! -x $TOOLS/clang-format ]]; then
   echo "check: run scripts/setup.sh first" >&2
   exit 1
@@ -83,7 +86,8 @@ tidy() {
   if [[ $(uname) == Darwin ]]; then
     extra=("--extra-arg=-isysroot$(xcrun --show-sdk-path)")
   fi
-  onFiles 'src/*.cpp' 'tests/*.cpp' -- \
+  # A few files at a time, several at once.
+  onFiles 'src/*.cpp' 'tests/*.cpp' -- -P "$JOBS" -n 4 \
     $TOOLS/clang-tidy -p build/dev --quiet ${extra[@]+"${extra[@]}"}
 }
 
@@ -111,14 +115,14 @@ step "rumdl" onFiles '*.md' -- $TOOLS/rumdl check --no-cache
 
 if [[ $mode == full ]]; then
   step "build (dev)" build dev
-  step "tests (dev)" ctest --preset dev
+  step "tests (dev)" ctest --preset dev -j "$JOBS"
   if [[ $(uname -sm) == "Darwin arm64" ]] &&
     arch -x86_64 /usr/bin/true 2>/dev/null; then
-    step "the same on another processor" scripts/compare-builds.sh
+    step "the same on other systems" scripts/compare-builds.sh
   fi
   step "clang-tidy" tidy
   step "build (asan)" build asan
-  step "tests (asan)" ctest --preset asan
+  step "tests (asan)" ctest --preset asan -j "$JOBS"
   if [[ $(uname) == Darwin ]]; then
     step "build (iOS simulator)" build ios ios-simulator
   fi

@@ -534,17 +534,33 @@ namespace ace::render {
               .to = {.right = SCREEN_WIDTH, .bottom = SCREEN_HEIGHT},
               .tint = scene.background,
           },
-          commands, pass);
+          SCREEN_WIDTH, SCREEN_HEIGHT, commands, pass);
     }
     const float aspect = viewport.w / viewport.h;
     for (const SceneItem& item : scene.items) {
       DrawItem(item, scene, aspect, commands, pass);
     }
     for (const FlatItem& item : scene.flats) {
-      DrawFlat(item, commands, pass);
+      DrawFlat(item, SCREEN_WIDTH, SCREEN_HEIGHT, commands, pass);
     }
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, aspect, commands, pass);
+    }
+    if (!scene.top.empty()) {
+      const SDL_GPUViewport everything{
+          .w = static_cast<float>(width),
+          .h = static_cast<float>(height),
+          .max_depth = 1.0f,
+      };
+      const SDL_Rect whole{
+          .w = static_cast<int>(width),
+          .h = static_cast<int>(height),
+      };
+      SDL_SetGPUViewport(pass, &everything);
+      SDL_SetGPUScissor(pass, &whole);
+      for (const FlatItem& item : scene.top) {
+        DrawFlat(item, everything.w, everything.h, commands, pass);
+      }
     }
     SDL_EndGPURenderPass(pass);
   }
@@ -597,7 +613,8 @@ namespace ace::render {
     SDL_DrawGPUPrimitives(pass, item.mesh->cornerCount, 1, 0, 0);
   }
 
-  void Renderer::DrawFlat(const FlatItem& item, SDL_GPUCommandBuffer* commands,
+  void Renderer::DrawFlat(const FlatItem& item, float width, float height,
+                          SDL_GPUCommandBuffer* commands,
                           SDL_GPURenderPass* pass) {
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
     const Rectangle from =
@@ -607,10 +624,10 @@ namespace ace::render {
     const FlatPlaceUniforms place{
         .to =
             {
-                item.to.left / SCREEN_WIDTH * 2.0f - 1.0f,
-                1.0f - item.to.top / SCREEN_HEIGHT * 2.0f,
-                item.to.right / SCREEN_WIDTH * 2.0f - 1.0f,
-                1.0f - item.to.bottom / SCREEN_HEIGHT * 2.0f,
+                item.to.left / width * 2.0f - 1.0f,
+                1.0f - item.to.top / height * 2.0f,
+                item.to.right / width * 2.0f - 1.0f,
+                1.0f - item.to.bottom / height * 2.0f,
             },
         .from =
             {
@@ -619,7 +636,7 @@ namespace ace::render {
                 from.right / texture.width,
                 from.bottom / texture.height,
             },
-        .lean = {item.lean / SCREEN_WIDTH * 2.0f},
+        .lean = {item.lean / width * 2.0f},
     };
     // From the middle of its first pixel to the middle of its last.
     const FlatLookUniforms look{

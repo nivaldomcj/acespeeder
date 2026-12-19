@@ -173,6 +173,10 @@ namespace ace::game {
                          car.pose.orientation.up);
   }
 
+  int PlayersCamera::PickedView() const {
+    return view;
+  }
+
   const math::Pose& PlayersCamera::Place() const {
     return place;
   }

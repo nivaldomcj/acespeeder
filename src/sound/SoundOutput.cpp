@@ -101,6 +101,9 @@ namespace ace::sound {
     }
     // A sound follows its tick by a hundredth of a second and a bit.
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "512");
+    // On iPhones and iPads: the silent switch counts, and what the player
+    // listens to already goes on.
+    SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "ambient");
     constexpr SDL_AudioSpec SPEC{
         .format = SDL_AUDIO_F32,
         .channels = 2,

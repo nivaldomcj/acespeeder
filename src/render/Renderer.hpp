@@ -74,8 +74,9 @@ namespace ace::render {
     [[nodiscard]] GpuPipeline MakeFlatPipeline(Blend blend) const;
     void DrawItem(const SceneItem& item, const Scene& scene, float aspect,
                   SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass);
-    void DrawFlat(const FlatItem& item, SDL_GPUCommandBuffer* commands,
-                  SDL_GPURenderPass* pass);
+    // width and height: of the screen the item is placed on, in its units.
+    void DrawFlat(const FlatItem& item, float width, float height,
+                  SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass);
 
     SDL_GPUDevice* device;
     SDL_GPUTextureFormat colorFormat;

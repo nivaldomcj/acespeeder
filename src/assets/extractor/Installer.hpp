@@ -31,6 +31,9 @@ namespace ace::assets::extractor {
     // into folders, the courses and the texts.
     void WriteData(const std::filesystem::path& folder) const;
 
+    // Writes the app's icon, as AppIcon::WriteTo does.
+    void WriteIcon(const std::filesystem::path& document) const;
+
     // One file's bytes. It unpacks the whole cabinet each time.
     [[nodiscard]] std::vector<std::uint8_t> ReadFile(
         std::string_view name) const;

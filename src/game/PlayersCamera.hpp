@@ -30,6 +30,8 @@ namespace ace::game {
     void GoOnFrom(const math::Pose& camera, const CarState& car);
 
     [[nodiscard]] const math::Pose& Place() const;
+    // Which of the four views, from 0 for the nearest.
+    [[nodiscard]] int PickedView() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:

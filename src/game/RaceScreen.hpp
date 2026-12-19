@@ -166,6 +166,9 @@ namespace ace::game {
     // Whether Back does something: it pauses the race, or ends the pause.
     [[nodiscard]] bool TakesBack() const;
     [[nodiscard]] bool IsFlyingBy() const;
+    // Which of the four views the player's camera has, from 0 for the
+    // nearest.
+    [[nodiscard]] int PickedView() const;
     // Valid in a failure.
     [[nodiscard]] Failure FailureOf() const;
     [[nodiscard]] EndingStep CurrentEndingStep() const;

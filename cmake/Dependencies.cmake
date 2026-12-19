@@ -24,9 +24,19 @@ set(SDL_TEST_LIBRARY OFF)
 set(SDL_TESTS OFF)
 set(SDL_EXAMPLES OFF)
 set(SDL_INSTALL OFF)
+# The simulator says it has an older graphics processor than SDL asks for,
+# yet draws all we draw: there SDL doesn't ask.
+set(ACE_SDL_PATCH)
+if(ACE_SIMULATOR)
+  set(ACE_SDL_PATCH PATCH_COMMAND /usr/bin/sed -i.before
+    "s/= .device supportsFamily:MTLGPUFamilyApple3./= true/"
+    src/gpu/metal/SDL_gpu_metal.m
+  )
+endif()
 ace_declare_archive(SDL3 SDL3-3.4.22.tar.gz
   https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
   60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+  ${ACE_SDL_PATCH}
 )
 FetchContent_MakeAvailable(SDL3)
 

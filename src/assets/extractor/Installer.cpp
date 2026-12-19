@@ -5,6 +5,7 @@
 #include "assets/DataFolder.hpp"
 #include "assets/Files.hpp"
 #include "assets/extractor/CourseReader.hpp"
+#include "assets/extractor/IconReader.hpp"
 #include "assets/extractor/Sha256.hpp"
 #include "assets/extractor/TextReader.hpp"
 
@@ -15,7 +16,7 @@ namespace ace::assets::extractor {
 
   namespace {
 
-    // The program the courses and texts come from.
+    // The program the courses, the texts and the icon come from.
     constexpr std::string_view PROGRAM = "AceSpeeder_window.exe";
 
     struct Kind {
@@ -78,6 +79,11 @@ namespace ace::assets::extractor {
     }
     WriteFile(folder / "texts.txt", ReadTexts(ProgramMemory(program)).Write());
     DataFolder::Finish(folder);
+  }
+
+  void Installer::WriteIcon(const std::filesystem::path& document) const {
+    const std::vector<std::uint8_t> program = ReadFile(PROGRAM);
+    ReadIcon(ProgramMemory(program)).WriteTo(document);
   }
 
   std::vector<std::uint8_t> Installer::ReadFile(std::string_view name) const {
