@@ -3,6 +3,7 @@
 #include "assets/Files.hpp"
 #include "assets/extractor/FontPackage.hpp"
 #include "assets/extractor/Installer.hpp"
+#include "assets/extractor/SoundBank.hpp"
 
 #include <cstddef>
 #include <exception>
@@ -16,6 +17,7 @@ using ace::assets::ReadFile;
 using ace::assets::extractor::Cabinet;
 using ace::assets::extractor::FontPackage;
 using ace::assets::extractor::Installer;
+using ace::assets::extractor::SoundBank;
 
 namespace {
 
@@ -27,7 +29,9 @@ namespace {
       "       ace_extract --font-license <arialb32.exe>\n"
       "         shows the license of Microsoft's Arial Black package\n"
       "       ace_extract --font <arialb32.exe> <folder>\n"
-      "         adds the font to the game's data folder\n";
+      "         adds the font to the game's data folder\n"
+      "       ace_extract --bank <file.dls or file.sf2> <folder>\n"
+      "         adds the sound bank that plays the music\n";
 
   // Returns the program's exit code.
   int Run(const std::vector<std::string_view>& arguments) {
@@ -44,6 +48,10 @@ namespace {
     }
     if (arguments.size() == 3 && arguments.at(0) == "--font") {
       FontPackage(ReadFile(arguments.at(1))).WriteFont(arguments.at(2));
+      return 0;
+    }
+    if (arguments.size() == 3 && arguments.at(0) == "--bank") {
+      SoundBank(ReadFile(arguments.at(1))).WriteTo(arguments.at(2));
       return 0;
     }
     if (arguments.size() == 2 && !arguments.at(0).starts_with('-')) {

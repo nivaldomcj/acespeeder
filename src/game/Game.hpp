@@ -13,6 +13,7 @@
 #include "game/Random.hpp"
 #include "game/Replay.hpp"
 #include "game/SaveData.hpp"
+#include "game/Sounds.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -82,6 +83,12 @@ namespace ace::game {
     [[nodiscard]] CourseNumber KeptReplayCourse() const;
     [[nodiscard]] int KeptReplayCount() const;
 
+    // The sound effects of the last tick. Silent when the player has turned
+    // them off.
+    [[nodiscard]] const TickSounds& Sounds() const;
+    // The music to be heard now. None also when the player has turned it off.
+    [[nodiscard]] std::optional<Tune> Music() const;
+
     // Stands for everything that decides how the game goes on, except the
     // course's own data.
     [[nodiscard]] std::uint64_t StateFingerprint() const;
@@ -110,6 +117,7 @@ namespace ace::game {
     // game has that course and the replay, if it plays one.
     void GoTo(Destination next);
     void Start();
+    void PlayTune(int number);
 
     Screen screen;
     Controls controls;
@@ -134,6 +142,10 @@ namespace ace::game {
     Course course;
     // Which one course is.
     std::optional<CourseNumber> courseNumber;
+    // What the game sounds like decides nothing in it.
+    TickSounds sounds;
+    std::optional<Tune> tune;
+    int tunesStarted = 0;
   };
 
 }  // namespace ace::game

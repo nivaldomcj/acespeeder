@@ -169,6 +169,15 @@ namespace ace::game {
     return hit;
   }
 
+  std::optional<math::Vector3> TowardsWall(const Course& course,
+                                           const CarState& car, WallHit hit) {
+    if (hit != WallHit::LEFT && hit != WallHit::RIGHT) {
+      return std::nullopt;
+    }
+    const float side = hit == WallHit::RIGHT ? 1.0f : -1.0f;
+    return side * PoseOnRoad(course, car.place).orientation.right;
+  }
+
   void FindRoad(const Course& course, const RoadSides& sides, CarState& car) {
     constexpr float REACH_OF_RAILS = 120.0f;
     constexpr double FALLEN = 150.0;

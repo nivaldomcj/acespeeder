@@ -4,6 +4,7 @@
 #include "game/Course.hpp"
 
 #include <cstdint>
+#include <optional>
 
 namespace ace::game {
 
@@ -35,6 +36,11 @@ namespace ace::game {
   // Original: 0x4057fd, in the car's update.
   WallHit KeepOffWalls(const Course& course, const RoadSides& sides,
                        CarState& car);
+
+  // The way from a car to the wall it has hit, in the world and one unit
+  // long. None for the ceiling, and from outside the road.
+  std::optional<math::Vector3> TowardsWall(const Course& course,
+                                           const CarState& car, WallHit hit);
 
   // Works out whether a car is between the walls, has a road below it and
   // is still on the course. sides may be those of the segment it just left:

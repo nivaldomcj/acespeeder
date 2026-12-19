@@ -15,6 +15,7 @@
 #include "platform/Keyboard.hpp"
 #include "render/Gpu.hpp"
 #include "render/Renderer.hpp"
+#include "sound/SoundOutput.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -53,6 +54,8 @@ namespace ace::app {
     // Reads a replay the game needs, or says in the log why it can't.
     [[nodiscard]] std::optional<game::Replay> LoadReplay(
         const game::CourseNumber& number) const;
+    // While the game waits, its sound does.
+    void SetSoundPaused(bool isPaused);
     // Starts counting time anew, so what went by is never made up for.
     void RestartClock();
     // Writes the save when the game has changed it.
@@ -81,6 +84,7 @@ namespace ace::app {
     std::optional<std::uint64_t> startedNs;
     // None until everything is loaded.
     std::unique_ptr<ScreenPictures> pictures;
+    std::unique_ptr<sound::SoundOutput> sound;
 
     int savedCount = 0;
     int keptReplayCount = 0;

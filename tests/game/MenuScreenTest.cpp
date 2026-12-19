@@ -25,7 +25,7 @@ using ace::game::SaveData;
 using Choice = ace::game::MenuScreen::Choice;
 using Event = ace::game::MenuScreen::Event;
 using Page = ace::game::MenuScreen::Page;
-using Sound = ace::game::MenuScreen::Sound;
+using ace::game::Sound;
 
 namespace {
 

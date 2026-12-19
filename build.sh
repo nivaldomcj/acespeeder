@@ -3,12 +3,15 @@
 # program, takes the game's files out of the installer and puts both in
 # build/AceSpeeder.
 #
-#   ./build.sh [--font <arialb32.exe>] [acespeeder.exe]
+#   ./build.sh [--font <arialb32.exe>] [--bank <file.dls or file.sf2>]
+#     [acespeeder.exe]
 #
 # The installer is originals/acespeeder.exe unless you name another place.
 # The game draws its text with Microsoft's Arial Black: the script downloads
 # its free package, or takes yours (from --font or originals/arialb32.exe),
-# and shows you its license first.
+# and shows you its license first. The music plays with the instruments of
+# your own system's sound bank, as in the original, or with those of the bank
+# you name; without either, the script downloads a free one.
 set -euo pipefail
 readonly START=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -16,6 +19,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 readonly OUTPUT=build/AceSpeeder
 readonly FONT_URL=https://downloads.sourceforge.net/corefonts/arialb32.exe
 readonly FONT_CACHE=.cache/downloads/arialb32.exe
+readonly SYSTEM_BANK=/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls
+# GeneralUser GS 2.0.3, whose license allows its use in software.
+readonly BANK_URL=https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a/GeneralUser-GS.sf2
+readonly BANK_SHA256=9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe
+readonly BANK_CACHE=.cache/downloads/GeneralUser-GS-2.0.3.sf2
 
 fail() {
   echo "build: $1" >&2
@@ -32,6 +40,7 @@ fromStart() {
 
 installer=$PWD/originals/acespeeder.exe
 font=""
+bank=""
 while (($#)); do
   case $1 in
     --font)
@@ -39,7 +48,13 @@ while (($#)); do
       font=$(fromStart "$2")
       shift 2
       ;;
-    -*) fail "usage: ./build.sh [--font <arialb32.exe>] [acespeeder.exe]" ;;
+    --bank)
+      (($# >= 2)) || fail "--bank needs the path of a .dls or .sf2 file"
+      bank=$(fromStart "$2")
+      [[ -f $bank ]] || fail "there is no sound bank at $bank"
+      shift 2
+      ;;
+    -*) fail "usage: ./build.sh [--font <arialb32.exe>] [--bank <file>] [acespeeder.exe]" ;;
     *)
       installer=$(fromStart "$1")
       shift
@@ -107,6 +122,33 @@ addFont() {
 }
 echo "== The font"
 addFont
+
+# Without any the game has no music, so it is worth another run.
+addBank() {
+  if [[ -n $bank ]]; then
+    "$EXTRACT" --bank "$bank" "$OUTPUT/data"
+    echo "The music plays with the sounds of $bank."
+    return
+  fi
+  if [[ -f $SYSTEM_BANK ]]; then
+    "$EXTRACT" --bank "$SYSTEM_BANK" "$OUTPUT/data"
+    echo "The music plays with this Mac's own sounds."
+    return
+  fi
+  if ! echo "$BANK_SHA256  $BANK_CACHE" | shasum -a 256 -c - >/dev/null 2>&1; then
+    mkdir -p "$(dirname "$BANK_CACHE")"
+    if ! curl -fsSL --proto '=https' --connect-timeout 20 -o "$BANK_CACHE" "$BANK_URL" ||
+      ! echo "$BANK_SHA256  $BANK_CACHE" | shasum -a 256 -c - >/dev/null; then
+      rm -f "$BANK_CACHE"
+      echo "build: the free sound bank for the music could not be downloaded; run this again later" >&2
+      return
+    fi
+  fi
+  "$EXTRACT" --bank "$BANK_CACHE" "$OUTPUT/data"
+  echo "The music plays with a free set of sounds, GeneralUser GS: your system has none of its own."
+}
+echo "== The music's sounds"
+addBank
 
 echo
 echo "Done: $OUTPUT/acespeeder"

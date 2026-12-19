@@ -24,6 +24,9 @@ namespace ace::game {
     using LoadReplay =
         std::function<std::optional<Replay>(const CourseNumber&)>;
 
+    // Called after each tick: what it sounds like is gone with the next.
+    using TickDone = std::function<void()>;
+
     GameRunner();
 
     // Runs the ticks that are due after this much more time. When the game
@@ -32,7 +35,7 @@ namespace ace::game {
     // never made up for with extra ticks.
     bool Advance(Game& game, std::chrono::nanoseconds time,
                  const TakeControls& takeControls, const LoadCourse& loadCourse,
-                 const LoadReplay& loadReplay);
+                 const LoadReplay& loadReplay, const TickDone& tickDone = {});
 
     // How much of the next tick has gone by, from 0 to just under 1.
     [[nodiscard]] float Fraction() const;

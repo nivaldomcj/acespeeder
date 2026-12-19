@@ -15,11 +15,18 @@ namespace ace::game {
   }
 
   void Game::Advance(const ControlSet& held) {
+    sounds = {};
     if (needsReplay || needsCourse) {
       return;
     }
     controls.Advance(held);
+    // The setting as it was: turning the effects off still clicks, turning
+    // them on doesn't yet.
+    const bool isHeard = save.options.soundEffects;
     std::visit([this](auto& current) { Run(current); }, screen);
+    if (!isHeard) {
+      sounds = {};
+    }
   }
 
   std::optional<CourseNumber> Game::NeededReplay() const {
@@ -92,6 +99,14 @@ namespace ace::game {
     return keptReplayCount;
   }
 
+  const TickSounds& Game::Sounds() const {
+    return sounds;
+  }
+
+  std::optional<Tune> Game::Music() const {
+    return save.options.music ? tune : std::nullopt;
+  }
+
   void Game::Run(OpeningScreen& opening) {
     if (opening.Advance(controls)) {
       OpenMenu();
@@ -99,8 +114,17 @@ namespace ace::game {
   }
 
   void Game::Run(MenuScreen& menu) {
+    const Options before = save.options;
     const std::optional<MenuScreen::Event> event =
         menu.Advance(controls, replays, save);
+    if (const auto sound = menu.SoundStarted()) {
+      sounds.Start(*sound);
+    }
+    // The menu's tune starts again with every change of the sound.
+    if (save.options.music != before.music ||
+        save.options.soundEffects != before.soundEffects) {
+      PlayTune(Tune::MENU);
+    }
     if (!event) {
       return;
     }
@@ -114,6 +138,7 @@ namespace ace::game {
         break;
       case MenuScreen::Event::EXIT:
         screen = ExitScreen{};
+        tune.reset();
         break;
       case MenuScreen::Event::SETTINGS_KEPT:
         ++saveCount;
@@ -124,6 +149,7 @@ namespace ace::game {
   void Game::Run(RaceScreen& race) {
     const std::optional<RaceScreen::Event> event =
         race.Advance(course, controls);
+    sounds = race.Sounds();
     if (!event) {
       return;
     }
@@ -148,14 +174,21 @@ namespace ace::game {
   }
 
   void Game::Run(CourseDemoScreen& demo) {
-    if (demo.Advance(course, controls)) {
+    const bool isOver = demo.Advance(course, controls);
+    sounds = demo.Sounds();
+    if (isOver) {
       OpenMenu();
     }
   }
 
   void Game::Run(ClosingScreen& closing) {
-    if (closing.Advance()) {
+    const bool isOver = closing.Advance();
+    if (closing.SoundsRank()) {
+      sounds.Start(Sound::LAP);
+    }
+    if (isOver) {
       screen = OpeningScreen{};
+      tune.reset();
     }
   }
 
@@ -165,6 +198,7 @@ namespace ace::game {
   void Game::OpenMenu() {
     setup = {};
     screen = MenuScreen();
+    PlayTune(Tune::MENU);
   }
 
   void Game::ShowAttractMode() {
@@ -197,6 +231,7 @@ namespace ace::game {
       ++saveCount;
       setup.course.course = 0;
       screen = ClosingScreen(rank);
+      PlayTune(Tune::CLOSING);
       return;
     }
     GoTo(Destination::RACE);
@@ -233,6 +268,8 @@ namespace ace::game {
 
   void Game::GoTo(Destination next) {
     destination = next;
+    // Not a sound while the next course is read.
+    tune.reset();
     needsReplay = next == Destination::RACE && setup.mode == RaceMode::REPLAY;
     needsCourse = courseNumber != setup.course;
     if (!needsReplay && !needsCourse) {
@@ -240,7 +277,14 @@ namespace ace::game {
     }
   }
 
+  void Game::PlayTune(int number) {
+    ++tunesStarted;
+    tune = {.number = number, .start = tunesStarted};
+  }
+
+  // Both play the course's tune, from its beginning.
   void Game::Start() {
+    PlayTune(Tune::FIRST_COURSE + course.music);
     switch (destination) {
       case Destination::RACE:
         screen = RaceScreen(course, setup, looks.Next(),

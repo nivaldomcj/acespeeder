@@ -56,6 +56,7 @@ add_library(ace_game STATIC
   src/game/ReplayCamera.cpp
   src/game/Road.cpp
   src/game/SaveData.cpp
+  src/game/Sounds.cpp
   src/game/Walls.cpp
   src/game/Zones.cpp
 )
@@ -70,6 +71,7 @@ add_library(ace_assets STATIC
   src/assets/DataFolder.cpp
   src/assets/Files.cpp
   src/assets/GameText.cpp
+  src/assets/MidiFile.cpp
   src/assets/Model.cpp
   src/assets/Picture.cpp
   src/assets/ReplayFile.cpp
@@ -77,6 +79,7 @@ add_library(ace_assets STATIC
   src/assets/SaveFile.cpp
   src/assets/TextLines.cpp
   src/assets/TextureFiles.cpp
+  src/assets/WaveFile.cpp
 )
 target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 
@@ -114,6 +117,18 @@ target_link_libraries(ace_render
   PRIVATE ace_options stb_truetype
 )
 
+# The sound effects and the music.
+add_library(ace_sound STATIC
+  src/sound/BankSynth.cpp
+  src/sound/EffectMixer.cpp
+  src/sound/SongPlayer.cpp
+  src/sound/SoundOutput.cpp
+)
+target_link_libraries(ace_sound
+  PUBLIC ace_assets SDL3::SDL3
+  PRIVATE ace_options libfluidsynth
+)
+
 # Makes the data folder from the player's installer, while the game is
 # built. It runs on the machine that builds, so a build for a phone has no
 # use for it.
@@ -126,6 +141,7 @@ if(NOT IOS AND NOT ANDROID)
     src/assets/extractor/LzxDecoder.cpp
     src/assets/extractor/ProgramMemory.cpp
     src/assets/extractor/Sha256.cpp
+    src/assets/extractor/SoundBank.cpp
     src/assets/extractor/TextReader.cpp
     src/assets/extractor/X86Interpreter.cpp
   )
@@ -141,6 +157,17 @@ if(NOT IOS AND NOT ANDROID)
       $<TARGET_FILE_DIR:acespeeder>/data
     VERBATIM
   )
+  # With the Mac's own sound bank for the music.
+  set(ACE_MAC_BANK
+    /System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls
+  )
+  if(EXISTS ${ACE_MAC_BANK})
+    add_custom_command(TARGET data POST_BUILD
+      COMMAND ace_extract --bank ${ACE_MAC_BANK}
+        $<TARGET_FILE_DIR:acespeeder>/data
+      VERBATIM
+    )
+  endif()
 endif()
 
 # The application: window, GPU, input and the main loop, on SDL3.
@@ -158,7 +185,7 @@ add_executable(acespeeder
 )
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
 target_link_libraries(acespeeder
-  PRIVATE ace_platform ace_render ace_options
+  PRIVATE ace_platform ace_render ace_sound ace_options
 )
 
 # For development: shows the game's models and courses. Not part of what
@@ -231,6 +258,8 @@ if(ACE_TESTS)
     tests/game/SaveDataTest.cpp
     tests/game/ScreenLengthTest.cpp
     tests/game/ScreenReferenceTest.cpp
+    tests/game/SoundReferenceTest.cpp
+    tests/game/SoundsTest.cpp
     tests/game/WallsTest.cpp
     tests/game/ZonesTest.cpp
     tests/math/OrientationTest.cpp
@@ -247,16 +276,19 @@ if(ACE_TESTS)
     tests/assets/CourseFileTest.cpp
     tests/assets/DataFolderTest.cpp
     tests/assets/GameTextTest.cpp
+    tests/assets/MidiFileTest.cpp
     tests/assets/ModelTest.cpp
     tests/assets/PictureTest.cpp
     tests/assets/ReplayFileTest.cpp
     tests/assets/ReplayFoldersTest.cpp
     tests/assets/SaveFileTest.cpp
     tests/assets/TextureFilesTest.cpp
+    tests/assets/WaveFileTest.cpp
     tests/assets/extractor/CabinetTest.cpp
     tests/assets/extractor/CourseReaderTest.cpp
     tests/assets/extractor/InstallerTest.cpp
     tests/assets/extractor/Sha256Test.cpp
+    tests/assets/extractor/SoundBankTest.cpp
     tests/assets/extractor/X86InterpreterTest.cpp
     tests/DifferencesTest.cpp
     tests/platform/GamepadsTest.cpp
@@ -270,6 +302,10 @@ if(ACE_TESTS)
     tests/render/RendererTest.cpp
     tests/render/SceneryTest.cpp
     tests/render/TextTest.cpp
+    tests/sound/BankSynthTest.cpp
+    tests/sound/EffectMixerTest.cpp
+    tests/sound/SongPlayerTest.cpp
+    tests/sound/SoundOutputTest.cpp
     tests/viewer/OptionsTest.cpp
     src/app/GlowingWords.cpp
     src/app/OverlayPainter.cpp
@@ -293,7 +329,7 @@ if(ACE_TESTS)
     )
     catch_discover_tests(${tests})
   endforeach()
-  target_link_libraries(ace_tests PRIVATE ace_platform ace_render)
+  target_link_libraries(ace_tests PRIVATE ace_platform ace_render ace_sound)
   # The command line itself, on the player's copy when it is there.
   if(EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
     add_test(NAME "ace_extract lists the installer's files"

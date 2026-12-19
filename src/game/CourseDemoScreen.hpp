@@ -9,6 +9,7 @@
 #include "game/Motion.hpp"
 #include "game/PlayersCamera.hpp"
 #include "game/Props.hpp"
+#include "game/Sounds.hpp"
 #include "math/Pose.hpp"
 #include "math/Vector3.hpp"
 
@@ -61,6 +62,8 @@ namespace ace::game {
     [[nodiscard]] const Props& Models() const;
     [[nodiscard]] const Doors& DoorsAhead() const;
     [[nodiscard]] const CourseDressing& Dressing() const;
+    // The machine's, as in a race but for the engine's.
+    [[nodiscard]] const TickSounds& Sounds() const;
     void AddTo(Fingerprint& fingerprint) const;
 
   private:
@@ -90,6 +93,8 @@ namespace ace::game {
     Props props;
     Doors doors;
     CourseDressing dressing;
+    // Nothing depends on them.
+    TickSounds sounds;
   };
 
 }  // namespace ace::game

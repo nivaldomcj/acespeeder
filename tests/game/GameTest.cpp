@@ -25,6 +25,8 @@ using ace::game::RaceMode;
 using ace::game::RaceScreen;
 using ace::game::Rank;
 using ace::game::Replay;
+using ace::game::Sound;
+using ace::game::Tune;
 using ace::tests::Script;
 using ace::tests::ThroughMenu;
 using Choice = ace::game::MenuScreen::Choice;
@@ -263,7 +265,16 @@ TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
   CHECK(rank != Rank::NONE);
   CHECK(player.Played().Saved().bestRanks.front() == rank);
   CHECK(player.Played().Saved().IsOpen(1));
-  player.WaitFor<OpeningScreen>();
+  // It has its own tune, and the rank a sound; the opening is silent.
+  CHECK(player.Played().Music().value_or(Tune{}).number == Tune::CLOSING);
+  int sounds = 0;
+  while (player.IsOn<ClosingScreen>()) {
+    player.Tick();
+    sounds += player.Played().Sounds().Starts(Sound::LAP) ? 1 : 0;
+  }
+  CHECK(sounds == 1);
+  REQUIRE(player.IsOn<OpeningScreen>());
+  CHECK(!player.Played().Music().has_value());
 }
 
 TEST_CASE("a stage that is not open can't be started") {

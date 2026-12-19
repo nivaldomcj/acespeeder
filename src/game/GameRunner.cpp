@@ -9,10 +9,14 @@ namespace ace::game {
   bool GameRunner::Advance(Game& game, std::chrono::nanoseconds time,
                            const TakeControls& takeControls,
                            const LoadCourse& loadCourse,
-                           const LoadReplay& loadReplay) {
+                           const LoadReplay& loadReplay,
+                           const TickDone& tickDone) {
     const int count = timestep.Advance(time);
     for (int i = 0; i < count; ++i) {
       game.Advance(takeControls());
+      if (tickDone) {
+        tickDone();
+      }
       bool hasLoaded = false;
       if (const auto number = game.NeededReplay()) {
         game.GiveReplay(loadReplay(*number));

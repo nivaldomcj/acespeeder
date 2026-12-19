@@ -126,6 +126,10 @@ TEST_CASE("a damaged course is refused, with the place") {
                     ContainsSubstring("an unknown kind of road"));
   CHECK_THROWS_AS(ReadCourse(Replaced(text, "gates 1", "gates -1"), "c"),
                   DataError);
+  for (const char* const music : {"music -1", "music 6"}) {
+    CHECK_THROWS_WITH(ReadCourse(Replaced(text, "music 4", music), "c"),
+                      ContainsSubstring("an unknown piece of music"));
+  }
   CHECK_THROWS_AS(ReadCourse(text + "more\n", "c"), DataError);
 }
 

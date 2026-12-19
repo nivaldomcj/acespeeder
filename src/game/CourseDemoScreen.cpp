@@ -38,6 +38,7 @@ namespace ace::game {
       GoTo(Part::CLOSING);
     }
     shown = part;
+    sounds = {};
     props.Advance();
     doors.Advance();
     const double time = ScreenTimeAt(partTicks);
@@ -116,10 +117,12 @@ namespace ace::game {
         .yaw = 0.6,
     };
     // The keys only make it lean, as in the original.
-    car.Advance(course, {
-                            .left = controls.IsHeld(Control::LEFT),
-                            .right = controls.IsHeld(Control::RIGHT),
-                        });
+    const CarEvents events =
+        car.Advance(course, {
+                                .left = controls.IsHeld(Control::LEFT),
+                                .right = controls.IsHeld(Control::RIGHT),
+                            });
+    sounds.Start(course, car.State(), events);
     playersCamera.Advance(course, car.State(), controls, partTicks);
     math::Pose place = playersCamera.Place();
     place.orientation = Swaying(place.orientation, swayTicks, HAND);
@@ -205,6 +208,10 @@ namespace ace::game {
 
   const CourseDressing& CourseDemoScreen::Dressing() const {
     return dressing;
+  }
+
+  const TickSounds& CourseDemoScreen::Sounds() const {
+    return sounds;
   }
 
   void CourseDemoScreen::AddTo(Fingerprint& fingerprint) const {

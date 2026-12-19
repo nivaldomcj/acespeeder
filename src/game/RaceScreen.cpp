@@ -88,6 +88,7 @@ namespace ace::game {
       const Course& course, const Controls& controls) {
     ++ticks;
     bumps.clear();
+    sounds = {};
     lastMessage = std::exchange(message, std::nullopt);
     doors.Advance();
     std::optional<Event> event;
@@ -125,6 +126,14 @@ namespace ace::game {
     sparks.Advance();
     smoke.Advance(chance);
     ++ringAge;
+    if (phase == Phase::RACE) {
+      sounds.LoopEngine(cars.front().State());
+      if (isLowOnPower) {
+        sounds.LoopPowerWarning();
+      }
+    } else {
+      isLowOnPower = false;
+    }
     return event;
   }
 
@@ -168,6 +177,7 @@ namespace ace::game {
     if (controls.IsPressed(Control::BACK) ||
         (mode == RaceMode::REPLAY && controls.IsPressed(Control::BUTTON))) {
       phase = Phase::PAUSE;
+      sounds.Start(Sound::CONFIRM);
       StandStill();
       camera.Stay();
       return;
@@ -184,6 +194,7 @@ namespace ace::game {
     } else {
       camera.Drive(course, player, controls, clockTicks);
     }
+    Warn(course);
     CheckEndings(course);
   }
 
@@ -260,6 +271,7 @@ namespace ace::game {
     camera.Stay();
     if (controls.IsPressed(Control::BUTTON) ||
         controls.IsPressed(Control::BACK)) {
+      sounds.Start(Sound::CONFIRM);
       if (isLeaving) {
         phase = Phase::LEAVING;
         clockTicks = 0;
@@ -268,9 +280,11 @@ namespace ace::game {
       }
     }
     if (controls.IsPressed(Control::RIGHT)) {
+      sounds.Start(Sound::CURSOR);
       isLeaving = !isLeaving;
     }
     if (controls.IsPressed(Control::LEFT)) {
+      sounds.Start(Sound::CURSOR);
       isLeaving = !isLeaving;
     }
   }
@@ -330,12 +344,17 @@ namespace ace::game {
         }
         break;
       case ResultStep::REPLAY_QUESTION:
+        if (controls.IsPressed(Control::LEFT) ||
+            controls.IsPressed(Control::RIGHT)) {
+          sounds.Start(Sound::CURSOR);
+        }
         if (controls.IsPressed(Control::LEFT) !=
             controls.IsPressed(Control::RIGHT)) {
           isDeclining = !isDeclining;
         }
         // Left alone, the question saves too. Original: 0x412142.
         if (goesOn) {
+          sounds.Start(Sound::CONFIRM);
           next = AfterQuestion();
           if (!isDeclining) {
             event = Event::REPLAY_SAVED;
@@ -525,6 +544,7 @@ namespace ace::game {
       // only make them lean, and a bit of difference in how they go.
       const CarEvents events = cars.at(car).Advance(course, input);
       if (car == 0) {
+        sounds.Start(course, cars.front().State(), events);
         ThrowSparks(course, events.hit);
       }
       looks.at(car).Advance(course, cars.at(car), clockTicks);
@@ -536,6 +556,8 @@ namespace ace::game {
     for (std::size_t car = 1; car < cars.size(); ++car) {
       if (const auto bump = player.PushedBy(course, cars.at(car))) {
         bumps.push_back(*bump);
+        sounds.StartCrash(
+            PanTowards(bump->toOther, player.State().pose.orientation));
         ThrowSparks(*bump);
       }
     }
@@ -547,15 +569,13 @@ namespace ace::game {
     if (hit == WallHit::NONE) {
       return;
     }
-    if (hit != WallHit::LEFT && hit != WallHit::RIGHT) {
+    const CarState& player = cars.front().State();
+    const auto direction = TowardsWall(course, player, hit);
+    if (!direction) {
       sparks.Throw({.y = HEIGHT, .z = -5.0f}, COUNT, chance);
       return;
     }
-    const CarState& player = cars.front().State();
-    const float side = hit == WallHit::RIGHT ? 1.0f : -1.0f;
-    const math::Vector3 wall =
-        ToLocal(side * PoseOnRoad(course, player.place).orientation.right,
-                player.pose.orientation);
+    const math::Vector3 wall = ToLocal(*direction, player.pose.orientation);
     sparks.Throw(
         {.x = wall.x * 20.0f, .y = HEIGHT, .z = wall.z * 10.0f - 15.0f}, COUNT,
         chance);
@@ -569,7 +589,20 @@ namespace ace::game {
     sparks.Throw(AWAY / bump.distance * towards, COUNT, chance);
   }
 
+  void RaceScreen::Warn(const Course& course) {
+    constexpr float LOW_POWER = 10.0f;
+    constexpr int LAST_SECONDS = 16;
+    isLowOnPower = isLowOnPower || cars.front().State().power < LOW_POWER;
+    // Cut off towards 0, so the last second goes on until 1 past the limit.
+    const int seconds = static_cast<int>(clock.TimeLeft(course));
+    if (seconds >= 0 && seconds < LAST_SECONDS && seconds != secondsLeft) {
+      sounds.Start(Sound::TIME_WARNING);
+    }
+    secondsLeft = seconds;
+  }
+
   void RaceScreen::StartRing(const math::Pose& pose) {
+    sounds.Start(Sound::EXPLOSION);
     ring = pose;
     ringAge = 0;
   }
@@ -783,6 +816,10 @@ namespace ace::game {
         .pose = *ring,
         .progress = age < FIRST ? age / FIRST : (age - FIRST) / (LIFE - FIRST),
     };
+  }
+
+  const TickSounds& RaceScreen::Sounds() const {
+    return sounds;
   }
 
   const Sparks& RaceScreen::SparksOff() const {

@@ -40,6 +40,7 @@ using ace::game::RaceMode;
 using ace::game::RaceSetup;
 using ace::game::Rank;
 using ace::game::SaveData;
+using ace::game::Sound;
 using ace::math::Pose;
 using ace::math::Vector3;
 using ace::tests::OriginalFile;
@@ -223,18 +224,8 @@ namespace {
   }
 
   // The original numbers its sounds 4, 5 and 7; the file has a bit for each.
-  int SoundBit(std::optional<MenuScreen::Sound> sound) {
-    if (!sound) {
-      return 0;
-    }
-    switch (*sound) {
-      case MenuScreen::Sound::CURSOR:
-        return 16;
-      case MenuScreen::Sound::BACK:
-        return 32;
-      case MenuScreen::Sound::CONFIRM:
-        return 128;
-    }
+  std::uint32_t SoundBit(std::optional<Sound> sound) {
+    return sound ? 1U << (static_cast<std::uint32_t>(*sound) + 1U) : 0U;
   }
 
   void CheckChoices(const MenuTick& tick, const MenuScreen& menu,
@@ -251,7 +242,8 @@ namespace {
                        static_cast<int>(save.options.music),
                        static_cast<int>(save.options.soundEffects),
                        save.options.chosenScreenSize});
-    REQUIRE(SoundBit(menu.SoundStarted()) == tick.sounds);
+    REQUIRE(SoundBit(menu.SoundStarted()) ==
+            static_cast<std::uint32_t>(tick.sounds));
   }
 
 }  // namespace

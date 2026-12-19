@@ -6,6 +6,7 @@
 #include "game/Props.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/SaveData.hpp"
+#include "game/Sounds.hpp"
 #include "math/Pose.hpp"
 
 #include <array>
@@ -61,9 +62,6 @@ namespace ace::game {
       SETTINGS_KEPT,
     };
 
-    // The sound a tick starts.
-    enum class Sound : std::uint8_t { CURSOR, BACK, CONFIRM };
-
     // replays: the courses that have one; save: which stages are open, and
     // the options, which the settings page changes.
     std::optional<Event> Advance(const Controls& controls,
@@ -82,6 +80,7 @@ namespace ace::game {
     // What is chosen on the machines' page and the next two.
     [[nodiscard]] RaceSetup Setup() const;
     [[nodiscard]] SettingRow ChosenRow() const;
+    // The sound the last tick started.
     [[nodiscard]] std::optional<Sound> SoundStarted() const;
 
     [[nodiscard]] const Props& Models() const;

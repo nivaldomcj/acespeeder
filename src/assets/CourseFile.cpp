@@ -278,6 +278,8 @@ namespace ace::assets {
   }
 
   Course ReadCourse(std::string_view text, std::string_view fileName) {
+    // The races have six.
+    constexpr int MUSICS = 6;
     TextLines lines(text, fileName);
     Course course;
     course.laps = LineReader(lines, "laps", 1).Int();
@@ -286,6 +288,9 @@ namespace ace::assets {
     course.rivalTime = LineReader(lines, "rival-time", 1).Float();
     course.scenerySet = LineReader(lines, "scenery-set", 1).Int();
     course.music = LineReader(lines, "music", 1).Int();
+    if (course.music < 0 || course.music >= MUSICS) {
+      lines.Fail("an unknown piece of music");
+    }
     course.camera = LineReader(lines, "camera", 1).Int();
 
     for (int left = ReadCount(lines, "segments"); left > 0; --left) {

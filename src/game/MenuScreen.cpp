@@ -551,7 +551,7 @@ namespace ace::game {
     return row;
   }
 
-  std::optional<MenuScreen::Sound> MenuScreen::SoundStarted() const {
+  std::optional<Sound> MenuScreen::SoundStarted() const {
     return sound;
   }
 
@@ -593,7 +593,6 @@ namespace ace::game {
       fingerprint.Add(value);
     }
     fingerprint.Add(lock);
-    fingerprint.Add(sound ? static_cast<int>(*sound) : -1);
     props.AddTo(fingerprint);
     doors.AddTo(fingerprint);
   }

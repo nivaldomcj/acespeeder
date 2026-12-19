@@ -16,6 +16,7 @@
 #include "game/RaceSetup.hpp"
 #include "game/Random.hpp"
 #include "game/Replay.hpp"
+#include "game/Sounds.hpp"
 #include "game/Walls.hpp"
 
 #include <array>
@@ -199,8 +200,9 @@ namespace ace::game {
     // shows, from 0.
     [[nodiscard]] CarPicture PictureOf(int car, float part) const;
     [[nodiscard]] int MachineOf(int car) const;
-    // Those of the last tick, for the crash's sound.
+    // Those of the last tick.
     [[nodiscard]] const std::vector<game::Bump>& Bumps() const;
+    [[nodiscard]] const TickSounds& Sounds() const;
     [[nodiscard]] std::optional<ZoneShown> ZoneOn(const Course& course, int car,
                                                   float part) const;
     [[nodiscard]] std::optional<RingShown> RingAround(float part) const;
@@ -238,6 +240,9 @@ namespace ace::game {
     // car's own directions.
     void ThrowSparks(const Course& course, WallHit hit);
     void ThrowSparks(const game::Bump& bump);
+    // Warns of little power and of little time.
+    void Warn(const Course& course);
+    // With an explosion.
     void StartRing(const math::Pose& pose);
     void StartRingOnGround(const math::Vector3& place);
     // For how long what a zone did to a car shows: on the player's it goes on
@@ -293,7 +298,12 @@ namespace ace::game {
     std::array<int, CARS> machines{};
     RaceCamera camera;
     Doors doors;
-    // What follows only shows: the game goes on without it.
+    // What follows only shows or sounds: the game goes on without it.
+    TickSounds sounds;
+    // Until the race ends or pauses, also when the power comes back.
+    bool isLowOnPower = false;
+    // Whole seconds that were left in the last race tick.
+    std::optional<int> secondsLeft;
     std::vector<game::Bump> bumps;
     // Each car's ZoneAge before the last tick.
     std::array<int, CARS> lastZoneAges{};

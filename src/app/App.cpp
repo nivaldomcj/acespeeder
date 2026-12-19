@@ -157,6 +157,7 @@ namespace ace::app {
         break;
       case SDL_EVENT_WILL_ENTER_BACKGROUND:
         inBackground = true;
+        SetSoundPaused(true);
         break;
       case SDL_EVENT_DID_ENTER_FOREGROUND:
         // The time spent in the background is not game time.
@@ -180,6 +181,7 @@ namespace ace::app {
       // so the game would crawl: it waits. The original runs on.
       constexpr std::uint32_t PAUSE_MS = 20;
       wasHidden = true;
+      SetSoundPaused(true);
       SDL_Delay(PAUSE_MS);
       return SDL_APP_CONTINUE;
     }
@@ -190,6 +192,9 @@ namespace ace::app {
       ShowStart();
       return SDL_APP_CONTINUE;
     }
+    SetSoundPaused(false);
+    sound->SetEffectsHeard(
+        (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_INPUT_FOCUS) != 0);
     const std::uint64_t now = SDL_GetTicksNS();
     const std::chrono::nanoseconds frameTime{
         static_cast<std::int64_t>(now - lastFrameNs)};
@@ -205,9 +210,8 @@ namespace ace::app {
           return controls;
         },
         [this](const game::CourseNumber& number) { return LoadCourse(number); },
-        [this](const game::CourseNumber& number) {
-          return LoadReplay(number);
-        });
+        [this](const game::CourseNumber& number) { return LoadReplay(number); },
+        [this] { sound->Follow(game.Sounds(), game.Music()); });
     KeepReplay();
     KeepSave();
     // As the original's set-up of every race, the dressing restarts the
@@ -234,6 +238,7 @@ namespace ace::app {
     if (!pictures) {
       pictures = std::make_unique<ScreenPictures>(gpu, data.Path(), texts,
                                                   LoadGameFont(data.Path()));
+      sound = std::make_unique<sound::SoundOutput>(data.Path());
     } else if (now - *startedNs >= StartMessage::SHOWN_FOR) {
       startMessage.reset();
       RestartClock();
@@ -306,6 +311,12 @@ namespace ace::app {
     } catch (const assets::DataError& error) {
       // The game goes on; the next change tries again.
       SDL_Log("%s", error.what());
+    }
+  }
+
+  void App::SetSoundPaused(bool isPaused) {
+    if (sound) {
+      sound->SetPaused(isPaused);
     }
   }
 
