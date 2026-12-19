@@ -46,4 +46,15 @@ namespace ace::assets {
     WriteFile(path, std::string_view(text, content.size()));
   }
 
+  void ReplaceFile(const std::filesystem::path& path, std::string_view text) {
+    std::filesystem::path next = path;
+    next += ".new";
+    WriteFile(next, text);
+    std::error_code error;
+    std::filesystem::rename(next, path, error);
+    if (error) {
+      throw DataError("cannot write " + path.string() + ": " + error.message());
+    }
+  }
+
 }  // namespace ace::assets

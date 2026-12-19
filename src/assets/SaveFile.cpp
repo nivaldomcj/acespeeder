@@ -1,6 +1,5 @@
 #include "assets/SaveFile.hpp"
 
-#include "assets/DataError.hpp"
 #include "assets/Files.hpp"
 
 #include <algorithm>
@@ -177,14 +176,7 @@ namespace ace::assets {
 
   void StoreSave(const std::filesystem::path& file,
                  const game::SaveData& save) {
-    std::filesystem::path next = file;
-    next += ".new";
-    WriteFile(next, WriteSave(save));
-    std::error_code error;
-    std::filesystem::rename(next, file, error);
-    if (error) {
-      throw DataError("cannot write " + file.string() + ": " + error.message());
-    }
+    ReplaceFile(file, WriteSave(save));
   }
 
 }  // namespace ace::assets

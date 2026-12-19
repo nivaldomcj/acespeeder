@@ -5,10 +5,13 @@
 #include "game/Course.hpp"
 #include "game/Game.hpp"
 #include "game/GameRunner.hpp"
+#include "game/RaceScreen.hpp"
+#include "game/Replay.hpp"
 
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <variant>
 #include <vector>
@@ -53,6 +56,23 @@ namespace ace::tests {
   private:
     float before = 0.5f;
   };
+
+  // A race on a made-up straight, driven in the side lane and recorded.
+  inline game::Replay DrivenOn(const game::Course& course, int machine = 0) {
+    constexpr int LONGEST = 5000;
+    game::RaceScreen race(
+        course, {.mode = game::RaceMode::PRACTICE, .machine = machine}, 1);
+    game::Controls controls;
+    SideLane lane;
+    while (race.CurrentPhase() != game::RaceScreen::Phase::RESULTS &&
+           race.Ticks() < LONGEST) {
+      controls.Advance(race.IsFlyingBy()
+                           ? game::ControlSet{}
+                           : lane.Next(race.PlayersCar().State()));
+      static_cast<void>(race.Advance(course, controls));
+    }
+    return race.RaceReplay();
+  }
 
   // The controls held in each tick of a game that is played without a
   // player.
@@ -110,6 +130,7 @@ namespace ace::tests {
   // after each, through the same runner as the app.
   inline Played Play(const Script& script, const Courses& courses,
                      std::chrono::nanoseconds frame, std::uint64_t seed = 1) {
+    constexpr int OTHER_MACHINE = 2;
     game::Game game(seed, game::CourseSet{}.set());
     game::GameRunner runner;
     game::Fingerprint all;
@@ -144,7 +165,16 @@ namespace ace::tests {
       return ticks.at(next++);
     };
     while (next < ticks.size()) {
-      runner.Advance(game, frame, takeControls, courses);
+      runner.Advance(game, frame, takeControls, courses,
+                     [&](const game::CourseNumber& number) {
+                       // The last race that was kept, or on any course but
+                       // its own the same keys in another machine.
+                       game::Replay replay = game.KeptReplay();
+                       if (number != game.KeptReplayCourse()) {
+                         replay.machine = OTHER_MACHINE;
+                       }
+                       return std::optional(replay);
+                     });
       if (const auto* race =
               std::get_if<game::RaceScreen>(&game.CurrentScreen())) {
         // What a picture reads must not change the game.

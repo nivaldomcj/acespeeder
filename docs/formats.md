@@ -36,7 +36,7 @@ Static, from `AceSpeeder_window.exe` (the code that reads, writes, records and p
   4. the runs, one per line: run length × 10 + input code.
 - The input code packs the only three inputs the car reads: code = 4 × button + 2 × right + left, each 0 or 1. Steering left and right together never occurs in the shipped files.
 - The runs add up to one tick more than the race time counts, because the tick that crosses the finish line is recorded but not timed.
-- The reader trusts the file. There is room for 10,000 ticks (330 seconds) and the unpacking goes through room for 1,002 runs, and neither limit is checked; a run longer than 3,276 ticks doesn't fit its number. The shipped files stay far inside these limits. A missing file loads as an empty replay.
+- The reader trusts the file. There is room for 10,000 ticks (330 seconds) and the unpacking goes through room for 1,002 runs, and neither limit is checked; a run longer than 3,276 ticks doesn't fit its number. The shipped files stay far inside these limits, and no race can pass the first: the longest time limit ends one after some 5,330 ticks. A player who taps the keys without a break could pass the second. A missing file loads as an empty replay.
 
 ## The save file
 

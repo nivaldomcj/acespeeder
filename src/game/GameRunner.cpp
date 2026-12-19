@@ -8,12 +8,21 @@ namespace ace::game {
 
   bool GameRunner::Advance(Game& game, std::chrono::nanoseconds time,
                            const TakeControls& takeControls,
-                           const LoadCourse& loadCourse) {
+                           const LoadCourse& loadCourse,
+                           const LoadReplay& loadReplay) {
     const int count = timestep.Advance(time);
     for (int i = 0; i < count; ++i) {
       game.Advance(takeControls());
+      bool hasLoaded = false;
+      if (const auto number = game.NeededReplay()) {
+        game.GiveReplay(loadReplay(*number));
+        hasLoaded = true;
+      }
       if (const auto number = game.NeededCourse()) {
         game.GiveCourse(loadCourse(*number));
+        hasLoaded = true;
+      }
+      if (hasLoaded) {
         Reset();
         return true;
       }

@@ -144,6 +144,16 @@ namespace {
     return race;
   }
 
+  // From the menu to the replay of that race, which is paused on the way and
+  // left alone.
+  Script Watch(int length) {
+    Script script;
+    script.Wait(40).Press(Control::BUTTON).Press(Control::DOWN);
+    script.Press(Control::BUTTON).Wait(140);
+    script.Press(Control::BUTTON).Wait(10).Press(Control::BUTTON);
+    return script.Wait(length);
+  }
+
   // The menu left alone for a course demo and a replay that plays itself
   // out, then on to Racing.
   Script ToRacing(int attract) {
@@ -154,15 +164,17 @@ namespace {
     return script;
   }
 
-  // Every screen: a practice race that is paused and finished, then the
-  // menu left alone for a course demo and a replay that plays itself out,
-  // then a whole stage, in which the car falls off the second course twice
-  // and is lapped on the third. Each race's part is as long as the race was
-  // when it was recorded, so that the next one starts with its race.
+  // Every screen: a practice race that is paused, finished and saved, its
+  // replay, paused too, then the menu left alone for a course demo and the
+  // same replay on another course, then a whole stage, in which the car
+  // falls off the second course twice and is lapped on the third. Each race's
+  // part is as long as the race was when it was recorded, so that the next one
+  // starts with its race.
   Script EveryScreen() {
     Script script = ToPractice(0);
     Add(script, Practice(), 467);
-    const Script racing = ToRacing(3577);
+    Add(script, Watch(1000), 884);
+    const Script racing = ToRacing(3563);
     Add(script, racing, static_cast<int>(racing.Ticks().size()));
     Add(script, Finish(), 487);
     Add(script, FallOff(), 375);
@@ -183,7 +195,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0x110D5E6454583824U);
+  CHECK(played.fingerprint == 0x4DC34FA367CF87EFU);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==
@@ -194,7 +206,7 @@ TEST_CASE("a played game goes the same way on every platform") {
   CHECK(played.phases == std::set{Phase::FLY_BY, Phase::RACE, Phase::PAUSE,
                                   Phase::RESULTS, Phase::CLOSING,
                                   Phase::FAILURE});
-  CHECK(played.finishes == 8);
+  CHECK(played.finishes == 9);
 }
 
 TEST_CASE("a played game goes the same way at every frame rate") {

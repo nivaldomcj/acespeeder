@@ -1,0 +1,72 @@
+#include "assets/ReplayFolders.hpp"
+
+#include "assets/Files.hpp"
+#include "assets/ReplayFile.hpp"
+
+#include <cstddef>
+#include <format>
+#include <system_error>
+#include <utility>
+
+namespace ace::assets {
+
+  namespace {
+
+    bool Exists(const std::filesystem::path& file) {
+      std::error_code ignored;
+      return std::filesystem::exists(file, ignored);
+    }
+
+  }  // namespace
+
+  ReplayFolders::ReplayFolders(std::filesystem::path shipped,
+                               std::optional<std::filesystem::path> players)
+      : shipped(std::move(shipped)), players(std::move(players)) {}
+
+  std::string ReplayFolders::NameOf(const game::CourseNumber& number) {
+    return std::format("replay_{}_{}.dat", number.stage + 1, number.course + 1);
+  }
+
+  game::CourseSet ReplayFolders::Find() const {
+    game::CourseSet found;
+    for (int i = 0; i < game::COURSES; ++i) {
+      const std::string name = NameOf(game::CourseNumber::At(i));
+      found.set(static_cast<std::size_t>(i),
+                Exists(shipped / name) || (players && Exists(*players / name)));
+    }
+    return found;
+  }
+
+  std::optional<game::Replay> ReplayFolders::Load(
+      const game::CourseNumber& number, const Report& report) const {
+    const std::string name = NameOf(number);
+    const auto read = [&](const std::filesystem::path& folder)
+        -> std::optional<game::Replay> {
+      const std::filesystem::path file = folder / name;
+      if (!Exists(file)) {
+        return std::nullopt;
+      }
+      try {
+        return ReadReplay(ReadTextFile(file), name);
+      } catch (const DataError& error) {
+        report(error);
+        return std::nullopt;
+      }
+    };
+    if (players) {
+      if (std::optional<game::Replay> replay = read(*players)) {
+        return replay;
+      }
+    }
+    return read(shipped);
+  }
+
+  void ReplayFolders::Store(const game::CourseNumber& number,
+                            const game::Replay& replay) const {
+    if (!players) {
+      throw DataError("there is no folder for the player's replays");
+    }
+    ReplaceFile(*players / NameOf(number), WriteReplay(replay));
+  }
+
+}  // namespace ace::assets

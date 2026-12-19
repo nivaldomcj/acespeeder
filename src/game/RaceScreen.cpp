@@ -3,6 +3,7 @@
 #include "game/Random.hpp"
 
 #include <cstddef>
+#include <utility>
 
 namespace ace::game {
 
@@ -64,12 +65,18 @@ namespace ace::game {
   }
 
   RaceScreen::RaceScreen(const Course& course, const RaceSetup& setup,
-                         std::uint64_t seed)
+                         std::uint64_t seed, Replay played)
       : mode(setup.mode),
         isLastCourse(setup.course.course == COURSES_PER_STAGE - 1),
         retries(setup.retries),
+        replay(std::move(played)),
         cars(LineUp(course, setup.power)),
         camera(cars.front().State().pose) {
+    if (mode == RaceMode::REPLAY) {
+      replay.AddTo(replayed);
+    } else {
+      replay = {.machine = setup.machine};
+    }
     Random random(seed);
     machines.front() = setup.machine;
     // Original: 0x418697, in Course_Setup.
@@ -140,9 +147,7 @@ namespace ace::game {
     camera.Advance(player.State().pose, controls);
     if (player.State().lap == 1) {
       player.Launch(course);
-      if (mode != RaceMode::REPLAY) {
-        player.TakeWheel(machines.front());
-      }
+      player.TakeWheel(machines.front());
       GoTo(Phase::RACE);
     }
   }
@@ -157,7 +162,8 @@ namespace ace::game {
           .progress = Progress(time * WORD_PACE + 1.0),
       };
     }
-    // The tick of the press is lost to the race.
+    // The tick of the press is lost to the race and to its replay. In a
+    // replay it is the player's own press, not a recorded one.
     if (controls.IsPressed(Control::BACK) ||
         (mode == RaceMode::REPLAY && controls.IsPressed(Control::BUTTON))) {
       phase = Phase::PAUSE;
@@ -165,13 +171,32 @@ namespace ace::game {
       return;
     }
     ++raceTicks;
-    CarInput input = KeysOf(controls);
+    CarInput input = NextInput(controls);
     // Nothing pushes it any more when the time is up.
     input.button = input.button && clock.TimeLeft(course) > 0.0;
     AdvanceCars(course, input);
     BumpPlayer(course);
     camera.Advance(cars.front().State().pose, controls);
     CheckEndings(course);
+  }
+
+  CarInput RaceScreen::NextInput(const Controls& controls) {
+    if (mode != RaceMode::REPLAY) {
+      const CarInput input = KeysOf(controls);
+      replay.ticks.push_back(input);
+      input.AddTo(replayed);
+      return input;
+    }
+    if (IsPlayedOut()) {
+      // What the original fills the unused ticks with. Original: 0x41ee60.
+      return {.button = true, .left = true};
+    }
+    return replay.ticks.at(static_cast<std::size_t>(raceTicks) - 1);
+  }
+
+  // Original: 0x41ef90.
+  bool RaceScreen::IsPlayedOut() const {
+    return static_cast<std::size_t>(raceTicks) > replay.ticks.size();
   }
 
   void RaceScreen::CheckEndings(const Course& course) {
@@ -191,7 +216,9 @@ namespace ace::game {
     if (player.pose.position.y < 0.0f) {
       failed = Failure::BELOW_GROUND;
     }
-    if (player.lap > course.laps) {
+    // A replay is over with its last key too, wherever the car is.
+    if (player.lap > course.laps ||
+        (mode == RaceMode::REPLAY && IsPlayedOut())) {
       Finish(course);
       return;
     }
@@ -206,6 +233,9 @@ namespace ace::game {
 
   void RaceScreen::Finish(const Course& course) {
     bestLap = clock.BestLap(course);
+    if (mode != RaceMode::REPLAY) {
+      replay.seconds = clock.Time();
+    }
     cars.front().LetGo();
     finishingPlace = PlaceInRace(course);
     isDeclining = false;
@@ -251,11 +281,11 @@ namespace ace::game {
       GoTo(Phase::CLOSING);
       return Event::RESULTS_TAKEN;
     }
-    StepResults(controls);
-    return std::nullopt;
+    return StepResults(controls);
   }
 
-  void RaceScreen::StepResults(const Controls& controls) {
+  std::optional<RaceScreen::Event> RaceScreen::StepResults(
+      const Controls& controls) {
     constexpr double FIRST_PRESS = 10.0;
     constexpr double PATIENCE = 500.0;
     const double time = TimeOf(stepTicks);
@@ -263,6 +293,7 @@ namespace ace::game {
         time > FIRST_PRESS &&
         (controls.IsPressed(Control::BUTTON) || time > PATIENCE);
     std::optional<ResultStep> next;
+    std::optional<Event> event;
     switch (resultStep) {
       case ResultStep::GOAL: {
         constexpr double LENGTH = 250.0;
@@ -286,9 +317,12 @@ namespace ace::game {
             controls.IsPressed(Control::RIGHT)) {
           isDeclining = !isDeclining;
         }
-        // What saving does comes with replays.
+        // Left alone, the question saves too. Original: 0x412142.
         if (goesOn) {
           next = AfterQuestion();
+          if (!isDeclining) {
+            event = Event::REPLAY_SAVED;
+          }
         }
         break;
       case ResultStep::NEXT_COURSE:
@@ -314,6 +348,7 @@ namespace ace::game {
       resultStep = *next;
       Restart();
     }
+    return event;
   }
 
   RaceScreen::ResultStep RaceScreen::AfterQuestion() const {
@@ -502,6 +537,10 @@ namespace ace::game {
     return bestLap;
   }
 
+  const Replay& RaceScreen::RaceReplay() const {
+    return replay;
+  }
+
   int RaceScreen::FinishingPlace() const {
     return finishingPlace;
   }
@@ -567,6 +606,7 @@ namespace ace::game {
     fingerprint.Add(clockTicks);
     fingerprint.Add(raceTicks);
     clock.AddTo(fingerprint);
+    fingerprint.Add(replayed.Value());
     fingerprint.Add(bestLap);
     fingerprint.Add(finishingPlace);
     fingerprint.Add(isLeaving);

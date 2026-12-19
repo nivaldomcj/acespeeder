@@ -17,8 +17,8 @@ namespace ace::platform {
     }
     // SDL's paths are UTF-8 everywhere; a plain string would be read in the
     // system's own encoding on Windows.
-    const std::string file = std::string(folder.get()) + "savedata.dat";
-    return std::filesystem::path(std::u8string(file.begin(), file.end()));
+    const std::string path = folder.get();
+    return std::filesystem::path(std::u8string(path.begin(), path.end()));
   }
 
 }  // namespace ace::platform

@@ -12,6 +12,7 @@
 #include "game/Motion.hpp"
 #include "game/RaceClock.hpp"
 #include "game/RaceSetup.hpp"
+#include "game/Replay.hpp"
 
 #include <array>
 #include <cstdint>
@@ -23,8 +24,9 @@ namespace ace::game {
   // A race, or a replay of one, from the fly-by to the results or the game
   // over. In the fly-by all eight cars drive themselves from the grid until
   // the player's crosses the line; then the race, from a flying start, until
-  // the last lap or a failure. Until replays are ported, the player's car
-  // goes on driving itself in one. Original: 0x411870.
+  // the last lap or a failure. Racing and Practice record the player's keys;
+  // a replay drives the same race again with the recorded ones.
+  // Original: 0x411870.
   class RaceScreen {
   public:
     // What the race is going through. Original: Race_Update's substates.
@@ -109,6 +111,9 @@ namespace ace::game {
 
     // What a tick tells the game, in the tick it happens.
     enum class Event : std::uint8_t {
+      // Save Replay was chosen: the race just driven is to be kept. The
+      // results go on.
+      REPLAY_SAVED,
       // The results are done with: the race's times can be kept. The race
       // goes on closing.
       RESULTS_TAKEN,
@@ -126,8 +131,9 @@ namespace ace::game {
     static Word WordOf(Failure failure);
 
     // seed: for what only shows, such as the machines the others show.
-    RaceScreen(const Course& course, const RaceSetup& setup,
-               std::uint64_t seed);
+    // played: what to play back, in a replay; its machine is the setup's.
+    RaceScreen(const Course& course, const RaceSetup& setup, std::uint64_t seed,
+               Replay played = {});
 
     std::optional<Event> Advance(const Course& course,
                                  const Controls& controls);
@@ -145,6 +151,8 @@ namespace ace::game {
     [[nodiscard]] const RaceClock& Clock() const;
     // The player's best lap, once the race is finished.
     [[nodiscard]] double BestLap() const;
+    // The replay played back or, once the race is finished, the one of it.
+    [[nodiscard]] const Replay& RaceReplay() const;
     // Where the player finished, from 1, once the race is finished.
     [[nodiscard]] int FinishingPlace() const;
     // Whether the pause's choice is Return Menu, and the results' one Don't
@@ -173,13 +181,18 @@ namespace ace::game {
   private:
     void FlyBy(const Course& course, const Controls& controls);
     void Drive(const Course& course, const Controls& controls);
+    // The player's keys in this race tick, which are recorded, or the
+    // replay's.
+    CarInput NextInput(const Controls& controls);
+    // Whether the tick was one past the replay's last.
+    [[nodiscard]] bool IsPlayedOut() const;
     // After a race tick: the last ending that applies, if any.
     void CheckEndings(const Course& course);
     void Pause(const Controls& controls);
     std::optional<Event> Leave();
     std::optional<Event> ShowResults(const Course& course,
                                      const Controls& controls);
-    void StepResults(const Controls& controls);
+    std::optional<Event> StepResults(const Controls& controls);
     [[nodiscard]] ResultStep AfterQuestion() const;
     std::optional<Event> Close(const Course& course, const Controls& controls);
     std::optional<Event> Fail(const Controls& controls);
@@ -213,6 +226,10 @@ namespace ace::game {
     int clockTicks = 0;
     int raceTicks = 0;
     RaceClock clock;
+    Replay replay;
+    // Of the replay's ticks so far: the whole replay would be too much to go
+    // through for every state of the game.
+    Fingerprint replayed;
     double bestLap = 0.0;
     int finishingPlace = 0;
     // The original keeps both in param_1[0x20].

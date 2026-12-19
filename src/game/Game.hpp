@@ -11,6 +11,7 @@
 #include "game/RaceScreen.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/Random.hpp"
+#include "game/Replay.hpp"
 #include "game/SaveData.hpp"
 
 #include <cstdint>
@@ -30,7 +31,7 @@ namespace ace::game {
   // The whole game: which screen it is on and all that the screens hand on
   // to each other. It knows nothing of windows, files or real time: whoever
   // runs it calls Advance once for each tick, with the controls held then,
-  // and brings the courses it asks for. Original: 0x41cc20.
+  // and brings the replays and the courses it asks for. Original: 0x41cc20.
   class Game {
   public:
     // seed: for the random numbers; the same seed and controls give the
@@ -39,8 +40,17 @@ namespace ace::game {
     explicit Game(std::uint64_t seed, const CourseSet& replays = {},
                   const SaveData& save = {});
 
-    // Runs one tick. Nothing happens while the game needs a course.
+    // Runs one tick. Nothing happens while the game needs a replay or a
+    // course.
     void Advance(const ControlSet& held);
+
+    // The course whose replay is to be played back next, while the game
+    // doesn't have it yet. It is asked for before the course itself.
+    [[nodiscard]] std::optional<CourseNumber> NeededReplay() const;
+
+    // Brings that replay, whose machine becomes the player's. Without one
+    // the game goes back to the menu and takes the course to have none.
+    void GiveReplay(std::optional<Replay> needed);
 
     // The course the next screen takes place on, while the game doesn't
     // have it yet. The last screen stays until then.
@@ -65,6 +75,12 @@ namespace ace::game {
     // at each of these moments.
     [[nodiscard]] int SaveCount() const;
 
+    // The last race the player chose to keep, the course it was on, and how
+    // many there were: whoever runs the game writes it when that goes up.
+    [[nodiscard]] const Replay& KeptReplay() const;
+    [[nodiscard]] CourseNumber KeptReplayCourse() const;
+    [[nodiscard]] int KeptReplayCount() const;
+
     // Stands for everything that decides how the game goes on, except the
     // course's own data.
     [[nodiscard]] std::uint64_t StateFingerprint() const;
@@ -84,10 +100,11 @@ namespace ace::game {
     // The race is over, with the power and the time the player's car had.
     void FinishRace(float power, double time);
     void FailRace();
+    void KeepReplay(const RaceScreen& race);
     // Racing and Practice keep the best times.
     void KeepRecords(const RaceScreen& race);
     // Goes to a screen that takes place on setup's course, as soon as the
-    // game has that course.
+    // game has that course and the replay, if it plays one.
     void GoTo(Destination next);
     void Start();
 
@@ -101,10 +118,16 @@ namespace ace::game {
     CourseSet replays;
     SaveData save;
     int saveCount = 0;
+    Replay keptReplay;
+    CourseNumber keptReplayCourse;
+    int keptReplayCount = 0;
     AttractMode attractMode;
-    // Where the game is going, and whether it needs a course first.
+    // Where the game is going, and what it needs first.
     Destination destination = Destination::RACE;
-    bool isWaiting = false;
+    bool needsReplay = false;
+    bool needsCourse = false;
+    // To be played back by the race that starts next.
+    Replay nextReplay;
     Course course;
     // Which one course is.
     std::optional<CourseNumber> courseNumber;

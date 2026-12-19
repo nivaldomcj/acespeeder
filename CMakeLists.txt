@@ -63,6 +63,7 @@ add_library(ace_assets STATIC
   src/assets/Model.cpp
   src/assets/Picture.cpp
   src/assets/ReplayFile.cpp
+  src/assets/ReplayFolders.cpp
   src/assets/SaveFile.cpp
   src/assets/TextLines.cpp
   src/assets/TextureFiles.cpp
@@ -196,6 +197,7 @@ if(ACE_TESTS)
     tests/game/OpponentReferenceTest.cpp
     tests/game/PlayedGameTest.cpp
     tests/game/RaceScreenTest.cpp
+    tests/game/ReplayTest.cpp
     tests/game/RandomTest.cpp
     tests/game/RoadTest.cpp
     tests/game/SaveDataTest.cpp
@@ -215,6 +217,7 @@ if(ACE_TESTS)
     tests/assets/ModelTest.cpp
     tests/assets/PictureTest.cpp
     tests/assets/ReplayFileTest.cpp
+    tests/assets/ReplayFoldersTest.cpp
     tests/assets/SaveFileTest.cpp
     tests/assets/TextureFilesTest.cpp
     tests/assets/extractor/CabinetTest.cpp

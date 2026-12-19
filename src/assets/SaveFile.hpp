@@ -23,9 +23,8 @@ namespace ace::assets {
   // DataError when it can't be read.
   game::SaveData LoadSave(const std::filesystem::path& file);
 
-  // Writes the save to a new file beside this one, which then takes its
-  // place, so that a write cut short never leaves half a save. Throws a
-  // DataError when it can't.
+  // Writes the save over the one in this file, if any. Throws a DataError
+  // when it can't.
   void StoreSave(const std::filesystem::path& file, const game::SaveData& save);
 
 }  // namespace ace::assets

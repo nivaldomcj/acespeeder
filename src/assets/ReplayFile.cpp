@@ -4,6 +4,10 @@
 #include "game/RaceSetup.hpp"
 
 #include <cstddef>
+#include <format>
+#include <iterator>
+#include <string>
+#include <vector>
 
 namespace ace::assets {
 
@@ -12,10 +16,20 @@ namespace ace::assets {
     // An hour. Races last two minutes; a damaged file could ask for days.
     constexpr std::size_t MOST_TICKS = 110'000;
 
+    // An input's code is the sum of what is held.
+    constexpr int LEFT = 1;
+    constexpr int RIGHT = 2;
+    constexpr int BUTTON = 4;
+    // A run of ticks with the same input is their number times this, and
+    // the code.
+    constexpr int RUN = 10;
+
+    int ToCode(const game::CarInput& input) {
+      return (input.button ? BUTTON : 0) + (input.right ? RIGHT : 0) +
+             (input.left ? LEFT : 0);
+    }
+
     game::CarInput ToInput(int code) {
-      constexpr int LEFT = 1;
-      constexpr int RIGHT = 2;
-      constexpr int BUTTON = 4;
       return {
           .button = code / BUTTON % 2 == 1,
           .left = code / LEFT % 2 == 1,
@@ -27,7 +41,6 @@ namespace ace::assets {
 
   game::Replay ReadReplay(std::string_view text, std::string_view fileName) {
     constexpr int CODES = 8;
-    constexpr int RUN = 10;
     TextLines lines(text, fileName);
     const auto next = [&lines] {
       if (!lines.Next()) {
@@ -60,6 +73,31 @@ namespace ace::assets {
       lines.Fail("there are more runs than the file says");
     }
     return replay;
+  }
+
+  std::string WriteReplay(const game::Replay& replay) {
+    // The original keeps a run in 16 bits.
+    constexpr int LONGEST = 3276;
+    struct Run {
+      int code = 0;
+      int length = 0;
+    };
+    std::vector<Run> runs;
+    for (const game::CarInput& input : replay.ticks) {
+      const int code = ToCode(input);
+      if (runs.empty() || runs.back().code != code ||
+          runs.back().length == LONGEST) {
+        runs.push_back({.code = code});
+      }
+      ++runs.back().length;
+    }
+    std::string text = std::format("{}\n{:.6f}\n{}\n", replay.machine,
+                                   replay.seconds, runs.size());
+    for (const Run& run : runs) {
+      std::format_to(std::back_inserter(text), "{}\n",
+                     run.length * RUN + run.code);
+    }
+    return text;
   }
 
 }  // namespace ace::assets

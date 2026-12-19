@@ -8,9 +8,7 @@
 #include "platform/SavePlace.hpp"
 
 #include <chrono>
-#include <cstddef>
 #include <filesystem>
-#include <format>
 #include <optional>
 #include <variant>
 
@@ -36,25 +34,20 @@ namespace ace::app {
       return {};
     }
 
-    // The courses whose replay is in the data folder.
-    game::CourseSet FindReplays(const std::filesystem::path& data) {
-      game::CourseSet replays;
-      for (int i = 0; i < game::COURSES; ++i) {
-        const game::CourseNumber number = game::CourseNumber::At(i);
-        const std::string name = std::format(
-            "replay_{}_{}.dat", number.stage + 1, number.course + 1);
-        replays.set(static_cast<std::size_t>(i),
-                    std::filesystem::exists(data / "replays" / name));
+    std::optional<std::filesystem::path> SaveFileIn(
+        const std::optional<std::filesystem::path>& folder) {
+      if (!folder) {
+        SDL_Log("No folder for the save and the replays: %s", SDL_GetError());
+        return std::nullopt;
       }
-      return replays;
+      return *folder / "savedata.dat";
     }
 
     // What the player's earlier runs left, or a new save. A save that is
-    // there but can't be read is left alone: file goes, and nothing is
-    // saved in this run.
+    // there but can't be read is left alone: file goes, and this run
+    // keeps no times, ranks or options. Replays are files of their own.
     game::SaveData LoadPlayersSave(std::optional<std::filesystem::path>& file) {
       if (!file) {
-        SDL_Log("No folder for the save: %s", SDL_GetError());
         return {};
       }
       try {
@@ -62,7 +55,7 @@ namespace ace::app {
       } catch (const assets::DataError& error) {
         SDL_Log(
             "The save can't be read, so this run starts afresh and "
-            "keeps nothing: %s",
+            "keeps no times or ranks: %s",
             error.what());
         file.reset();
         return {};
@@ -80,12 +73,14 @@ namespace ace::app {
 
   App::App()
       : data(OpenData()),
-        saveFile(platform::SavePlace()),
+        saveFolder(platform::SavePlace()),
+        saveFile(SaveFileIn(saveFolder)),
+        replays(data.Path() / "replays", saveFolder),
         gpu(StartVideo()),
         window(gpu, "AceSpeeder", WINDOW_WIDTH, WINDOW_HEIGHT),
         renderer(gpu, window.ColorFormat()),
         pictures(gpu, data.Path()),
-        game(MakeSeed(), FindReplays(data.Path()), LoadPlayersSave(saveFile)) {
+        game(MakeSeed(), replays.Find(), LoadPlayersSave(saveFile)) {
     SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
     RestartClock();
   }
@@ -121,12 +116,14 @@ namespace ace::app {
     }
     const bool hasLoaded = runner.Advance(
         game, frameTime, [this] { return keyboard.TakeControls(); },
+        [this](const game::CourseNumber& number) { return LoadCourse(number); },
         [this](const game::CourseNumber& number) {
-          return LoadCourse(number);
+          return LoadReplay(number);
         });
+    KeepReplay();
+    KeepSave();
     // As the original's set-up of every race, the dressing restarts the
     // clock.
-    KeepSave();
     const bool isDressed = pictures.Dress(game);
     if (hasLoaded || isDressed) {
       RestartClock();
@@ -145,6 +142,31 @@ namespace ace::app {
         assets::ReadCourse(assets::ReadTextFile(data.Path() / name), name);
     pictures.Prepare(course);
     return course;
+  }
+
+  std::optional<game::Replay> App::LoadReplay(
+      const game::CourseNumber& number) const {
+    std::optional<game::Replay> replay =
+        replays.Load(number, [](const assets::DataError& error) {
+          SDL_Log("A replay can't be played: %s", error.what());
+        });
+    if (!replay) {
+      SDL_Log("There is no replay to play on course %d-%d", number.stage + 1,
+              number.course + 1);
+    }
+    return replay;
+  }
+
+  void App::KeepReplay() {
+    if (game.KeptReplayCount() == keptReplayCount) {
+      return;
+    }
+    keptReplayCount = game.KeptReplayCount();
+    try {
+      replays.Store(game.KeptReplayCourse(), game.KeptReplay());
+    } catch (const assets::DataError& error) {
+      SDL_Log("The replay is not kept: %s", error.what());
+    }
   }
 
   void App::KeepSave() {

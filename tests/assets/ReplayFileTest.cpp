@@ -13,6 +13,7 @@
 
 using ace::assets::DataError;
 using ace::assets::ReadReplay;
+using ace::assets::WriteReplay;
 using ace::game::CarInput;
 using ace::game::Replay;
 
@@ -53,5 +54,28 @@ TEST_CASE("the shipped replays last as long as they say") {
     // The tick that crosses the line is not timed.
     const auto timed = static_cast<double>(replay.ticks.size() - 1);
     CHECK_THAT(replay.seconds, Catch::Matchers::WithinAbs(timed * 0.033, 1e-4));
+    // Written again, it is the same file.
+    CHECK(WriteReplay(replay) == std::string(bytes.begin(), bytes.end()));
   }
+}
+
+TEST_CASE("a replay reads back as it was written") {
+  const CarInput all{.button = true, .left = true, .right = true};
+  const Replay replay{
+      .machine = 7,
+      .seconds = 0.132,
+      .ticks = {{.left = true}, {.right = true}, {.right = true}, all, {}},
+  };
+  CHECK(WriteReplay(replay) == "7\n0.132000\n4\n11\n22\n17\n10\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
+  CHECK(WriteReplay({}) == "0\n0.000000\n0\n");
+  CHECK(ReadReplay(WriteReplay({}), "made.dat") == Replay{});
+}
+
+TEST_CASE("a run too long for the original is split") {
+  Replay replay;
+  replay.ticks.assign(7000, {.button = true});
+  // 3276 at most: times 10 and the code, it must fit in 16 bits.
+  CHECK(WriteReplay(replay) == "0\n0.000000\n3\n32764\n32764\n4484\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
 }

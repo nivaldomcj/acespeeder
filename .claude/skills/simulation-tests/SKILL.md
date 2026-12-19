@@ -49,6 +49,6 @@ A frame rate must never reach the simulation. `GameRunner` turns time into ticks
 `tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how.
 
 - `recorded.bin`: pairs of ticks from recordings of the running game. `emulated.bin`: the same from the original's code in an emulator, with the car thrown about on all 36 courses, for what no recording shows (falls, gaps, odd hits). Each pair is a test of one tick, so a difference can't grow: the first pair that differs says where to look.
-- `races.bin`: whole races with the inputs of the shipped replays, the player's car alone.
+- `races.bin`: whole races with the inputs of the shipped replays, the player's car alone. `fleet.bin`: the same with all eight cars. `port.bin`: the same for 36 races driven in the port; after a change to what a race records, write them anew with `ace_game_tests "[.replays]"`, then run `car.py port`.
 - When a change to the car makes pairs differ, look at the rounding first: which values the original keeps in `double` and which it stores as `float`, and in which order it adds.
 - For new code that moves cars, let `car.py` run that code too and write pairs for it before porting it.

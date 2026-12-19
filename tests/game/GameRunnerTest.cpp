@@ -2,8 +2,10 @@
 #include "game/GameRunner.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <chrono>
+#include <optional>
 #include <variant>
 
 using ace::game::Control;
@@ -13,6 +15,7 @@ using ace::game::Game;
 using ace::game::GameRunner;
 using ace::game::MenuScreen;
 using ace::game::RaceScreen;
+using ace::game::Replay;
 using std::chrono::milliseconds;
 
 namespace {
@@ -21,6 +24,9 @@ namespace {
   struct Asked {
     int controls = 0;
     int courses = 0;
+    int replays = 0;
+    // What to bring when a replay is asked for.
+    std::optional<Replay> replay;
     // Held in the next tick.
     ControlSet next;
 
@@ -36,6 +42,10 @@ namespace {
           [this](const CourseNumber& /*number*/) {
             ++courses;
             return ace::tests::RingCourse();
+          },
+          [this](const CourseNumber& /*number*/) {
+            ++replays;
+            return replay;
           });
     }
   };
@@ -83,4 +93,26 @@ TEST_CASE("loading a course drops the time still owed") {
   REQUIRE(std::holds_alternative<RaceScreen>(game.CurrentScreen()));
   CHECK(std::get<RaceScreen>(game.CurrentScreen()).Ticks() == 0);
   CHECK(runner.Fraction() == 0.0f);
+}
+
+TEST_CASE("loading a replay drops the time still owed too") {
+  const bool isThere = GENERATE(true, false);
+  Game game(1, ace::game::CourseSet{}.set());
+  GameRunner runner;
+  Asked asked;
+  if (isThere) {
+    asked.replay = Replay{.machine = 2, .ticks = {{}}};
+  }
+  // Left alone, the menu shows a course demo, then a replay.
+  bool hasLoaded = false;
+  for (int frame = 0; asked.replays == 0; ++frame) {
+    REQUIRE(frame < 2000);
+    hasLoaded = asked.Advance(runner, game, milliseconds{33 * 4 + 5});
+  }
+  CHECK(hasLoaded);
+  CHECK(runner.Fraction() == 0.0f);
+  // Without the replay its course isn't loaded either.
+  CHECK(asked.courses == (isThere ? 2 : 1));
+  CHECK(std::holds_alternative<RaceScreen>(game.CurrentScreen()) == isThere);
+  CHECK(std::holds_alternative<MenuScreen>(game.CurrentScreen()) == !isThere);
 }

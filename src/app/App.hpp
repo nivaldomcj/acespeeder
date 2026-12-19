@@ -2,10 +2,12 @@
 
 #include "app/ScreenPictures.hpp"
 #include "assets/DataFolder.hpp"
+#include "assets/ReplayFolders.hpp"
 #include "game/Course.hpp"
 #include "game/Game.hpp"
 #include "game/GameRunner.hpp"
 #include "game/RaceSetup.hpp"
+#include "game/Replay.hpp"
 #include "platform/Keyboard.hpp"
 #include "render/Gpu.hpp"
 #include "render/Renderer.hpp"
@@ -37,16 +39,24 @@ namespace ace::app {
   private:
     // Reads a course the game needs and readies its pictures.
     game::Course LoadCourse(const game::CourseNumber& number);
+    // Reads a replay the game needs, or says in the log why it can't.
+    [[nodiscard]] std::optional<game::Replay> LoadReplay(
+        const game::CourseNumber& number) const;
     // Starts counting time anew, so what went by is never made up for.
     void RestartClock();
     // Writes the save when the game has changed it.
     void KeepSave();
+    // Writes the race the player has just chosen to keep.
+    void KeepReplay();
     void Draw();
 
     assets::DataFolder data;
-    // None when the system has no folder for it: the game goes on without
-    // keeping anything.
+    // The player's own folder. None when the system has none: the game goes
+    // on without keeping anything.
+    std::optional<std::filesystem::path> saveFolder;
+    // None also when the save in it can't be read.
     std::optional<std::filesystem::path> saveFile;
+    assets::ReplayFolders replays;
 
     // Destroyed in reverse order.
     render::Gpu gpu;
@@ -56,6 +66,7 @@ namespace ace::app {
 
     game::Game game;
     int savedCount = 0;
+    int keptReplayCount = 0;
     platform::Keyboard keyboard;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;

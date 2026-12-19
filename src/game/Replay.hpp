@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Car.hpp"
+#include "game/Fingerprint.hpp"
 
 #include <vector>
 
@@ -12,6 +13,15 @@ namespace ace::game {
     // How long the race took.
     double seconds = 0.0;
     std::vector<CarInput> ticks;
+
+    void AddTo(Fingerprint& fingerprint) const {
+      fingerprint.Add(machine);
+      fingerprint.Add(seconds);
+      for (const CarInput& input : ticks) {
+        input.AddTo(fingerprint);
+      }
+      fingerprint.Add(ticks.size());
+    }
 
     bool operator==(const Replay&) const = default;
   };

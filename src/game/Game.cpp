@@ -3,6 +3,7 @@
 #include "game/Fingerprint.hpp"
 
 #include <cassert>
+#include <cstddef>
 #include <utility>
 
 namespace ace::game {
@@ -11,22 +12,44 @@ namespace ace::game {
       : random(seed), looks(~seed), replays(replays), save(save) {}
 
   void Game::Advance(const ControlSet& held) {
-    if (isWaiting) {
+    if (needsReplay || needsCourse) {
       return;
     }
     controls.Advance(held);
     std::visit([this](auto& current) { Run(current); }, screen);
   }
 
+  std::optional<CourseNumber> Game::NeededReplay() const {
+    return needsReplay ? std::optional(setup.course) : std::nullopt;
+  }
+
+  void Game::GiveReplay(std::optional<Replay> needed) {
+    assert(needsReplay);
+    needsReplay = false;
+    if (!needed) {
+      needsCourse = false;
+      replays.reset(static_cast<std::size_t>(setup.course.Index()));
+      screen = MenuScreen(setup);
+      return;
+    }
+    // The replay picks the machine. Original: 0x41f2e0, in Course_Setup.
+    setup.machine = needed->machine;
+    nextReplay = *std::move(needed);
+    if (!needsCourse) {
+      Start();
+    }
+  }
+
   std::optional<CourseNumber> Game::NeededCourse() const {
-    return isWaiting ? std::optional(setup.course) : std::nullopt;
+    return needsCourse && !needsReplay ? std::optional(setup.course)
+                                       : std::nullopt;
   }
 
   void Game::GiveCourse(Course needed) {
-    assert(isWaiting);
+    assert(needsCourse && !needsReplay);
     course = std::move(needed);
     courseNumber = setup.course;
-    isWaiting = false;
+    needsCourse = false;
     Start();
   }
 
@@ -52,6 +75,18 @@ namespace ace::game {
 
   int Game::SaveCount() const {
     return saveCount;
+  }
+
+  const Replay& Game::KeptReplay() const {
+    return keptReplay;
+  }
+
+  CourseNumber Game::KeptReplayCourse() const {
+    return keptReplayCourse;
+  }
+
+  int Game::KeptReplayCount() const {
+    return keptReplayCount;
   }
 
   void Game::Run(OpeningScreen& opening) {
@@ -87,6 +122,9 @@ namespace ace::game {
       return;
     }
     switch (*event) {
+      case RaceScreen::Event::REPLAY_SAVED:
+        KeepReplay(race);
+        break;
       case RaceScreen::Event::RESULTS_TAKEN:
         KeepRecords(race);
         break;
@@ -155,6 +193,15 @@ namespace ace::game {
     GoTo(Destination::RACE);
   }
 
+  void Game::KeepReplay(const RaceScreen& race) {
+    keptReplay = race.RaceReplay();
+    keptReplayCourse = setup.course;
+    ++keptReplayCount;
+    replays.set(static_cast<std::size_t>(setup.course.Index()));
+    // The original writes its save here too. Original: 0x41214c.
+    ++saveCount;
+  }
+
   void Game::KeepRecords(const RaceScreen& race) {
     if (setup.mode == RaceMode::REPLAY) {
       return;
@@ -177,17 +224,18 @@ namespace ace::game {
 
   void Game::GoTo(Destination next) {
     destination = next;
-    if (courseNumber == setup.course) {
+    needsReplay = next == Destination::RACE && setup.mode == RaceMode::REPLAY;
+    needsCourse = courseNumber != setup.course;
+    if (!needsReplay && !needsCourse) {
       Start();
-    } else {
-      isWaiting = true;
     }
   }
 
   void Game::Start() {
     switch (destination) {
       case Destination::RACE:
-        screen = RaceScreen(course, setup, looks.Next());
+        screen = RaceScreen(course, setup, looks.Next(),
+                            std::exchange(nextReplay, {}));
         break;
       case Destination::COURSE_DEMO:
         screen = CourseDemoScreen(course, looks.Next());
@@ -207,9 +255,14 @@ namespace ace::game {
     looks.AddTo(fingerprint);
     save.AddTo(fingerprint);
     fingerprint.Add(saveCount);
+    // The kept replay is only handed out: the race it came from is in here
+    // already.
+    fingerprint.Add(keptReplayCount);
     attractMode.AddTo(fingerprint);
     fingerprint.Add(static_cast<int>(destination));
-    fingerprint.Add(isWaiting);
+    fingerprint.Add(needsReplay);
+    fingerprint.Add(needsCourse);
+    nextReplay.AddTo(fingerprint);
     fingerprint.Add(courseNumber ? courseNumber->Index() : -1);
     fingerprint.Add(replays.to_ullong());
     return fingerprint.Value();

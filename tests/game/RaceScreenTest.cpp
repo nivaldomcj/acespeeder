@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <utility>
 
 using ace::game::CARS;
 using ace::game::Control;
@@ -22,6 +23,7 @@ using ace::game::CourseSegment;
 using ace::game::RaceMode;
 using ace::game::RaceScreen;
 using ace::game::RaceSetup;
+using ace::game::Replay;
 using ace::game::RoadKind;
 using ace::game::SELF_DRIVING_MACHINE;
 using Catch::Matchers::WithinAbs;
@@ -38,8 +40,8 @@ namespace {
   class Race {
   public:
     explicit Race(const Course& course, const RaceSetup& setup = {},
-                  std::uint64_t looks = 1)
-        : course(course), screen(course, setup, looks) {}
+                  std::uint64_t looks = 1, Replay played = {})
+        : course(course), screen(course, setup, looks, std::move(played)) {}
 
     // Holds these controls for so many ticks, or until the screen is over.
     void Hold(const ControlSet& held, int most = 1) {
@@ -51,10 +53,11 @@ namespace {
     void Tick(const ControlSet& held = {}) {
       controls.Advance(held);
       last = screen.Advance(course, controls);
-      if (last == Event::RESULTS_TAKEN) {
+      if (last == Event::REPLAY_SAVED) {
+        saved = true;
+      } else if (last == Event::RESULTS_TAKEN) {
         taken = true;
-      }
-      if (last && last != Event::RESULTS_TAKEN) {
+      } else if (last) {
         end = last;
       }
     }
@@ -109,8 +112,8 @@ namespace {
       return ticks;
     }
 
-    // On a made-up straight to the finish, out of the others' way; in a
-    // replay the car drives itself.
+    // On a made-up straight to the finish, out of the others' way; a
+    // replay is only watched.
     void DriveToTheEnd(bool isReplay = false) {
       FlyBy();
       ace::tests::SideLane lane;
@@ -132,6 +135,10 @@ namespace {
       return taken;
     }
 
+    [[nodiscard]] bool HasSaved() const {
+      return saved;
+    }
+
     [[nodiscard]] const RaceScreen& Screen() const {
       return screen;
     }
@@ -147,6 +154,7 @@ namespace {
     std::optional<Event> last;
     std::optional<Event> end;
     bool taken = false;
+    bool saved = false;
   };
 
   // The word on the screen after the last tick, if any.
@@ -463,15 +471,20 @@ TEST_CASE("Return Menu leaves the race") {
   CHECK(race.End() == Event::QUIT);
 }
 
-TEST_CASE("in a replay the player's car drives itself and the button pauses") {
-  const RaceSetup setup{.mode = RaceMode::REPLAY};
-  Race race(ace::tests::RingCourse(), setup);
-  race.FlyBy();
-  const auto start = race.Screen().PictureOfCar(1.0f).machine.position;
+TEST_CASE("the player's fresh press of the button pauses a replay") {
+  Course course = ace::tests::StraightCourse();
+  course.laps = 1;
+  const RaceSetup setup{.mode = RaceMode::REPLAY, .machine = 3};
+  Race race(course, setup, 1, ace::tests::DrivenOn(course, 3));
+  // Held since the fly-by, it does nothing.
+  race.FlyBy({Control::BUTTON});
+  race.Hold({Control::BUTTON}, 20);
+  CHECK(race.Screen().CurrentPhase() == Phase::RACE);
+  CHECK(!race.Screen().PlayersCar().State().drivesItself);
+  CHECK(race.Screen().PlayersCar().State().machine == 3);
+  // The replay's own button, held all the while, doesn't pause it.
   race.Hold({}, 20);
-  CHECK(race.Screen().PlayersCar().State().drivesItself);
-  const auto later = race.Screen().PictureOfCar(1.0f).machine.position;
-  CHECK(Length(later - start) > 500.0f);
+  CHECK(race.Screen().CurrentPhase() == Phase::RACE);
   race.Tick({Control::BUTTON});
   CHECK(race.Screen().CurrentPhase() == Phase::PAUSE);
 }
@@ -532,7 +545,8 @@ TEST_CASE("the results last as long as the original's") {
 TEST_CASE("the button moves the results on, from their 7th tick") {
   Course course = ace::tests::StraightCourse();
   course.laps = 1;
-  Race race(course, {.mode = RaceMode::REPLAY});
+  const Replay replay = ace::tests::DrivenOn(course);
+  Race race(course, {.mode = RaceMode::REPLAY}, 1, replay);
   race.DriveToTheEnd(true);
   race.Through(ResultStep::GOAL);
   // Too early in the 6th.
@@ -544,9 +558,40 @@ TEST_CASE("the button moves the results on, from their 7th tick") {
   // A replay has no question.
   CHECK(race.Screen().CurrentResultStep() == ResultStep::TAKEN);
   // Left alone: 152 + 304 + 1, then 61 (docs/original.md: 457 in all).
-  Race alone(course, {.mode = RaceMode::REPLAY});
+  Race alone(course, {.mode = RaceMode::REPLAY}, 1, replay);
   alone.DriveToTheEnd(true);
   CHECK(std::abs(alone.Through(Phase::RESULTS) - 457) <= 2);
+  CHECK(!alone.HasSaved());
+}
+
+TEST_CASE("the race is saved as the question is left, unless it is declined") {
+  Course course = ace::tests::StraightCourse();
+  course.laps = 1;
+  const bool isDeclined = GENERATE(false, true);
+  const bool isLeftAlone = GENERATE(false, true);
+  CAPTURE(isDeclined, isLeftAlone);
+  Race race(course, {.mode = RaceMode::PRACTICE, .machine = 2});
+  race.DriveToTheEnd();
+  race.Through(ResultStep::GOAL);
+  race.Through(ResultStep::FIGURES);
+  REQUIRE(race.Screen().CurrentResultStep() == ResultStep::REPLAY_QUESTION);
+  if (isDeclined) {
+    race.Press(Control::RIGHT);
+  }
+  race.Hold({}, 10);
+  CHECK(!race.HasSaved());
+  if (isLeftAlone) {
+    race.Through(ResultStep::REPLAY_QUESTION);
+  } else {
+    race.Tick({Control::BUTTON});
+  }
+  CHECK(race.Screen().CurrentResultStep() == ResultStep::TAKEN);
+  CHECK(race.HasSaved() == !isDeclined);
+  const Replay& replay = race.Screen().RaceReplay();
+  CHECK(replay.machine == 2);
+  CHECK(replay.seconds == race.Screen().Clock().Time());
+  // With the tick of the finish, which the clock leaves out.
+  CHECK(static_cast<int>(replay.ticks.size()) == race.Screen().RaceTicks());
 }
 
 TEST_CASE("the others' machines are picked anew for every race") {

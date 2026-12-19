@@ -5,29 +5,34 @@
 #include "game/FixedTimestep.hpp"
 #include "game/Game.hpp"
 #include "game/RaceSetup.hpp"
+#include "game/Replay.hpp"
 
 #include <chrono>
 #include <functional>
+#include <optional>
 
 namespace ace::game {
 
   // Runs a game in real time: turns the time between two pictures into
-  // ticks and brings the game its controls and its courses.
+  // ticks and brings the game its controls, its courses and its replays.
   class GameRunner {
   public:
     // Asked once for each tick.
     using TakeControls = std::function<ControlSet()>;
     using LoadCourse = std::function<Course(const CourseNumber&)>;
+    // None when the replay is gone or damaged.
+    using LoadReplay =
+        std::function<std::optional<Replay>(const CourseNumber&)>;
 
     GameRunner();
 
     // Runs the ticks that are due after this much more time. When the game
-    // needs a course, loads it, drops the time still owed and returns true:
-    // the caller's clock starts anew too, so that loading is never made up
-    // for with extra ticks.
+    // needs a course or a replay, loads it, drops the time still owed and
+    // returns true: the caller's clock starts anew too, so that loading is
+    // never made up for with extra ticks.
     bool Advance(Game& game, std::chrono::nanoseconds time,
-                 const TakeControls& takeControls,
-                 const LoadCourse& loadCourse);
+                 const TakeControls& takeControls, const LoadCourse& loadCourse,
+                 const LoadReplay& loadReplay);
 
     // How much of the next tick has gone by, from 0 to just under 1.
     [[nodiscard]] float Fraction() const;

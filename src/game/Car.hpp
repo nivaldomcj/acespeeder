@@ -16,6 +16,12 @@ namespace ace::game {
     bool left = false;
     bool right = false;
 
+    void AddTo(Fingerprint& fingerprint) const {
+      fingerprint.Add(button);
+      fingerprint.Add(left);
+      fingerprint.Add(right);
+    }
+
     bool operator==(const CarInput&) const = default;
   };
 

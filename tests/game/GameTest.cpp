@@ -6,6 +6,8 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <cstdlib>
+#include <optional>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -22,6 +24,7 @@ using ace::game::OpeningScreen;
 using ace::game::RaceMode;
 using ace::game::RaceScreen;
 using ace::game::Rank;
+using ace::game::Replay;
 
 namespace {
 
@@ -34,6 +37,12 @@ namespace {
 
     void Tick(const ControlSet& held = {}) {
       game.Advance(held);
+      if (const auto number = game.NeededReplay()) {
+        // Nothing else is asked for until it comes.
+        CHECK(!game.NeededCourse().has_value());
+        askedReplays.push_back(*number);
+        game.GiveReplay(replay);
+      }
       if (const auto number = game.NeededCourse()) {
         asked.push_back(*number);
         game.GiveCourse(ace::tests::StraightCourse());
@@ -146,9 +155,21 @@ namespace {
       return asked;
     }
 
+    [[nodiscard]] const std::vector<CourseNumber>& AskedReplays() const {
+      return askedReplays;
+    }
+
+    // What the game gets from now on when it asks for a replay.
+    void Bring(std::optional<Replay> next) {
+      replay = std::move(next);
+    }
+
   private:
     Game game;
     std::vector<CourseNumber> asked;
+    std::vector<CourseNumber> askedReplays;
+    std::optional<Replay> replay =
+        ace::tests::DrivenOn(ace::tests::StraightCourse(), 6);
   };
 
   constexpr int PRACTICE = 1;
@@ -222,7 +243,9 @@ TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
   REQUIRE(player.IsOn<ClosingScreen>());
   // Every course kept its times, and the stage got its rank: the next one
   // is open.
-  CHECK(player.Played().SaveCount() == before + 7);
+  // Once for each replay, for each course's times, and for the rank.
+  CHECK(player.Played().SaveCount() == before + 13);
+  CHECK(player.Played().KeptReplayCount() == 6);
   const Rank rank =
       std::get<ClosingScreen>(player.Played().CurrentScreen()).StageRank();
   CHECK(rank != Rank::NONE);
@@ -287,7 +310,6 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
     if (choice == PRACTICE) {
       player.FinishRace();
     } else {
-      // Nothing is played back yet: the car drives itself to the end.
       player.WaitFor<MenuScreen>();
     }
   }
@@ -322,7 +344,8 @@ TEST_CASE("Practice keeps the best times, and a replay doesn't") {
     CHECK(record.raceTime > 10.0);
     CHECK(record.raceTime < 30.0);
     CHECK(record.lap == record.raceTime);
-    CHECK(player.Played().SaveCount() == before + 1);
+    // With the replay, which nobody declined, and with the times.
+    CHECK(player.Played().SaveCount() == before + 2);
   } else {
     player.WaitFor<MenuScreen>();
     CHECK(player.Played().Saved().RecordOf(course).raceTime ==
@@ -353,6 +376,82 @@ TEST_CASE("the attract mode's replay has all its machines and power again") {
   CHECK(player.Played().Setup().retries == 5);
   CHECK(player.Played().Setup().power == 100.0f);
   CHECK(player.Race().PlayersCar().State().power == 100.0f);
+}
+
+TEST_CASE("a replay is asked for each time, and its machine is taken") {
+  Player player;
+  player.OpenMenu();
+  player.StartRace(REPLAY, 2);
+  const CourseNumber course{.course = 2};
+  CHECK(player.AskedReplays() == std::vector{course});
+  CHECK(player.Asked() == std::vector{course});
+  CHECK(player.Played().Setup().machine == 6);
+  CHECK(player.Race().MachineOf(0) == 6);
+  player.LeaveRace();
+  // The menu keeps the replay's machine, as the original does, and the same
+  // course is not loaded again.
+  CHECK(std::get<MenuScreen>(player.Played().CurrentScreen()).Setup().machine ==
+        6);
+  player.Bring(ace::tests::DrivenOn(ace::tests::StraightCourse(), 1));
+  player.OpenMenu();
+  // Replay and the course are still chosen.
+  player.StartRace(0);
+  CHECK(player.AskedReplays() == std::vector{course, course});
+  CHECK(player.Asked() == std::vector{course});
+  CHECK(player.Race().MachineOf(0) == 1);
+}
+
+TEST_CASE("a replay that can't be read leads back to the menu") {
+  Player player;
+  player.Bring(std::nullopt);
+  player.OpenMenu();
+  player.Choose(REPLAY, 2);
+  player.Press(Control::BUTTON);
+  while (player.AskedReplays().empty()) {
+    player.Tick();
+  }
+  REQUIRE(player.IsOn<MenuScreen>());
+  CHECK(player.Asked().empty());
+  // The course counts as having none, so it can't be chosen again.
+  CHECK(!player.Played().Replays().test(2));
+  CHECK(player.Played().Replays().count() == ace::game::COURSES - 1);
+  player.OpenMenu();
+  player.Press(Control::BUTTON);
+  for (int i = 0; i < 200; ++i) {
+    player.Tick();
+  }
+  CHECK(player.IsOn<MenuScreen>());
+  CHECK(player.AskedReplays().size() == 1);
+  // The other replays still play.
+  player.Bring(ace::tests::DrivenOn(ace::tests::StraightCourse()));
+  player.StartRace(0, 1);
+  CHECK(player.IsOn<RaceScreen>());
+}
+
+TEST_CASE("a race that is saved can be watched, the same to the last tick") {
+  Player player{CourseSet{}};
+  player.OpenMenu();
+  player.StartRace(PRACTICE, 2);
+  CHECK(player.Played().KeptReplayCount() == 0);
+  player.FinishRace();
+  const Game& game = player.Played();
+  CHECK(game.KeptReplayCount() == 1);
+  CHECK(game.KeptReplayCourse() == CourseNumber{.course = 2});
+  CHECK(game.Replays() == CourseSet{}.set(2));
+  const double time = game.Saved().RecordOf({.course = 2}).raceTime;
+  CHECK(game.KeptReplay().seconds == time);
+  player.Bring(game.KeptReplay());
+  player.OpenMenu();
+  player.StartRace(1);
+  REQUIRE(game.Setup().mode == RaceMode::REPLAY);
+  player.FlyBy();
+  while (player.Race().CurrentPhase() == RaceScreen::Phase::RACE) {
+    player.Tick();
+  }
+  CHECK(player.Race().CurrentPhase() == RaceScreen::Phase::RESULTS);
+  CHECK(player.Race().Clock().Time() == time);
+  player.WaitFor<MenuScreen>();
+  CHECK(game.KeptReplayCount() == 1);
 }
 
 TEST_CASE("leaving a race in Racing goes back to the menu") {
