@@ -48,7 +48,7 @@ namespace {
       SDL_DestroySurface(surface);
     };
     using Surface = std::unique_ptr<SDL_Surface, decltype(release)>;
-    const Surface read(SDL_LoadPNG(path.c_str()), release);
+    const Surface read(SDL_LoadPNG(path.string().c_str()), release);
     REQUIRE(read);
     const Surface plain(SDL_ConvertSurface(read.get(), SDL_PIXELFORMAT_RGBA32),
                         release);

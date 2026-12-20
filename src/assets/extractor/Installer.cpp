@@ -81,9 +81,13 @@ namespace ace::assets::extractor {
     DataFolder::Finish(folder);
   }
 
-  void Installer::WriteIcon(const std::filesystem::path& document) const {
-    const std::vector<std::uint8_t> program = ReadFile(PROGRAM);
-    ReadIcon(ProgramMemory(program)).WriteTo(document);
+  void Installer::WriteIcon(const std::filesystem::path& path) const {
+    const AppIcon icon = ReadIcon(ProgramMemory(ReadFile(PROGRAM)));
+    if (path.extension() == ".ico") {
+      WriteFile(path, icon.windows);
+    } else {
+      icon.WriteTo(path);
+    }
   }
 
   std::vector<std::uint8_t> Installer::ReadFile(std::string_view name) const {

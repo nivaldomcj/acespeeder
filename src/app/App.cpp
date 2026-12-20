@@ -48,18 +48,24 @@ namespace ace::app {
     render::GpuWindow OpenWindow(const render::Gpu& gpu,
                                  const game::Options& options,
                                  bool isFullscreen) {
-      struct Size {
-        int width = 0;
-        int height = 0;
-      };
       // The original's three screen sizes.
       constexpr std::array SIZES{
-          Size{.width = 320, .height = 240},
-          Size{.width = 640, .height = 480},
-          Size{.width = 800, .height = 600},
+          WindowSize{.width = 320, .height = 240},
+          WindowSize{.width = 640, .height = 480},
+          WindowSize{.width = 800, .height = 600},
       };
-      const Size size = SIZES.at(static_cast<std::size_t>(options.screenSize));
-      return {gpu, "AceSpeeder!", size.width, size.height,
+      const WindowSize size =
+          SIZES.at(static_cast<std::size_t>(options.screenSize));
+      // Windows counts in the screen's pixels, which can be small.
+      const SDL_DisplayID display = SDL_GetPrimaryDisplay();
+      SDL_Rect room{};
+      SDL_GetDisplayUsableBounds(display, &room);
+      const float scale = WindowScale(SDL_GetDisplayContentScale(display), size,
+                                      {.width = room.w, .height = room.h});
+      const auto scaled = [scale](int length) {
+        return static_cast<int>(static_cast<float>(length) * scale);
+      };
+      return {gpu, "AceSpeeder!", scaled(size.width), scaled(size.height),
               isFullscreen || platform::IS_PHONE};
     }
 
@@ -117,9 +123,10 @@ namespace ace::app {
       return static_cast<float>(area.height) / render::SCREEN_HEIGHT;
     }
 
-    // The window in the units fingers are placed in, with what the screen's
-    // edges may hide.
-    platform::WindowShape ShapeOf(const render::GpuWindow& window) {
+    // The window in points, which are as large on every screen, with what the
+    // screen's edges may hide. scale: how many of its pixels make a point.
+    platform::WindowShape ShapeOf(const render::GpuWindow& window,
+                                  float scale) {
       int width = 0;
       int height = 0;
       SDL_GetWindowSize(window.Handle(), &width, &height);
@@ -128,15 +135,17 @@ namespace ace::app {
       // An iPad puts its own buttons for the window in the corner, and
       // doesn't count them.
       constexpr int WINDOW_BUTTONS = 48;
+      const float unit =
+          SDL_GetWindowPixelDensity(window.Handle()) / std::max(scale, 0.1f);
       const int top =
           SDL_IsTablet() ? std::max(safe.y, WINDOW_BUTTONS) : safe.y;
       return {
-          .width = static_cast<float>(width),
-          .height = static_cast<float>(height),
-          .left = static_cast<float>(safe.x),
-          .top = static_cast<float>(top),
-          .right = static_cast<float>(width - safe.x - safe.w),
-          .bottom = static_cast<float>(height - safe.y - safe.h),
+          .width = unit * static_cast<float>(width),
+          .height = unit * static_cast<float>(height),
+          .left = unit * static_cast<float>(safe.x),
+          .top = unit * static_cast<float>(top),
+          .right = unit * static_cast<float>(width - safe.x - safe.w),
+          .bottom = unit * static_cast<float>(height - safe.y - safe.h),
       };
     }
 
@@ -232,7 +241,8 @@ namespace ace::app {
     sound->SetEffectsHeard(
         (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_INPUT_FOCUS) != 0);
     KeepAwake();
-    touches.SetWindow(ShapeOf(window));
+    const float scale = SDL_GetWindowDisplayScale(window.Handle());
+    touches.SetWindow(ShapeOf(window, scale));
     const std::uint64_t now = SDL_GetTicksNS();
     const std::chrono::nanoseconds frameTime{
         static_cast<std::int64_t>(now - lastFrameNs)};
@@ -255,8 +265,7 @@ namespace ace::app {
     }
     render::Scene scene =
         pictures->Draw(game, runner.Fraction(), PixelsPerUnit(window));
-    touchButtons.AddTo(scene, touches,
-                       SDL_GetWindowPixelDensity(window.Handle()));
+    touchButtons.AddTo(scene, touches, scale);
     Draw(scene);
     return SDL_APP_CONTINUE;
   }

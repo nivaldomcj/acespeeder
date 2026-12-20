@@ -203,7 +203,9 @@ TEST_CASE("every course makes sense and survives its file unchanged") {
 }
 
 TEST_CASE("there is no seventh stage or course") {
-  CHECK_THROWS_AS(Reader().Read(STAGES, 0), DataError);
-  CHECK_THROWS_AS(Reader().Read(0, COURSES), DataError);
-  CHECK_THROWS_AS(Reader().Read(-1, 0), DataError);
+  // Skips the test without the player's copy.
+  const CourseReader& reader = Reader();
+  CHECK_THROWS_AS(reader.Read(STAGES, 0), DataError);
+  CHECK_THROWS_AS(reader.Read(0, COURSES), DataError);
+  CHECK_THROWS_AS(reader.Read(-1, 0), DataError);
 }

@@ -360,9 +360,10 @@ TEST_CASE("a look can color a mesh and move its texture") {
                           .moveU = 0.25f,
                       });
   item.texture = &texture;
-  // The square shows the second column only.
+  // The square shows the second column only. Half a pixel beside its middle
+  // a bit of the next one, which is black, already counts: 1 part in 64.
   CHECK(Near(PixelAt(renderer.Draw(SceneOf({item}), SIZE, SIZE), 32, 32),
-             {.red = 0.5f}));
+             {.red = 0.5f * 63.0f / 64.0f}));
   item.look.moveU = 0.75f;
   CHECK(Near(PixelAt(renderer.Draw(SceneOf({item}), SIZE, SIZE), 32, 32), {}));
 }

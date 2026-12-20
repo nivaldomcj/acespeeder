@@ -21,7 +21,7 @@ namespace ace::app {
     explicit TouchButtons(const render::Gpu& gpu);
 
     // Puts the buttons on top of a scene. scale: how many of the window's
-    // pixels make one of its units.
+    // pixels make a point.
     void AddTo(render::Scene& scene, const platform::Touches& touches,
                float scale);
 

@@ -15,7 +15,7 @@ The simulation gives the same bits on every platform (AGENTS.md, "Code"), so a w
 - `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
 - `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy.
 - `tests/game/Scout.hpp` drives the real courses, looking a little ahead; `StageTest.cpp` finishes every stage with it, from the menu to the closing.
-- `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel and in one for the iPhone simulator, and compares them. `scripts/check.sh` runs it.
+- `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel, in one for the iPhone simulator and, with Wine, in the one for Windows, and compares them. `scripts/check.sh` runs it.
 
 ## When you add state
 

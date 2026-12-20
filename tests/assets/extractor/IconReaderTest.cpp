@@ -1,4 +1,5 @@
 #include "PlayerFiles.hpp"
+#include "assets/ByteReader.hpp"
 #include "assets/DataError.hpp"
 #include "assets/Files.hpp"
 #include "assets/extractor/IconReader.hpp"
@@ -67,6 +68,38 @@ TEST_CASE("the app's icon is the original's, in a light and a dark look") {
   // 554 of its 48 x 48 pixels can be seen, in both the same ones.
   CHECK(AreaIn(icon.light) == 554L * 16 * 16);
   CHECK(AreaIn(icon.dark) == 554L * 16 * 16);
+}
+
+TEST_CASE("the app's icon for Windows has every size, on a light plate") {
+  const std::vector<std::uint8_t> file =
+      ReadIcon(ProgramMemory(Program())).windows;
+  ace::assets::ByteReader reader(file, "the icon");
+  CHECK(reader.ReadU16() == 0);
+  CHECK(reader.ReadU16() == 1);
+  const std::size_t count = reader.ReadU16();
+  REQUIRE(count == 9);
+  std::size_t end = 6 + count * 16;
+  for (std::size_t i = 0; i < count; ++i) {
+    CAPTURE(i);
+    reader.Seek(6 + i * 16);
+    const std::size_t size = reader.ReadU8() == 0 ? 256 : file.at(6 + i * 16);
+    reader.ReadBytes(7);
+    const std::size_t length = reader.ReadU32();
+    const std::size_t at = reader.ReadU32();
+    // One after the other, without gaps.
+    CHECK(at == end);
+    end += length;
+    // A pixel from its left and top: blue, green, red, how opaque.
+    const auto pixel = [&](std::size_t x, std::size_t y) {
+      reader.Seek(at + 40 + ((size - 1 - y) * size + x) * 4);
+      return reader.ReadU32();
+    };
+    CHECK(pixel(0, 0) >> 24U < 128);
+    CHECK(pixel(size / 2, 1) == 0xFFD9DCE3);
+    // The middle mark is the black one, blurred a bit in the smallest.
+    CHECK((pixel(size / 2, size * 2 / 5) & 0xFFU) < (size < 24 ? 96 : 5));
+  }
+  CHECK(end == file.size());
 }
 
 TEST_CASE("the installer turns into an icon document") {

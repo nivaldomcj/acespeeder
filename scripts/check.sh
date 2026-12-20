@@ -120,6 +120,9 @@ if [[ $mode == full ]]; then
     arch -x86_64 /usr/bin/true 2>/dev/null; then
     step "the same on other systems" scripts/compare-builds.sh
   fi
+  if [[ $(uname) == Darwin ]]; then
+    step "build (Windows)" build windows
+  fi
   step "clang-tidy" tidy
   step "build (asan)" build asan
   step "tests (asan)" ctest --preset asan -j "$JOBS"

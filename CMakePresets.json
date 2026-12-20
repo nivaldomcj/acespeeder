@@ -70,6 +70,19 @@
       "cacheVariables": { "ACE_WERROR": "OFF", "ACE_FILL_APP": "ON" }
     },
     {
+      "name": "windows",
+      "displayName": "Windows: the game and its tests, also built on a Mac",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/WindowsToolchain.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "ACE_WERROR": "ON" }
+    },
+    {
+      "name": "windows-release",
+      "displayName": "The player's game for Windows (build.cmd)",
+      "inherits": "windows",
+      "cacheVariables": { "ACE_WERROR": "OFF", "ACE_TESTS": "OFF" }
+    },
+    {
       "name": "simulator",
       "displayName": "iPhone and iPad simulator: the game and its tests",
       "inherits": "base",
@@ -91,6 +104,8 @@
   ],
   "buildPresets": [
     { "name": "simulator", "configurePreset": "simulator" },
+    { "name": "windows", "configurePreset": "windows" },
+    { "name": "windows-release", "configurePreset": "windows-release" },
     { "name": "dev", "configurePreset": "dev" },
     { "name": "asan", "configurePreset": "asan" },
     { "name": "release", "configurePreset": "release" },
@@ -118,6 +133,11 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "windows",
+      "configurePreset": "windows",
+      "output": { "outputOnFailure": true }
+    },
     {
       "name": "dev",
       "configurePreset": "dev",

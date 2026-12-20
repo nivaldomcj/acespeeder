@@ -2,8 +2,10 @@
 
 #include "assets/extractor/ProgramMemory.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace ace::assets::extractor {
 
@@ -18,6 +20,10 @@ namespace ace::assets::extractor {
     // .icon), from which Xcode's tools make the icons of a Mac, an iPhone
     // and an iPad.
     void WriteTo(const std::filesystem::path& document) const;
+
+    // The light look as a Windows icon file (.ico), in all the sizes that
+    // Windows shows. Windows can't change between two looks.
+    std::vector<std::uint8_t> windows;
   };
 
   // Reads the largest icon in AceSpeeder_window.exe.

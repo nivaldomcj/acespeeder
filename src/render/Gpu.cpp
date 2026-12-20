@@ -19,9 +19,11 @@ namespace ace::render {
   }
 
   Gpu::Gpu()
-      : device(SDL_CreateGPUDevice(
-            SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_SPIRV, GPU_DEBUG,
-            nullptr)) {
+      // SDL takes Direct3D 12 before Vulkan where a system has both.
+      : device(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL |
+                                       SDL_GPU_SHADERFORMAT_SPIRV |
+                                       SDL_GPU_SHADERFORMAT_DXIL,
+                                   GPU_DEBUG, nullptr)) {
     if (!device) {
       throw RenderError("SDL_CreateGPUDevice");
     }

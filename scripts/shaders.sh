@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Compiles the shaders in src/render/shaders into src/render/Shaders.inc,
 # which is committed, so a build needs no shader tools. Run it after changing
-# a shader; it needs glslangValidator and spirv-cross (docs/dev.md).
+# a shader; it needs glslangValidator, spirv-cross and Microsoft's dxc, or
+# Wine to run the dxc it downloads (docs/dev.md).
 #
 #   scripts/shaders.sh          compile
 #   scripts/shaders.sh --check  fail if a shader changed since
@@ -54,6 +55,35 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# Microsoft's shader compiler, pinned; there is none for the Mac.
+readonly DXC_URL=https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip
+readonly DXC_SHA256=c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113
+readonly DXC=.cache/tools/dxc-1.10.2611
+
+getDxc() {
+  [[ ! -x $(command -v dxc) && ! -d $DXC ]] || return 0
+  curl -fsSL --proto '=https' -o "$work/dxc.zip" "$DXC_URL"
+  echo "$DXC_SHA256  $work/dxc.zip" | shasum -a 256 -c - >/dev/null
+  mkdir -p "$DXC.new"
+  tar -xf "$work/dxc.zip" -C "$DXC.new"
+  mv "$DXC.new" "$DXC"
+}
+
+runDxc() {
+  if command -v dxc >/dev/null; then
+    dxc "$@"
+  else
+    scripts/wine.sh "$DXC/bin/x64/dxc.exe" "$@"
+  fi
+}
+
+# A file as a list of numbers of four bytes each.
+numbers() {
+  od -An -v -tx4 "$1" | sed -E 's/ +([0-9a-f]+)/ 0x\1,/g; s/^ /    /'
+}
+
+getDxc
+
 {
   echo "// Made by scripts/shaders.sh from src/render/shaders. Do not edit."
   echo "// Sources: $(sourceHash)"
@@ -67,14 +97,24 @@ trap 'rm -rf "$work"' EXIT
         cat "$work/log" >&2
         exit 1
       }
+    # Shader model 6.0, as SDL asks for; nothing in it but the program.
+    profile=${stage/frag/ps}_6_0
+    runDxc -nologo -T "${profile/vert/vs}" -E main -O3 -Qstrip_debug \
+      -Qstrip_reflect -Fo "$work/shader.dxil" "$source" >"$work/log" 2>&1 || {
+        cat "$work/log" >&2
+        exit 1
+      }
     echo
     echo "constexpr std::string_view ${constant}_MSL = R\"MSL("
     spirv-cross "$work/shader.spv" --msl --msl-version 20100
     echo ")MSL\";"
     echo
     echo "constexpr auto ${constant}_SPIRV = std::to_array<std::uint32_t>({"
-    od -An -v -tx4 "$work/shader.spv" |
-      sed -E 's/ +([0-9a-f]+)/ 0x\1,/g; s/^ /    /'
+    numbers "$work/shader.spv"
+    echo "});"
+    echo
+    echo "constexpr auto ${constant}_DXIL = std::to_array<std::uint32_t>({"
+    numbers "$work/shader.dxil"
     echo "});"
   done
 } >"$work/output"

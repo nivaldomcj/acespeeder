@@ -22,6 +22,8 @@ The icon is the original's own, read from the program in the installer and writt
 
 With `--ios` it makes the app for iPhones and iPads instead: Xcode signs it for the team of the Mac's own certificate, or the one given with `--team` (kept in `build/iphone` only), makes each connected device known to that team and installs the game there. The app's ID ends with the team's, because no two teams can share one.
 
+`build.cmd` is the same for Windows: it starts `build.ps1`, which brings CMake, Ninja and the compiler along, each pinned by its hash, into `.cache/tools`, so a PC needs nothing installed. The font and the sound bank (`gm.dls`) are Windows' own; `-Bank <file>` takes another bank. The result is the folder `build/AceSpeeder`. `build.ps1` has to run in the PowerShell 5.1 that comes with Windows and to stay in ASCII, which that one reads without a mark at the start.
+
 ## The game's data
 
 `ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently.
@@ -52,11 +54,11 @@ The words are drawn with the font in `data/fonts`, or without it, as in a develo
 
 ## The same game on every platform
 
-`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, and in one for the iPhone simulator, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
+`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator and, where there is Wine (`brew install --cask wine-stable`), in the one for Windows, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
 
 ## Shaders
 
-The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs two tools that nothing else does: `brew install glslang spirv-cross`.
+The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac).
 
 To see the Vulkan version on a Mac (`brew install molten-vk vulkan-loader`):
 
@@ -65,6 +67,8 @@ SDL_GPU_DRIVER=vulkan SDL_VULKAN_LIBRARY=/opt/homebrew/lib/libvulkan.dylib \
   VK_ICD_FILENAMES=/opt/homebrew/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json \
   build/dev/ace_viewer 1-1
 ```
+
+On Windows, `SDL_GPU_DRIVER` is `direct3d12` (the usual) or `vulkan`.
 
 ## Setup
 
@@ -95,6 +99,8 @@ CMake presets (`CMakePresets.json`); every build folder is under `build/`.
 | `ios` | an Xcode project for iPhone and iPad, `build/ios/AceSpeeder.xcodeproj`; without the player's data, it only checks that the code builds |
 | `iphone` | the same for the player, with the data: what `build.sh --ios` builds |
 | `simulator` | the game and the simulation's tests for the iPhone and iPad simulator |
+| `windows` | the game and all tests for Windows, optimized, warnings as errors; on a Mac or on Windows |
+| `windows-release` | the game for the player, without tests: what `build.cmd` builds |
 
 ```sh
 cmake --preset dev && cmake --build --preset dev
@@ -111,10 +117,23 @@ xcrun simctl install booted build/simulator/AceSpeeder.app
 xcrun simctl launch booted com.nivaldomcj.acespeeder
 ```
 
-SDL refuses the simulator's graphics processor, which says it is of an older family than SDL asks for. This preset takes that question out of SDL, for tests only. What the simulator can't tell is how fast a real device draws.
+What the simulator can't tell is how fast a real device draws.
+
+For Windows the compiler is Clang too: llvm-mingw, which `cmake/WindowsToolchain.cmake` downloads once for the system that builds. The programs need no DLLs but Windows' own. On Windows, `cmake --preset windows`, `cmake --build --preset windows` and `ctest --preset windows` work as on a Mac, with CMake and Ninja from `.cache/tools`, where `build.cmd` leaves them, or your own. A Mac builds the Windows programs as well, so a change that breaks them shows at once, and runs those that open no window in Wine:
+
+```sh
+scripts/wine.sh build/windows/ace_game_tests.exe
+```
 
 With the `ios` preset, `cmake --build --preset ios-simulator` and `--preset ios-device` (unsigned) build the Xcode project. Its first setup takes about four minutes, because SDL tries out the system with a small Xcode build for each question.
 
 Tests that need your copy of the game, or our local notes taken from it, are skipped when those files are not there.
 
 CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmake/Dependencies.cmake`), into `.cache/downloads`; every build folder reuses them, and builds work offline after that.
+
+## What we change in SDL
+
+`cmake/PatchSdl.cmake` changes SDL's source after it is unpacked, and stops the build when a new SDL no longer has the places it looks for:
+
+- On Windows, Direct3D 12 queues several finished pictures, and SDL doesn't ask for fewer. Ours allows one, and waits for Windows' signal before it makes the next: from a picture's start to the screen it takes 6 ms instead of 24 at 165 pictures a second.
+- SDL refuses the iPhone simulator's graphics processor, which says it is of an older family than SDL asks for. The `simulator` preset takes that question out, for tests only.

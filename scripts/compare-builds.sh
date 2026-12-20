@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Checks that the simulation gives the same results, down to the last bit, on
 # another processor and another system: plays the same games in this Mac's
-# debug build, in an optimized build for Intel, which Rosetta runs, and in
-# one for the iPhone simulator, and compares their fingerprints. It runs the
-# simulation's tests in the last two as well.
+# debug build and in optimized ones: for Intel, which Rosetta runs, for the
+# iPhone simulator and for Windows, which Wine runs if it is there; then it
+# compares their fingerprints. It runs the simulation's tests in the last
+# three as well.
 #
 #   scripts/compare-builds.sh
 set -euo pipefail
@@ -26,7 +27,14 @@ if [[ -z $phone ]]; then
   exit 2
 fi
 
-for preset in dev x86 simulator; do
+others=(x86 simulator)
+if command -v wine >/dev/null; then
+  others+=(windows)
+else
+  echo "compare-builds: without Wine, Windows is left out"
+fi
+
+for preset in dev "${others[@]}"; do
   cmake --preset "$preset" >/dev/null
   cmake --build --preset "$preset" --target ace_game_tests
 done
@@ -35,11 +43,16 @@ done
 run() {
   local build=$1
   shift
-  if [[ $build == simulator ]]; then
-    xcrun simctl spawn -s "$phone" "$PWD/build/simulator/ace_game_tests" "$@"
-  else
-    "build/$build/ace_game_tests" "$@"
-  fi
+  case $build in
+    simulator)
+      xcrun simctl spawn -s "$phone" "$PWD/build/simulator/ace_game_tests" "$@"
+      ;;
+    windows)
+      # Windows ends its lines in another way.
+      scripts/wine.sh build/windows/ace_game_tests.exe "$@" | tr -d '\r'
+      ;;
+    *) "build/$build/ace_game_tests" "$@" ;;
+  esac
 }
 
 # Without the player's copy, only the made-up course is played. Each line
@@ -55,34 +68,41 @@ fingerprints() {
   grep -E 'course.*: [0-9a-f]+$' <<<"$output"
 }
 
-# The tests of both other builds side by side, each with its own log.
+# The tests of the other builds side by side, each with its own log.
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
-run x86 >"$logs/x86" 2>&1 &
-intelTests=$!
-run simulator >"$logs/simulator" 2>&1 &
-phoneTests=$!
+running=()
+for build in "${others[@]}"; do
+  run "$build" >"$logs/$build" 2>&1 &
+  running+=($!)
+done
 passed=true
-wait "$intelTests" || passed=false
-wait "$phoneTests" || passed=false
-cat "$logs/x86" "$logs/simulator"
+for one in "${running[@]}"; do
+  wait "$one" || passed=false
+done
+for build in "${others[@]}"; do
+  echo "== The simulation's tests, $build"
+  cat "$logs/$build"
+done
 if ! $passed; then
   echo "compare-builds: the simulation's tests FAILED" >&2
   exit 1
 fi
 
-arm=$(fingerprints dev)
-intel=$(fingerprints x86)
-simulated=$(fingerprints simulator)
-echo "== Apple processor, debug build"
-echo "$arm"
-echo "== Intel processor, optimized build"
-echo "$intel"
-echo "== iPhone simulator, optimized build"
-echo "$simulated"
-if [[ $arm == "$intel" && $arm == "$simulated" ]]; then
-  echo "compare-builds: the same"
-else
-  echo "compare-builds: the builds DIFFER" >&2
+ours=$(fingerprints dev)
+echo "== The games in this Mac's debug build"
+echo "$ours"
+different=()
+for build in "${others[@]}"; do
+  theirs=$(fingerprints "$build")
+  if [[ $theirs != "$ours" ]]; then
+    echo "== The games in the $build build"
+    echo "$theirs"
+    different+=("$build")
+  fi
+done
+if ((${#different[@]})); then
+  echo "compare-builds: the builds DIFFER: ${different[*]}" >&2
   exit 1
 fi
+echo "compare-builds: the same in dev ${others[*]}"

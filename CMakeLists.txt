@@ -14,6 +14,9 @@ option(ACE_WERROR "Treat compiler warnings as errors" OFF)
 option(ACE_SANITIZE "Build with AddressSanitizer and UBSan" OFF)
 option(ACE_TESTS "Build the tests" ON)
 option(ACE_FILL_APP "Put the player's data and icon into the iOS app" OFF)
+set(ACE_ICON "" CACHE FILEPATH
+  "The player's icon for the Windows program, made by ace_extract"
+)
 option(ACE_SIMULATOR "Build for the iOS simulator, for tests only" OFF)
 
 include(cmake/ProjectOptions.cmake)
@@ -158,6 +161,9 @@ endif()
 if(NOT ACE_PHONE)
   add_executable(ace_extract src/assets/extractor/Main.cpp)
   target_link_libraries(ace_extract PRIVATE ace_extractor ace_options)
+  if(WIN32)
+    target_sources(ace_extract PRIVATE src/app/windows/Tool.rc)
+  endif()
 
   # cmake --build --preset dev --target data: the data folder next to the
   # game, from the player's copy in originals/.
@@ -197,6 +203,27 @@ target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
 target_link_libraries(acespeeder
   PRIVATE ace_platform ace_render ace_sound ace_options
 )
+
+if(WIN32)
+  # A program with windows of its own, not one that runs in a console.
+  set_target_properties(acespeeder PROPERTIES
+    OUTPUT_NAME AceSpeeder
+    WIN32_EXECUTABLE TRUE
+  )
+  # Without the player's copy there is no icon, as in a development build.
+  if(ACE_ICON)
+    get_filename_component(icon ${ACE_ICON} ABSOLUTE
+      BASE_DIR ${CMAKE_SOURCE_DIR}
+    )
+    set(ACE_ICON_LINE "1 ICON \"${icon}\"")
+  endif()
+  set(resources ${CMAKE_BINARY_DIR}/AceSpeeder.rc)
+  configure_file(src/app/windows/AceSpeeder.rc.in ${resources})
+  set_source_files_properties(${resources} PROPERTIES OBJECT_DEPENDS
+    "${CMAKE_SOURCE_DIR}/src/app/windows/AceSpeeder.manifest;${icon}"
+  )
+  target_sources(acespeeder PRIVATE ${resources})
+endif()
 
 # For development: shows the game's models and courses. Not part of what
 # the player builds (docs/dev.md).
@@ -374,15 +401,16 @@ if(ACE_TESTS)
     target_link_libraries(${tests}
       PRIVATE ace_extractor ace_options Catch2::Catch2WithMain
     )
-    if(ACE_PHONE)
-      # A plain program, which this computer can't run by itself.
-      set_target_properties(${tests} PROPERTIES MACOSX_BUNDLE FALSE)
-    else()
+    # A plain program, also for a phone.
+    set_target_properties(${tests} PROPERTIES MACOSX_BUNDLE FALSE)
+    # This computer may not be able to run it: compare-builds.sh can.
+    if(NOT CMAKE_CROSSCOMPILING)
       catch_discover_tests(${tests})
     endif()
   endforeach()
   # The command line itself, on the player's copy when it is there.
-  if(NOT ACE_PHONE AND EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
+  if(NOT CMAKE_CROSSCOMPILING
+      AND EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)
     add_test(NAME "ace_extract lists the installer's files"
       COMMAND ace_extract --list ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe
     )

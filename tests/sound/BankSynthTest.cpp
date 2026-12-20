@@ -39,17 +39,21 @@ namespace {
     return heard;
   }
 
-  // The Mac's own bank, as the build puts it into the game's data.
-  class MacBank {
+  // The system's own bank, as the build puts it into the game's data.
+  class SystemBank {
   public:
-    MacBank() {
-      const std::filesystem::path mac =
+    SystemBank() {
+#ifdef _WIN32
+      const std::filesystem::path own = "C:/Windows/System32/drivers/gm.dls";
+#else
+      const std::filesystem::path own =
           "/System/Library/Components/CoreAudio.component/Contents/Resources/"
           "gs_instruments.dls";
-      if (!std::filesystem::exists(mac)) {
-        SKIP("needs the Mac's sound bank");
+#endif
+      if (!std::filesystem::exists(own)) {
+        SKIP("needs the sound bank of a Mac or of Windows");
       }
-      const ace::assets::extractor::SoundBank bank(ace::assets::ReadFile(mac));
+      const ace::assets::extractor::SoundBank bank(ace::assets::ReadFile(own));
       ace::assets::WriteFile(Path(), bank.Content());
     }
     [[nodiscard]] std::filesystem::path Path() const {
@@ -72,7 +76,7 @@ TEST_CASE("a file that is no sound bank is refused") {
 }
 
 TEST_CASE("a note that is held goes on sounding") {
-  const MacBank bank;
+  const SystemBank bank;
   BankSynth synth(bank.Path(), RATE);
   CHECK(Listen(synth, 0.1).loudness < 1.0e-4);
   // The oboe that leads one of the races' songs: with the bank as it is on
@@ -91,7 +95,7 @@ TEST_CASE("a note that is held goes on sounding") {
 }
 
 TEST_CASE("drums play on a second channel, the way two songs ask for") {
-  const MacBank bank;
+  const SystemBank bank;
   BankSynth synth(bank.Path(), RATE);
   // A cymbal, or the note of a guitar.
   const auto play = [&synth](bool isDrum) {

@@ -107,7 +107,8 @@ namespace {
   }
 
   // How many things a scene shows at this place.
-  long ItemsAt(const Scene& scene, const ace::math::Vector3& position) {
+  std::ptrdiff_t ItemsAt(const Scene& scene,
+                         const ace::math::Vector3& position) {
     return std::ranges::count_if(scene.items, [&](const auto& item) {
       return item.placement.position == position;
     });
@@ -277,10 +278,10 @@ TEST_CASE("every race puts its own tints and searchlights on the course") {
   // drawn.
   CHECK(dressing.searchlights.size() == course.segments.size() - 2);
   const Scene scene = pictures.Draw(game, 1.0f);
-  const long lights = std::ranges::count_if(
+  const std::ptrdiff_t lights = std::ranges::count_if(
       scene.items, [](const auto& item) { return item.look.tint.red == 0.3f; });
   CHECK(lights > 0);
-  CHECK(lights <= static_cast<long>(dressing.searchlights.size()));
+  CHECK(lights <= std::ssize(dressing.searchlights));
 
   // The next race picks again: this one is left after its fly-by.
   while (race.IsFlyingBy()) {

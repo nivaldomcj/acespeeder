@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -24,22 +26,25 @@ namespace ace::assets::extractor {
     constexpr std::uint32_t PIXELS = COLORS + 256 * 4;
     constexpr std::uint32_t HIDDEN = PIXELS + SIDE * SIDE;
 
-    // One of the icon's colors, and what it is in both looks.
+    // One of the icon's colors, and what it is in both looks, all as
+    // 0x00RRGGBB.
     struct Paint {
-      // As in the program: 0x00RRGGBB.
       std::uint32_t color = 0;
-      std::string_view light;
-      std::string_view dark;
+      std::uint32_t light = 0;
+      std::uint32_t dark = 0;
     };
 
     // On a dark ground black turns white, and the others get lighter.
     constexpr std::array<Paint, 3> PAINTS{
         {
-            {.color = 0x040404, .light = "#040404", .dark = "#ffffff"},
-            {.color = 0x808080, .light = "#808080", .dark = "#787c86"},
-            {.color = 0x0000FF, .light = "#0000ff", .dark = "#466eff"},
+            {.color = 0x040404, .light = 0x040404, .dark = 0xFFFFFF},
+            {.color = 0x808080, .light = 0x808080, .dark = 0x787C86},
+            {.color = 0x0000FF, .light = 0x0000FF, .dark = 0x466EFF},
         },
     };
+
+    // What is behind the light marks, as in DOCUMENT below.
+    constexpr std::uint32_t LIGHT_GROUND = 0xD9DCE3;
 
     // The marks without the glass, the shadow and the shine that Icon
     // Composer gives them otherwise. Tinted, the light parts count.
@@ -132,6 +137,114 @@ namespace ace::assets::extractor {
       }
     }
 
+    // The lowest byte first; what the value has no byte for is 0.
+    void Add(std::vector<std::uint8_t>& bytes, std::uint64_t value, int count) {
+      for (int i = 0; i < count; ++i) {
+        bytes.push_back(static_cast<std::uint8_t>(value & 0xFFU));
+        value >>= 8U;
+      }
+    }
+
+    // The color of a point of the light look, whose sides go from 0 to 1, or
+    // none outside its plate with round corners.
+    std::optional<std::uint32_t> LightAt(const ProgramMemory& program, float x,
+                                         float y) {
+      constexpr float ROUND = 0.21f;
+      // The marks fill three quarters, as in the pictures above.
+      constexpr float MARKS = 0.75f;
+      const auto past = [](float place) {
+        return std::max({ROUND - place, place - (1.0f - ROUND), 0.0f});
+      };
+      if (past(x) * past(x) + past(y) * past(y) > ROUND * ROUND) {
+        return std::nullopt;
+      }
+      const auto pixel = [](float place) {
+        return std::floor(((place - 0.5f) / MARKS + 0.5f) *
+                          static_cast<float>(SIDE));
+      };
+      const float column = pixel(x);
+      const float row = pixel(y);
+      constexpr auto END = static_cast<float>(SIDE);
+      if (column < 0.0f || column >= END || row < 0.0f || row >= END) {
+        return LIGHT_GROUND;
+      }
+      const std::optional<std::uint32_t> color =
+          ColorAt(program, static_cast<std::uint32_t>(column),
+                  static_cast<std::uint32_t>(row));
+      return color ? std::ranges::find(PAINTS, *color, &Paint::color)->light
+                   : LIGHT_GROUND;
+    }
+
+    // One size of the icon: a bitmap with how opaque each pixel is, from the
+    // bottom row up, and then the old way to say what is hidden, left empty.
+    std::vector<std::uint8_t> WindowsBitmap(const ProgramMemory& program,
+                                            std::uint32_t size) {
+      // So many points a pixel, each way.
+      constexpr std::uint32_t POINTS = 8;
+      std::vector<std::uint8_t> bitmap;
+      Add(bitmap, 40, 4);
+      Add(bitmap, size, 4);
+      // Twice as high as it is: the colors, then a mask.
+      Add(bitmap, std::uint64_t{size} * 2, 4);
+      Add(bitmap, 1, 2);
+      Add(bitmap, 32, 2);
+      Add(bitmap, 0, 24);
+      const auto place = [&](std::uint32_t pixel, std::uint32_t point) {
+        return (static_cast<float>(pixel * POINTS + point) + 0.5f) /
+               static_cast<float>(size * POINTS);
+      };
+      for (std::uint32_t y = size; y-- > 0;) {
+        for (std::uint32_t x = 0; x < size; ++x) {
+          std::array<std::uint32_t, 3> sums{};
+          std::uint32_t seen = 0;
+          for (std::uint32_t point = 0; point < POINTS * POINTS; ++point) {
+            const std::optional<std::uint32_t> color = LightAt(
+                program, place(x, point % POINTS), place(y, point / POINTS));
+            if (!color) {
+              continue;
+            }
+            ++seen;
+            for (std::size_t part = 0; part < sums.size(); ++part) {
+              sums.at(part) += *color >> (8 * part) & 0xFFU;
+            }
+          }
+          for (const std::uint32_t sum : sums) {
+            Add(bitmap, seen == 0 ? 0 : sum / seen, 1);
+          }
+          Add(bitmap, seen * 255 / (POINTS * POINTS), 1);
+        }
+      }
+      bitmap.resize(bitmap.size() +
+                    std::size_t{size} * std::size_t{(size + 31) / 32} * 4);
+      return bitmap;
+    }
+
+    std::vector<std::uint8_t> WindowsIcon(const ProgramMemory& program) {
+      constexpr std::array<std::uint32_t, 9> SIZES{
+          16, 20, 24, 32, 40, 48, 64, 128, 256,
+      };
+      constexpr std::size_t ENTRY = 16;
+      std::vector<std::uint8_t> file;
+      Add(file, 0, 2);
+      Add(file, 1, 2);
+      Add(file, SIZES.size(), 2);
+      std::vector<std::uint8_t> bitmaps;
+      for (const std::uint32_t size : SIZES) {
+        const std::vector<std::uint8_t> bitmap = WindowsBitmap(program, size);
+        // 256 is written as 0.
+        Add(file, size % 256, 1);
+        Add(file, size % 256, 1);
+        Add(file, 0, 2);
+        Add(file, 1, 2);
+        Add(file, 32, 2);
+        Add(file, bitmap.size(), 4);
+        Add(file, 6 + SIZES.size() * ENTRY + bitmaps.size(), 4);
+        bitmaps.insert(bitmaps.end(), bitmap.begin(), bitmap.end());
+      }
+      file.insert(file.end(), bitmaps.begin(), bitmaps.end());
+      return file;
+    }
+
   }  // namespace
 
   AppIcon ReadIcon(const ProgramMemory& program) {
@@ -139,13 +252,17 @@ namespace ace::assets::extractor {
     constexpr std::string_view START =
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1024\" "
         "height=\"1024\" viewBox=\"0 0 1024 1024\">\n";
-    AppIcon icon{.light = std::string(START), .dark = std::string(START)};
+    AppIcon icon{
+        .light = std::string(START),
+        .dark = std::string(START),
+        .windows = WindowsIcon(program),
+    };
     for (const Paint& paint : PAINTS) {
       const std::string shape = ShapeOf(program, paint.color);
-      icon.light +=
-          std::format("  <path fill=\"{}\" d=\"{}\"/>\n", paint.light, shape);
-      icon.dark +=
-          std::format("  <path fill=\"{}\" d=\"{}\"/>\n", paint.dark, shape);
+      icon.light += std::format("  <path fill=\"#{:06x}\" d=\"{}\"/>\n",
+                                paint.light, shape);
+      icon.dark += std::format("  <path fill=\"#{:06x}\" d=\"{}\"/>\n",
+                               paint.dark, shape);
     }
     icon.light += "</svg>\n";
     icon.dark += "</svg>\n";

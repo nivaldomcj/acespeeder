@@ -213,23 +213,48 @@ namespace ace::render {
     struct ShaderCode {
       std::string_view metal;
       std::span<const std::uint32_t> vulkan;
+      std::span<const std::uint32_t> direct3d;
     };
+
+    // The one a device takes.
+    struct ShaderVersion {
+      SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
+      std::span<const std::byte> bytes;
+      const char* start = "main";
+    };
+
+    ShaderVersion VersionFor(SDL_GPUDevice* device, const ShaderCode& code) {
+      const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device);
+      if ((formats & SDL_GPU_SHADERFORMAT_MSL) != 0) {
+        return {
+            .format = SDL_GPU_SHADERFORMAT_MSL,
+            .bytes = std::as_bytes(std::span(code.metal)),
+            // SPIRV-Cross renames main, which Metal doesn't allow.
+            .start = "main0",
+        };
+      }
+      if ((formats & SDL_GPU_SHADERFORMAT_DXIL) != 0) {
+        return {
+            .format = SDL_GPU_SHADERFORMAT_DXIL,
+            .bytes = std::as_bytes(code.direct3d),
+        };
+      }
+      return {
+          .format = SDL_GPU_SHADERFORMAT_SPIRV,
+          .bytes = std::as_bytes(code.vulkan),
+      };
+    }
 
     GpuShader MakeShader(SDL_GPUDevice* device, const ShaderCode& code,
                          SDL_GPUShaderStage stage, std::uint32_t samplers) {
-      const bool metal =
-          (SDL_GetGPUShaderFormats(device) & SDL_GPU_SHADERFORMAT_MSL) != 0;
-      const auto bytes = metal ? std::as_bytes(std::span(code.metal))
-                               : std::as_bytes(code.vulkan);
+      const ShaderVersion version = VersionFor(device, code);
       const SDL_GPUShaderCreateInfo info{
-          .code_size = bytes.size(),
+          .code_size = version.bytes.size(),
           // Plain bytes, as SDL wants them.
           // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-          .code = reinterpret_cast<const std::uint8_t*>(bytes.data()),
-          // SPIRV-Cross renames main, which Metal doesn't allow.
-          .entrypoint = metal ? "main0" : "main",
-          .format =
-              metal ? SDL_GPU_SHADERFORMAT_MSL : SDL_GPU_SHADERFORMAT_SPIRV,
+          .code = reinterpret_cast<const std::uint8_t*>(version.bytes.data()),
+          .entrypoint = version.start,
+          .format = version.format,
           .stage = stage,
           .num_samplers = samplers,
           .num_uniform_buffers = 1,
@@ -320,12 +345,21 @@ namespace ace::render {
       : device(gpu.Device()),
         colorFormat(colorFormat),
         white(gpu, WhitePixel()) {
-    const GpuShader vertexShader = MakeShader(
-        device, {.metal = SCENE_VERT_MSL, .vulkan = SCENE_VERT_SPIRV},
-        SDL_GPU_SHADERSTAGE_VERTEX, 0);
-    const GpuShader fragmentShader = MakeShader(
-        device, {.metal = SCENE_FRAG_MSL, .vulkan = SCENE_FRAG_SPIRV},
-        SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+    const GpuShader vertexShader = MakeShader(device,
+                                              {
+                                                  .metal = SCENE_VERT_MSL,
+                                                  .vulkan = SCENE_VERT_SPIRV,
+                                                  .direct3d = SCENE_VERT_DXIL,
+                                              },
+                                              SDL_GPU_SHADERSTAGE_VERTEX, 0);
+    const GpuShader fragmentShader =
+        MakeShader(device,
+                   {
+                       .metal = SCENE_FRAG_MSL,
+                       .vulkan = SCENE_FRAG_SPIRV,
+                       .direct3d = SCENE_FRAG_DXIL,
+                   },
+                   SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
     const auto pipeline = [&](Blend blend, bool wireframe) {
       return MakePipeline(vertexShader.get(), fragmentShader.get(), blend,
                           wireframe);
@@ -437,11 +471,20 @@ namespace ace::render {
   }
 
   GpuPipeline Renderer::MakeFlatPipeline(Blend blend) const {
-    const GpuShader vertexShader =
-        MakeShader(device, {.metal = FLAT_VERT_MSL, .vulkan = FLAT_VERT_SPIRV},
-                   SDL_GPU_SHADERSTAGE_VERTEX, 0);
+    const GpuShader vertexShader = MakeShader(device,
+                                              {
+                                                  .metal = FLAT_VERT_MSL,
+                                                  .vulkan = FLAT_VERT_SPIRV,
+                                                  .direct3d = FLAT_VERT_DXIL,
+                                              },
+                                              SDL_GPU_SHADERSTAGE_VERTEX, 0);
     const GpuShader fragmentShader =
-        MakeShader(device, {.metal = FLAT_FRAG_MSL, .vulkan = FLAT_FRAG_SPIRV},
+        MakeShader(device,
+                   {
+                       .metal = FLAT_FRAG_MSL,
+                       .vulkan = FLAT_FRAG_SPIRV,
+                       .direct3d = FLAT_FRAG_DXIL,
+                   },
                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
     const SDL_GPUColorTargetDescription target{
         .format = colorFormat,
