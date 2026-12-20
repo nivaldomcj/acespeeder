@@ -320,6 +320,17 @@ replace_in_text(
 ")
 file(WRITE ${file} "${text}")
 
+# On Android SDL asks every three seconds which gamepads are there, and a
+# race would go on that long without its driver. The app has the list at
+# hand, so asking costs next to nothing.
+set(file src/joystick/android/SDL_sysjoystick.c)
+file(READ ${file} text)
+replace_in_text(
+  "timeout = now + 3000;"
+  "timeout = now + 250; // Was: 3000."
+)
+file(WRITE ${file} "${text}")
+
 # The simulator says it has an older graphics processor than SDL asks for,
 # yet draws all we draw: there SDL doesn't ask.
 if(SIMULATOR)

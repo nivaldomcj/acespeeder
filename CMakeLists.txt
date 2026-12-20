@@ -93,6 +93,7 @@ target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 # What differs from device to device: the keys, where the files are.
 add_library(ace_platform STATIC
   src/platform/DataPlace.cpp
+  src/platform/Device.cpp
   src/platform/Gamepads.cpp
   src/platform/Keyboard.cpp
   src/platform/SavePlace.cpp
@@ -203,6 +204,7 @@ set(appSources
   src/app/App.cpp
   src/app/GameFont.cpp
   src/app/GlowingWords.cpp
+  src/app/InputUse.cpp
   src/app/Main.cpp
   src/app/OverlayPainter.cpp
   src/app/RaceOverlay.cpp
@@ -399,6 +401,7 @@ if(ACE_TESTS)
   if(NOT IOS)
     set(testSources
       tests/app/GlowingWordsTest.cpp
+      tests/app/InputUseTest.cpp
       tests/app/OverlayTest.cpp
       tests/app/ScreenPicturesTest.cpp
       tests/app/StartMessageTest.cpp
@@ -444,6 +447,7 @@ if(ACE_TESTS)
       tests/sound/SoundOutputTest.cpp
       tests/viewer/OptionsTest.cpp
       src/app/GlowingWords.cpp
+      src/app/InputUse.cpp
       src/app/OverlayPainter.cpp
       src/app/RaceOverlay.cpp
       src/app/ScreenOverlays.cpp

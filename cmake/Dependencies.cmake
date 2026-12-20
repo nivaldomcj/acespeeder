@@ -18,6 +18,10 @@ function(ace_declare_archive name file url sha256)
   )
 endfunction()
 
+# SDL would keep its headers ready compiled. They fit only the system and the
+# compiler they were made with: after an update of either, a build that went
+# well before would stop.
+set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 set(SDL_SHARED OFF)
 set(SDL_STATIC ON)
 set(SDL_TEST_LIBRARY OFF)

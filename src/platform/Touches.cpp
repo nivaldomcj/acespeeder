@@ -1,5 +1,7 @@
 #include "platform/Touches.hpp"
 
+#include "platform/Device.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -14,19 +16,9 @@ namespace ace::platform {
     // Larger than the button that is seen there.
     constexpr float CORNER_REACH = 24.0f;
 
-    // A trackpad's fingers are not on the screen.
-    bool IsOnScreen(SDL_TouchID touch) {
-      const SDL_TouchDeviceType type = SDL_GetTouchDeviceType(touch);
-      return type != SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE &&
-             type != SDL_TOUCH_DEVICE_INDIRECT_RELATIVE;
-    }
-
     // Whether the player has turned to a keyboard or a gamepad.
     bool IsOtherDevice(const SDL_Event& event) {
-      // Android's way back is a swipe or a button of the phone itself.
-      return (event.type == SDL_EVENT_KEY_DOWN &&
-              event.key.scancode != SDL_SCANCODE_AC_BACK) ||
-             event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+      return IsKeyPress(event) || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
              (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
               std::abs(static_cast<int>(event.gaxis.value)) >
                   SDL_JOYSTICK_AXIS_MAX / 2);

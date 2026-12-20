@@ -1,6 +1,7 @@
+#include "app/DrivenGame.hpp"
+#include "app/InputUse.hpp"
 #include "app/TouchButtons.hpp"
 #include "game/GamePlayer.hpp"
-#include "game/MadeCourse.hpp"
 #include "platform/Fingers.hpp"
 #include "render/TestGpu.hpp"
 
@@ -9,7 +10,6 @@
 #include <cstddef>
 #include <variant>
 
-using ace::app::HasWayBack;
 using ace::app::TouchButtons;
 using ace::app::TouchUseOf;
 using ace::game::Control;
@@ -31,80 +31,36 @@ namespace {
   constexpr SDL_FingerID RIGHT_THUMB = 2;
 
   // A game that only fingers play.
-  class TouchedGame {
+  class TouchedGame : public ace::tests::DrivenGame {
   public:
-    TouchedGame() : game(1), touches(PICTURE, true), fingers(touches) {}
-
-    void Tick(int count = 1) {
-      for (int i = 0; i < count; ++i) {
-        game.Advance(touches.TakeControls(TouchUseOf(game)));
-        if (game.NeededCourse()) {
-          game.GiveCourse(ace::tests::StraightCourse());
-        }
-      }
-    }
+    TouchedGame()
+        : DrivenGame([this](const Game& game) {
+            return touches.TakeControls(TouchUseOf(game));
+          }),
+          touches(PICTURE, true),
+          fingers(touches) {}
 
     // Goes on from a page of the menu, and waits for the next.
     void TapPage() {
-      constexpr int PAGE = 45;
-      fingers.Tap();
-      Tick(PAGE);
+      GoOnPage([this] { fingers.Tap(); });
     }
 
-    // Until a race is in this phase.
-    void WaitFor(RaceScreen::Phase phase) {
-      constexpr int LONGEST = 600;
-      for (int i = 0; i < LONGEST; ++i) {
-        const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
-        if (race != nullptr && race->CurrentPhase() == phase) {
-          return;
-        }
-        Tick();
-      }
-      FAIL("the race never came there");
+    void GoToPractice() {
+      GoToRace(
+          MenuScreen::Choice::PRACTICE, [this] { fingers.Tap(); },
+          [this] { fingers.Flick(90, 0); });
+      CHECK(game.Setup().mode == RaceMode::PRACTICE);
     }
 
-    [[nodiscard]] const RaceScreen& Race() const {
-      return std::get<RaceScreen>(game.CurrentScreen());
-    }
-
-    [[nodiscard]] bool IsInMenu() const {
-      return std::holds_alternative<MenuScreen>(game.CurrentScreen());
-    }
-
-    Game game;
     Touches touches;
     Fingers fingers;
   };
-
-  // Through the opening and the menu to a race in Practice.
-  void GoToPractice(TouchedGame& played) {
-    constexpr int PATIENCE = 400;
-    // Into the opening's last part, and then into the menu.
-    for (int i = 0; i < PATIENCE && !played.IsInMenu(); ++i) {
-      played.fingers.Tap();
-      played.Tick(5);
-    }
-    REQUIRE(played.IsInMenu());
-    played.Tick(60);
-    played.TapPage();
-    played.fingers.Flick(90, 0);
-    played.Tick(15);
-    CHECK(std::get<MenuScreen>(played.game.CurrentScreen()).Chosen() ==
-          MenuScreen::Choice::PRACTICE);
-    // The mode, the machine, the stage and the course.
-    for (int page = 0; page < 4; ++page) {
-      played.TapPage();
-    }
-    played.WaitFor(RaceScreen::Phase::FLY_BY);
-    CHECK(played.game.Setup().mode == RaceMode::PRACTICE);
-  }
 
 }  // namespace
 
 TEST_CASE("a race is played from the title to its results by touch alone") {
   TouchedGame played;
-  GoToPractice(played);
+  played.GoToPractice();
   const TouchLayout layout = played.touches.Layout();
 
   // The thumbs can be there before the race starts.
@@ -141,31 +97,9 @@ TEST_CASE("a race is played from the title to its results by touch alone") {
   CHECK(played.game.KeptReplayCount() == 1);
 }
 
-TEST_CASE("there is a way back from everywhere but the start") {
-  TouchedGame played;
-  CHECK(!HasWayBack(played.game));
-  while (!played.IsInMenu()) {
-    played.Tick();
-  }
-  // The title comes when its doors are open.
-  CHECK(!HasWayBack(played.game));
-  played.Tick(60);
-  CHECK(!HasWayBack(played.game));
-  played.TapPage();
-  CHECK(HasWayBack(played.game));
-  played.TapPage();
-  CHECK(HasWayBack(played.game));
-  played.TapPage();
-  played.TapPage();
-  // Also while the doors close, when it does nothing.
-  CHECK(HasWayBack(played.game));
-  played.WaitFor(RaceScreen::Phase::RACE);
-  CHECK(HasWayBack(played.game));
-}
-
 TEST_CASE("a race is paused and looked at from elsewhere by touch") {
   TouchedGame played;
-  GoToPractice(played);
+  played.GoToPractice();
   const TouchLayout layout = played.touches.Layout();
   CHECK(!TouchUseOf(played.game).canPause);
   played.WaitFor(RaceScreen::Phase::RACE);

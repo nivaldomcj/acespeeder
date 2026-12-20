@@ -1,6 +1,7 @@
 #include "app/App.hpp"
 
 #include "app/GameFont.hpp"
+#include "app/InputUse.hpp"
 #include "assets/CourseFile.hpp"
 #include "assets/DataError.hpp"
 #include "assets/Files.hpp"
@@ -300,7 +301,7 @@ namespace ace::app {
     const auto* const race =
         std::get_if<game::RaceScreen>(&game.CurrentScreen());
     game::ControlSet controls = keyboard.TakeControls();
-    controls.Add(gamepads.TakeControls(race != nullptr && race->TakesBack()));
+    controls.Add(gamepads.TakeControls(GamepadUseOf(game)));
     controls.Add(touches.TakeControls(TouchUseOf(game)));
     const bool isRacing = race != nullptr &&
                           race->CurrentPhase() == game::RaceScreen::Phase::RACE;

@@ -9,14 +9,11 @@
 #include <cstdint>
 #include <limits>
 #include <span>
-#include <variant>
 
 namespace ace::app {
 
   namespace {
 
-    using game::MenuScreen;
-    using game::RaceScreen;
     using platform::Touches;
     using Button = platform::Touches::Button;
 
@@ -147,46 +144,6 @@ namespace ace::app {
     }
 
   }  // namespace
-
-  Touches::Use TouchUseOf(const game::Game& game) {
-    if (const auto* const menu =
-            std::get_if<MenuScreen>(&game.CurrentScreen())) {
-      const MenuScreen::Page page = menu->CurrentPage();
-      return {
-          .goesBack = page == MenuScreen::Page::MODES ||
-                      page == MenuScreen::Page::MACHINES ||
-                      page == MenuScreen::Page::STAGES ||
-                      page == MenuScreen::Page::COURSES ||
-                      page == MenuScreen::Page::SETTINGS,
-      };
-    }
-    const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
-    if (race == nullptr || game.Setup().mode == game::RaceMode::REPLAY) {
-      return {};
-    }
-    const bool isRacing = race->CurrentPhase() == RaceScreen::Phase::RACE;
-    constexpr std::array VIEWS{
-        game::Control::VIEW_1,
-        game::Control::VIEW_2,
-        game::Control::VIEW_3,
-        game::Control::VIEW_4,
-    };
-    return {
-        .isDriving = isRacing || race->IsFlyingBy(),
-        .canPause = isRacing,
-        .nextView = VIEWS.at(static_cast<std::size_t>(race->PickedView() + 1) %
-                             VIEWS.size()),
-    };
-  }
-
-  bool HasWayBack(const game::Game& game) {
-    if (const auto* const menu =
-            std::get_if<MenuScreen>(&game.CurrentScreen())) {
-      return menu->CurrentPage() != MenuScreen::Page::INTRO &&
-             menu->CurrentPage() != MenuScreen::Page::TITLE;
-    }
-    return std::holds_alternative<RaceScreen>(game.CurrentScreen());
-  }
 
   TouchButtons::TouchButtons(const render::Gpu& gpu) : gpu(&gpu) {}
 
