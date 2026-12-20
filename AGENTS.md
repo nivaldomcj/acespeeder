@@ -37,7 +37,7 @@ The repository is private and stays free of copyrighted material anyway.
 
 ## Skills
 
-Procedures in `.claude/skills/`: Claude Code loads them; other agents read the `SKILL.md` files when a task matches.
+The procedures come from a skill kit, the private repository `nivaldomcj/game-port-kit`, shared by several ports: Claude Code has it as the plugin `port` (`/port:<skill>`, named in `.claude/settings.json`), other agents read its `SKILL.md` files in a clone of it when a task matches. The kit holds the method; this project's commands, folders and files for each skill are in `docs/dev.md`, "For the shared skills". A lesson that holds for every port goes into the kit, one that holds here goes into that section.
 
 - `port-function`: port one function of the original: decompile it with REA, rewrite it as clean C++20, test it.
 - `feel-check`: compare how the port plays with the original, on the measured feel list.
@@ -47,8 +47,6 @@ Procedures in `.claude/skills/`: Claude Code loads them; other agents read the `
 - `verification-before-completion`: no claim that something is done, fixed or passing without fresh evidence.
 - `systematic-debugging`: root cause before any fix; stop and ask after three failed fixes.
 - `tdd`: test-first work outside porting.
-
-The last four are adapted from other projects (GitHub's `awesome-copilot`, `obra/superpowers`, `mattpocock/skills`); each folder keeps its MIT `LICENSE`. Change them freely to fit the project, but keep that file. Read a third-party skill in full before adding it.
 
 Reviews use `/port:review`; the binary is read with REA (`reverse-engineer-anything`).
 

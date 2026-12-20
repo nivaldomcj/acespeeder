@@ -1,0 +1,8 @@
+{
+  "extraKnownMarketplaces": {
+    "game-port-kit": {
+      "source": { "source": "github", "repo": "nivaldomcj/game-port-kit" }
+    }
+  },
+  "enabledPlugins": { "port@game-port-kit": true }
+}

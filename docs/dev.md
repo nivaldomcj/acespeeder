@@ -162,6 +162,64 @@ Tests that need your copy of the game, or our local notes taken from it, are ski
 
 CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmake/Dependencies.cmake`), into `.cache/downloads`; every build folder reuses them, and builds work offline after that.
 
+## For the shared skills
+
+The procedures that agents follow come from a skill kit, the private repository `nivaldomcj/game-port-kit` (`AGENTS.md`, "Skills"). The kit holds the method; what follows is this project's part of it.
+
+### All of them
+
+- The full check is `scripts/check.sh`: the game-file guard, the formatters and linters, the dev and sanitizer builds with their tests, clang-tidy, the comparison of builds and, on macOS, the iOS build. A task is done only when it passes; `--lint` and `--staged` are the quick ones, and the pre-commit hook runs `scripts/check.sh --staged`.
+- The board is `TODO.md` (local): a task is one line with its ladder number, on its own branch `task/<number>-<slug>`.
+- The builds are in `build/<preset>`; the test programs are `ace_game_tests` (the simulation, without SDL) and `ace_tests` (everything else).
+
+### port-function
+
+- The original is the windowed program from the player's installer, `extracted/acespeeder/AceSpeeder_window.exe`, unpacked as "Looking at the game's files" above says. REA's and Ghidra's work stays in git-ignored `analysis/`.
+- `src/game` holds the simulation and the rules (no SDL, no files, no OS headers), `src/assets` the file formats, then `src/render`, `src/sound` and `src/platform`. Tests mirror them in `tests/`.
+- An address is named in a comment: `// Original: 0x4197c0, save write`. Lasting facts about the original go to `docs/original.md` or `docs/formats.md`.
+
+### feel-check
+
+- The feel list, how each item was measured in the original and its tolerance are in `docs/original.md`, "Feel".
+- `build/dev/ace_game_tests "[feel]"` measures the port the same way (`tests/game/FeelTest.cpp`); a row out of tolerance says OUT. The cameras in motion, the menu's pages and the steps of the results are in the tests it names at its top: run the whole of `ace_game_tests`. `scripts/compare-builds.sh` runs it on the other builds.
+
+### simulation-tests
+
+- `game::Game` runs without SDL, files or real time: `Advance` once for each tick with the controls held, `GiveCourse` when `NeededCourse` asks.
+- `Game::StateFingerprint()` stands for everything that decides how the game goes on. Each class with state has an `AddTo(Fingerprint&)`.
+- `game::GameRunner` turns real time into ticks, controls and loaded courses. The app and the tests share it.
+- `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
+- `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy.
+- `tests/game/Scout.hpp` drives the real courses, looking a little ahead; `StageTest.cpp` finishes every stage with it, from the menu to the closing.
+- `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel, in one for the iPhone simulator, with Wine in the one for Windows, with Docker in the one for Linux and on a virtual phone in the one for Android, and compares them. `scripts/check.sh` runs it.
+- A test tagged `[.fingerprints]` prints what `compare-builds.sh` compares. Pictures between two ticks come from `Motion::At`; every tick calls `MoveTo` or `JumpTo` on everything that moves.
+- The allowed math functions are listed in `AGENTS.md`, "Code".
+
+Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how.
+
+- `recorded.bin`: pairs of ticks from recordings of the running game. `emulated.bin`: the same from the original's code in an emulator, with the car thrown about on all 36 courses, for what no recording shows (falls, gaps, odd hits). Each pair is a test of one tick, so a difference can't grow: the first pair that differs says where to look.
+- `races.bin`: whole races with the inputs of the shipped replays, the player's car alone. `fleet.bin`: the same with all eight cars. `port.bin`: the same for 36 races driven in the port; after a change to what a race records, write them anew with `ace_game_tests "[.replays]"`, then run `car.py port`.
+- `camera.bin`, `shots.bin` and `endings.bin`: the cameras, through whole races, replays and endings, from `camera.py write` (`camera.py check` proves the emulator against the recordings). The cameras are compared to within a tenth of a unit, not to the last bit.
+- `sounds.bin`, from `sounds.py write`: every sound the player's car starts in the 36 shipped replays, for `SoundReferenceTest.cpp`.
+- In `analysis/phase2/screens/`: `menu.bin`, random walks through the menu; `opening.bin`, `demo.bin` and `closing.bin`, those screens from start to end; all from `screens.py write` (`screens.py check` proves the emulator). `ScreenReferenceTest.cpp` compares what they decide tick for tick, and where their models stand closely. `glow.bin`, from `glow.py write`: the big glowing words, for `tests/app/GlowingWordsTest.cpp`.
+- When a change to the car makes pairs differ, look at the rounding first: which values the original keeps in `double` and which it stores as `float`, and in which order it adds.
+- For new code that moves cars, let `car.py` run that code too and write pairs for it before porting it.
+
+### gpu-shaders
+
+- The shaders are in `src/render/shaders`; `scripts/shaders.sh` compiles them into `src/render/Shaders.inc`, a file `<Name>.vert.hlsl` into the constants `<NAME>_VERT_SPIRV`, `<NAME>_VERT_MSL` and `<NAME>_VERT_DXIL`. "Shaders" above says what it needs.
+- To look at a picture: `build/dev/ace_viewer 1-1 --picture view.png`; through Vulkan as "Shaders" above says. On Windows `ace_tests` draws the small scenes of `tests/render` with Direct3D 12 and, with `SDL_GPU_DRIVER=vulkan`, with Vulkan.
+- The game's axes are left-handed (x right, y up, z forward), and a face's front has its corners clockwise. Debug builds turn on SDL's debug mode and Metal's validation.
+- **Lettering upside down or mirrored.** The textures that `.x` files name are stored with the bottom row first, so `DrawnModel` turns their v around. The road's textures and those the game gives its effects are upright. Find out which kind a new texture is before touching the shader.
+- **Fog.** It is worked out for each pixel from the distance ahead of the camera (the clip position's `w`), passed on in an ordinary value.
+- **Shimmering in the distance.** The original has no smaller versions of its textures (mipmaps), so the port has none yet either. It is not a bug in the shader.
+
+### tdd and systematic-debugging
+
+- Tests use Catch2 v3. A new test file goes into the `ace_tests` or `ace_game_tests` source list in `CMakeLists.txt`, which lists files and doesn't glob; `ctest` doesn't build, so run `cmake --build --preset dev && ctest --preset dev`. Tolerances: `Catch::Matchers::WithinRel` and `WithinAbs`.
+- The `asan` preset builds with AddressSanitizer and UBSan; `ctest --preset asan` sets the options a program started by hand needs. A leak: `leaks --atExit -- build/dev/ace_tests`. LLDB: `lldb --batch -o run -k 'bt all' -k quit -- build/dev/acespeeder`.
+- The game logs with `SDL_Log` in `src/app`. CMake's own options start with `ACE_`.
+
 ## What we change in SDL
 
 `cmake/PatchSdl.cmake` changes SDL's source after it is unpacked, and stops the build when a new SDL no longer has the places it looks for:
