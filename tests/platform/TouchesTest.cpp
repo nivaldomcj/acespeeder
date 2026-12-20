@@ -252,8 +252,16 @@ TEST_CASE("the buttons show while touch is what the player uses") {
   touches.HandleEvent(event);
   CHECK(touches.ShownButtons().empty());
 
-  // A stick that only trembles is not used.
+  // A phone's own way back is no keyboard.
   fingers.Tap();
+  event = {};
+  event.type = SDL_EVENT_KEY_DOWN;
+  event.key.scancode = SDL_SCANCODE_AC_BACK;
+  touches.HandleEvent(event);
+  CHECK(!touches.ShownButtons().empty());
+
+  // A stick that only trembles is not used.
+  event = {};
   event.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
   event.gaxis.value = 900;
   touches.HandleEvent(event);

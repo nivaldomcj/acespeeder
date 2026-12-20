@@ -55,7 +55,30 @@ Then, with the device connected:
 
 It needs your `yes` to the font's license, as iPhones have no Arial Black of their own. The first time takes some minutes. If you belong to more than one Apple team, name one with `--team <ID>`. If the device says the developer is not trusted, allow it in Settings, General, VPN & Device Management.
 
-Android comes later. To work on the code, see [docs/dev.md](docs/dev.md).
+### On your Android phone or tablet
+
+A Mac, a Windows PC or a Linux PC (with an Intel or AMD processor) puts the game on a phone or tablet with Android 10 or newer. Set the computer up as above first; Google's tools for Android need about 4 GB of free space more, 1.1 GB of it to download. Once, before the first time:
+
+1. On the device, open Settings, About phone, and tap Build number seven times. This turns on the Developer options (often under Settings, System); turn on USB debugging there.
+2. Connect the device by cable, unlock it and allow the computer when it asks. On Windows some devices need their maker's USB driver.
+
+Then, with the device connected, run this in a terminal in this folder, on a Mac or on Linux:
+
+```sh
+./build.sh --android
+```
+
+or this on Windows:
+
+```bat
+build.cmd -Android
+```
+
+It shows you the licenses of Google's tools and of Arial Black and needs your `yes` to both, as Android has no Arial Black of its own. The first time takes some minutes. For a newer version of the game, run it again on the same computer: a device takes it only from there, unless you delete the game first, and its saved game with it.
+
+The app is also left as `build/AceSpeeder.apk`. You can copy that file to a device and open it there instead, but newer devices make that hard for apps that don't come from a store.
+
+To work on the code, see [docs/dev.md](docs/dev.md).
 
 ## Playing
 
@@ -63,13 +86,13 @@ In the menu, left and right turn to the next choice, also while held, Enter goes
 
 A race starts with the fly-by, about 9 seconds in which the keys do nothing. Then Enter, Space or X pushes your machine (there is no brake) and left and right steer. Backspace pauses (in a replay Enter does too). F1 to F4 pick how far behind your machine the camera is; a replay picks its own views.
 
-On an iPhone or iPad, swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay a tap pauses. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard.
+On a phone or tablet, swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay a tap pauses. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard. Android's own way back, a swipe from the side or a button, goes back in the menu too, pauses a race, and leaves the game from its title.
 
 A gamepad works too, plugged in at any time: the left stick or the directional pad, A, X, the right shoulder or the right trigger to push, B, Y, the left shoulder or Back to go back. Start pauses a race and goes on everywhere else.
 
 Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left: `window.txt` beside the save keeps that. The picture always has the original's shape, with black beside it where the window is wider or higher. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
 
-Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac, in `%APPDATA%\nivaldomcj\AceSpeeder` on Windows and in `~/.local/share/nivaldomcj/AceSpeeder/` on Linux (on an iPhone it goes with the app), in the original's layout: delete it to start afresh. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
+Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac, in `%APPDATA%\nivaldomcj\AceSpeeder` on Windows and in `~/.local/share/nivaldomcj/AceSpeeder/` on Linux (on a phone or tablet it goes with the app), in the original's layout: delete it to start afresh. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
 
 ## License
 

@@ -2,14 +2,87 @@
 
 #include "assets/DataError.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <fstream>
 #include <ios>
 #include <system_error>
+#include <utility>
 
 namespace ace::assets {
 
+  namespace {
+
+    struct Mounted {
+      std::filesystem::path place;
+      std::shared_ptr<const Package> package;
+    };
+
+    // One for the whole program, as the disk is.
+    Mounted& TheMounted() {
+      static Mounted mounted;
+      return mounted;
+    }
+
+    // None for a file of the system's.
+    const Package* PackageOf(const std::filesystem::path& path) {
+      const Mounted& mounted = TheMounted();
+      if (!mounted.package || std::ranges::mismatch(mounted.place, path).in1 !=
+                                  mounted.place.end()) {
+        return nullptr;
+      }
+      return mounted.package.get();
+    }
+
+  }  // namespace
+
+  void Mount(std::filesystem::path place,
+             std::shared_ptr<const Package> package) {
+    TheMounted() = {
+        .place = std::move(place),
+        .package = std::move(package),
+    };
+  }
+
+  bool Exists(const std::filesystem::path& path) {
+    if (const Package* const package = PackageOf(path)) {
+      return package->Has(path.generic_string());
+    }
+    std::error_code ignored;
+    return std::filesystem::exists(path, ignored);
+  }
+
+  std::vector<std::filesystem::path> FilesIn(
+      const std::filesystem::path& folder) {
+    std::vector<std::filesystem::path> files;
+    if (const Package* const package = PackageOf(folder)) {
+      const auto names = package->NamesIn(folder.generic_string());
+      if (!names) {
+        throw DataError("cannot read " + folder.string());
+      }
+      for (const std::string& name : *names) {
+        files.push_back(folder / name);
+      }
+      return files;
+    }
+    try {
+      for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        files.push_back(entry.path());
+      }
+    } catch (const std::filesystem::filesystem_error&) {
+      throw DataError("cannot read " + folder.string());
+    }
+    return files;
+  }
+
   std::string ReadTextFile(const std::filesystem::path& path) {
+    if (const Package* const package = PackageOf(path)) {
+      std::optional<std::string> text = package->Read(path.generic_string());
+      if (!text) {
+        throw DataError("cannot read " + path.string());
+      }
+      return *std::move(text);
+    }
     std::error_code error;
     const std::uintmax_t size = std::filesystem::file_size(path, error);
     std::ifstream file(path, std::ios::binary);

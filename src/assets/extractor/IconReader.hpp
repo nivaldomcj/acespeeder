@@ -27,6 +27,15 @@ namespace ace::assets::extractor {
 
     // The same as a picture (.png) of 256 by 256 pixels, for Linux.
     std::vector<std::uint8_t> picture;
+
+    // The light marks in Android's own format for shapes, and the same in
+    // one color, which phones that color all icons alike fill in.
+    std::string androidMarks;
+    std::string androidShape;
+
+    // Writes both, and what makes an icon of them, into a folder of an
+    // Android app's resources. The phone cuts the plate into its own form.
+    void WriteToAndroid(const std::filesystem::path& resources) const;
   };
 
   // Reads the largest icon in AceSpeeder_window.exe.

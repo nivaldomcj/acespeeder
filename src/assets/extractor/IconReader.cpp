@@ -33,13 +33,20 @@ namespace ace::assets::extractor {
       std::uint32_t color = 0;
       std::uint32_t light = 0;
       std::uint32_t dark = 0;
+      // How much of it is left where all marks have the same color.
+      float strength = 1.0f;
     };
 
     // On a dark ground black turns white, and the others get lighter.
     constexpr std::array<Paint, 3> PAINTS{
         {
             {.color = 0x040404, .light = 0x040404, .dark = 0xFFFFFF},
-            {.color = 0x808080, .light = 0x808080, .dark = 0x787C86},
+            {
+                .color = 0x808080,
+                .light = 0x808080,
+                .dark = 0x787C86,
+                .strength = 0.5f,
+            },
             {.color = 0x0000FF, .light = 0x0000FF, .dark = 0x466EFF},
         },
     };
@@ -77,6 +84,17 @@ namespace ace::assets::extractor {
   ],
   "supported-platforms": { "squares": "shared" }
 }
+)";
+
+    // Which of Android's layers is what: its ground, the marks and the marks
+    // in one color. Older phones don't look at the last.
+    constexpr std::string_view ANDROID_ICON =
+        R"(<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/icon_ground" />
+  <foreground android:drawable="@drawable/icon_marks" />
+  <monochrome android:drawable="@drawable/icon_shape" />
+</adaptive-icon>
 )";
 
     // The color at a place from the left and from the top, or none where
@@ -332,6 +350,14 @@ namespace ace::assets::extractor {
       return file;
     }
 
+    void MakeFolder(const std::filesystem::path& folder) {
+      std::error_code error;
+      std::filesystem::create_directories(folder, error);
+      if (error) {
+        throw DataError(folder.string() + ": " + error.message());
+      }
+    }
+
   }  // namespace
 
   AppIcon ReadIcon(const ProgramMemory& program) {
@@ -339,11 +365,22 @@ namespace ace::assets::extractor {
     constexpr std::string_view START =
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1024\" "
         "height=\"1024\" viewBox=\"0 0 1024 1024\">\n";
+    // A layer is half as wide again as what a phone shows of it. So the
+    // marks are as large on the plate as in the pictures above, and lie
+    // within the circle that every phone leaves whole.
+    constexpr std::string_view ANDROID_START =
+        "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" "
+        "android:width=\"108dp\" android:height=\"108dp\" "
+        "android:viewportWidth=\"1536\" android:viewportHeight=\"1536\">\n"
+        "  <group android:translateX=\"256\" android:translateY=\"256\">\n";
+    constexpr std::string_view ANDROID_END = "  </group>\n</vector>\n";
     AppIcon icon{
         .light = std::string(START),
         .dark = std::string(START),
         .windows = WindowsIcon(program),
         .picture = PictureIcon(program),
+        .androidMarks = std::string(ANDROID_START),
+        .androidShape = std::string(ANDROID_START),
     };
     for (const Paint& paint : PAINTS) {
       const std::string shape = ShapeOf(program, paint.color);
@@ -351,7 +388,17 @@ namespace ace::assets::extractor {
                                 paint.light, shape);
       icon.dark += std::format("  <path fill=\"#{:06x}\" d=\"{}\"/>\n",
                                paint.dark, shape);
+      icon.androidMarks += std::format(
+          "    <path android:fillColor=\"#{:06x}\" android:pathData=\"{}\" "
+          "/>\n",
+          paint.light, shape);
+      icon.androidShape += std::format(
+          "    <path android:fillColor=\"#ffffff\" "
+          "android:fillAlpha=\"{:.1f}\" android:pathData=\"{}\" />\n",
+          paint.strength, shape);
     }
+    icon.androidMarks += ANDROID_END;
+    icon.androidShape += ANDROID_END;
     icon.light += "</svg>\n";
     icon.dark += "</svg>\n";
     return icon;
@@ -359,14 +406,23 @@ namespace ace::assets::extractor {
 
   void AppIcon::WriteTo(const std::filesystem::path& document) const {
     const std::filesystem::path pictures = document / "Assets";
-    std::error_code error;
-    std::filesystem::create_directories(pictures, error);
-    if (error) {
-      throw DataError(pictures.string() + ": " + error.message());
-    }
+    MakeFolder(pictures);
     WriteFile(pictures / "light.svg", light);
     WriteFile(pictures / "dark.svg", dark);
     WriteFile(document / "icon.json", DOCUMENT);
+  }
+
+  void AppIcon::WriteToAndroid(const std::filesystem::path& resources) const {
+    for (const std::string_view folder : {"drawable", "mipmap", "values"}) {
+      MakeFolder(resources / folder);
+    }
+    WriteFile(resources / "drawable" / "icon_marks.xml", androidMarks);
+    WriteFile(resources / "drawable" / "icon_shape.xml", androidShape);
+    WriteFile(resources / "mipmap" / "icon.xml", ANDROID_ICON);
+    WriteFile(resources / "values" / "icon.xml",
+              std::format("<resources>\n  <color name=\"icon_ground\">#{:06x}"
+                          "</color>\n</resources>\n",
+                          LIGHT_GROUND));
   }
 
 }  // namespace ace::assets::extractor

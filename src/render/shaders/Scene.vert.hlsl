@@ -34,9 +34,17 @@ struct Output {
   nointerpolation float4 flatColor : TEXCOORD2;
   nointerpolation float3 flatHighlight : TEXCOORD3;
   float2 place : TEXCOORD4;
+#ifdef WIRES
+  // 1 at one corner of the triangle and 0 at the others, for each corner.
+  float3 corner : TEXCOORD5;
+#endif
 };
 
+#ifdef WIRES
+Output main(Input input, uint number : SV_VertexID) {
+#else
 Output main(Input input) {
+#endif
   float4 world = mul(float4(input.position, 1.0), toWorld);
   float3 color = input.color * tint.rgb;
   float3 highlight = float3(0.0, 0.0, 0.0);
@@ -62,5 +70,10 @@ Output main(Input input) {
   output.flatColor = output.smoothColor;
   output.flatHighlight = highlight;
   output.place = input.place * texturePlace.xy + texturePlace.zw;
+#ifdef WIRES
+  // Every triangle has three corners of its own.
+  uint corner = number % 3;
+  output.corner = float3(corner == 0, corner == 1, corner == 2);
+#endif
   return output;
 }

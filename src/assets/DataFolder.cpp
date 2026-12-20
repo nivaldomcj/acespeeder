@@ -18,11 +18,6 @@ namespace ace::assets {
         "# The files of AceSpeeder!, made from the player's copy of the game\n"
         "# by ace_extract.\n";
 
-    bool Exists(const std::filesystem::path& path) {
-      std::error_code ignored;
-      return std::filesystem::exists(path, ignored);
-    }
-
   }  // namespace
 
   DataFolder::DataFolder(std::filesystem::path path) : path(std::move(path)) {

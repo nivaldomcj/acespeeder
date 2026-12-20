@@ -300,6 +300,24 @@ replace_in_text(
             }
             // If presenting, the swapchain is using the in-flight fence
 ")
+# Android changes the window's size from a thread of its own, also while SDL
+# makes the surface for it, and SDL would keep the old size for good.
+replace_in_text(
+"    // If window data marked as needing swapchain recreate, try to recreate
+"
+"#ifdef SDL_PLATFORM_ANDROID
+    int windowWidth = 0;
+    int windowHeight = 0;
+    SDL_GetWindowSizeInPixels(window, &windowWidth, &windowHeight);
+    if ((Uint32)windowWidth != windowData->swapchainCreateWidth || (Uint32)windowHeight != windowData->swapchainCreateHeight) {
+        windowData->needsSwapchainRecreate = true;
+        windowData->swapchainCreateWidth = (Uint32)windowWidth;
+        windowData->swapchainCreateHeight = (Uint32)windowHeight;
+    }
+#endif
+
+    // If window data marked as needing swapchain recreate, try to recreate
+")
 file(WRITE ${file} "${text}")
 
 # The simulator says it has an older graphics processor than SDL asks for,

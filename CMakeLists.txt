@@ -104,7 +104,7 @@ add_library(ace_platform STATIC
 )
 target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
-  PRIVATE ace_options
+  PRIVATE ace_assets ace_options
 )
 if(WIN32)
   # Says when the screen is locked.
@@ -199,7 +199,7 @@ if(NOT ACE_PHONE)
 endif()
 
 # The application: window, GPU, input and the main loop, on SDL3.
-add_executable(acespeeder
+set(appSources
   src/app/App.cpp
   src/app/GameFont.cpp
   src/app/GlowingWords.cpp
@@ -212,6 +212,13 @@ add_executable(acespeeder
   src/app/TouchButtons.cpp
   src/app/WindowMode.cpp
 )
+if(ANDROID)
+  # Android starts a game through Java, which loads it.
+  add_library(acespeeder SHARED ${appSources})
+  set_target_properties(acespeeder PROPERTIES OUTPUT_NAME main)
+else()
+  add_executable(acespeeder ${appSources})
+endif()
 target_compile_definitions(acespeeder PRIVATE SDL_MAIN_USE_CALLBACKS)
 target_link_libraries(acespeeder
   PRIVATE ace_platform ace_render ace_sound ace_options
@@ -300,6 +307,50 @@ if(IOS)
   endif()
 endif()
 
+if(ANDROID)
+  # Makes <name>.apk, an app signed for this computer, out of a library, a
+  # manifest and a Java file, and folders where there are any: RESOURCES,
+  # ICON (resources with the player's icon) and DATA.
+  function(ace_add_android_app name library manifest java)
+    cmake_parse_arguments(PARSE_ARGV 4 app "" "RESOURCES;ICON;DATA" "")
+    set(app ${CMAKE_BINARY_DIR}/${name}.apk)
+    set(content ${manifest} ${java})
+    foreach(folder IN LISTS app_RESOURCES app_ICON app_DATA)
+      file(GLOB_RECURSE files CONFIGURE_DEPENDS ${folder}/*)
+      list(APPEND content ${files})
+    endforeach()
+    add_custom_command(OUTPUT ${app}
+      COMMAND ${CMAKE_COMMAND}
+        -DLIBRARY=$<TARGET_FILE:${library}> -DSTRIP=${CMAKE_STRIP}
+        -DSDL_JAVA=${SDL3_SOURCE_DIR}/android-project/app/src/main/java
+        -DJAVA=${java} -DMANIFEST=${manifest}
+        -DRESOURCES=${app_RESOURCES} -DICON=${app_ICON} -DDATA=${app_DATA}
+        -DWORK=${CMAKE_BINARY_DIR}/${name} -DAPP=${app}
+        -P ${CMAKE_SOURCE_DIR}/cmake/MakeAndroidApp.cmake
+      DEPENDS ${library} ${content} cmake/MakeAndroidApp.cmake
+        cmake/AndroidTools.cmake
+      VERBATIM
+    )
+    add_custom_target(${name} ALL DEPENDS ${app})
+  endfunction()
+
+  # The player's data and icon, which build.sh makes; without the data the
+  # app says so.
+  set(fromPlayer "")
+  if(EXISTS ${CMAKE_SOURCE_DIR}/build/data/manifest.txt)
+    list(APPEND fromPlayer DATA ${CMAKE_SOURCE_DIR}/build/data)
+  endif()
+  if(EXISTS ${CMAKE_SOURCE_DIR}/build/AndroidIcon/res)
+    list(APPEND fromPlayer ICON ${CMAKE_SOURCE_DIR}/build/AndroidIcon/res)
+  endif()
+  ace_add_android_app(AceSpeeder acespeeder
+    ${CMAKE_SOURCE_DIR}/src/app/android/AndroidManifest.xml
+    ${CMAKE_SOURCE_DIR}/src/app/android/GameActivity.java
+    RESOURCES ${CMAKE_SOURCE_DIR}/src/app/android/res
+    ${fromPlayer}
+  )
+endif()
+
 if(ACE_TESTS)
   enable_testing()
   # The simulation's tests, without SDL: scripts/compare-builds.sh builds
@@ -345,8 +396,8 @@ if(ACE_TESTS)
     tests/math/TrigonometryTest.cpp
     tests/math/Vector3Test.cpp
   )
-  if(NOT ACE_PHONE)
-    add_executable(ace_tests
+  if(NOT IOS)
+    set(testSources
       tests/app/GlowingWordsTest.cpp
       tests/app/OverlayTest.cpp
       tests/app/ScreenPicturesTest.cpp
@@ -355,6 +406,7 @@ if(ACE_TESTS)
       tests/app/WindowModeTest.cpp
       tests/assets/CourseFileTest.cpp
       tests/assets/DataFolderTest.cpp
+      tests/assets/FilesTest.cpp
       tests/assets/GameTextTest.cpp
       tests/assets/MidiFileTest.cpp
       tests/assets/ModelTest.cpp
@@ -402,19 +454,39 @@ if(ACE_TESTS)
       src/app/GameFont.cpp
       src/viewer/Options.cpp
     )
-    target_link_libraries(ace_tests PRIVATE ace_platform ace_render ace_sound)
+    if(ANDROID)
+      # Twice the same: a plain program, and an app, which alone can draw.
+      add_library(ace_tests_code OBJECT ${testSources})
+      set(testSources $<TARGET_OBJECTS:ace_tests_code>)
+      add_library(ace_tests_app SHARED ${testSources})
+      # Java starts it by the name of its main.
+      set_target_properties(ace_tests_app PROPERTIES OUTPUT_NAME tests)
+      target_link_options(ace_tests_app PRIVATE -u main)
+      list(APPEND testPrograms ace_tests_code ace_tests_app)
+    endif()
+    add_executable(ace_tests ${testSources})
     list(APPEND testPrograms ace_tests)
   endif()
   include(Catch)
+  # Where the tests look for the player's copy; they skip without it.
+  set(ACE_TEST_FILES ${CMAKE_SOURCE_DIR})
+  if(ANDROID)
+    # scripts/android.sh puts it there.
+    set(ACE_TEST_FILES /data/local/tmp/acespeeder)
+  endif()
   foreach(tests ${testPrograms})
     target_include_directories(${tests} PRIVATE tests)
-    # Where the tests look for the player's copy; they skip without it.
     target_compile_definitions(${tests}
-      PRIVATE ACE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+      PRIVATE ACE_SOURCE_DIR="${ACE_TEST_FILES}"
     )
     target_link_libraries(${tests}
       PRIVATE ace_extractor ace_options Catch2::Catch2WithMain
     )
+    if(NOT tests STREQUAL "ace_game_tests")
+      target_link_libraries(${tests}
+        PRIVATE ace_platform ace_render ace_sound
+      )
+    endif()
     # A plain program, also for a phone.
     set_target_properties(${tests} PROPERTIES MACOSX_BUNDLE FALSE)
     # This computer may not be able to run it: compare-builds.sh can.
@@ -422,6 +494,12 @@ if(ACE_TESTS)
       catch_discover_tests(${tests})
     endif()
   endforeach()
+  if(ANDROID)
+    ace_add_android_app(AceSpeederTests ace_tests_app
+      ${CMAKE_SOURCE_DIR}/tests/android/AndroidManifest.xml
+      ${CMAKE_SOURCE_DIR}/tests/android/TestActivity.java
+    )
+  endif()
   # The command line itself, on the player's copy when it is there.
   if(NOT CMAKE_CROSSCOMPILING
       AND EXISTS ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe)

@@ -22,6 +22,8 @@ The icon is the original's own, read from the program in the installer and writt
 
 With `--ios` it makes the app for iPhones and iPads instead: Xcode signs it for the team of the Mac's own certificate, or the one given with `--team` (kept in `build/iphone` only), makes each connected device known to that team and installs the game there. The app's ID ends with the team's, because no two teams can share one.
 
+With `--android` (`-Android` on Windows) it makes the app for Android instead, `build/AceSpeeder.apk`. `cmake/AndroidTools.cmake` brings Google's compiler (the NDK), the tools that make an app and Android's classes into `.cache/tools/android`, each pinned by its hash, and a Java where the computer has none of version 17 or newer; first the player has to say yes to Google's license, which `cmake/ShowAndroidLicense.cmake` shows as Google has it that day. `cmake/MakeAndroidApp.cmake` then makes the app without Gradle: SDL's Java part and our `GameActivity`, the game as a library, the data and the icon (`ace_extract --icon <folder>/res`). It signs it with the key in `.android/debug.keystore` in the player's home folder, the one every Android developer's computer has, and makes it when it is missing: a device takes a new version only with the same key. `cmake/PutOnPhones.cmake` installs the game on every connected device.
+
 `build.cmd` is the same for Windows: it starts `build.ps1`, which brings CMake, Ninja and the compiler along, each pinned by its hash, into `.cache/tools`, so a PC needs nothing installed. The font and the sound bank (`gm.dls`) are Windows' own; `-Bank <file>` takes another bank. The result is the folder `build/AceSpeeder`. `build.ps1` has to run in the PowerShell 5.1 that comes with Windows and to stay in ASCII, which that one reads without a mark at the start.
 
 On Linux `build.sh` uses the system's own Clang. `scripts/linux-packages.sh` names what has to be installed on Debian, Fedora, Arch and their relatives, and `build.sh` shows the one command that installs what is missing; it never asks for a password itself. Where the system's CMake is older than 3.30 it brings a newer one along into `.cache/tools`. The font has to come from Microsoft's package and the music plays with the free bank, or `--bank <file>`. The result is the folder `build/AceSpeeder`, with the icon as `AceSpeeder.png` (`ace_extract --icon <name>.png`) and `add-to-menu.sh`, which writes the entry for the desktop's list of programs and takes it out again with `--remove`.
@@ -56,7 +58,7 @@ The words are drawn with the font in `data/fonts`, or without it, as in a develo
 
 ## The same game on every platform
 
-`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator, where there is Wine (`brew install --cask wine-stable`) in the one for Windows and where Docker runs in the one for Linux, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
+`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator, where there is Wine (`brew install --cask wine-stable`) in the one for Windows, where Docker runs in the one for Linux and where there are virtual phones in the one for Android, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
 
 ## Shaders
 
@@ -105,6 +107,8 @@ CMake presets (`CMakePresets.json`); every build folder is under `build/`.
 | `windows-release` | the game for the player, without tests: what `build.cmd` builds |
 | `linux` | the game and all tests for Linux, optimized, warnings as errors; on Linux, or in its container |
 | `linux-release` | the game for the player, without tests: what `build.sh` builds there |
+| `android` | the game and all tests for Android, optimized, warnings as errors; the apps are `AceSpeeder.apk` and `AceSpeederTests.apk` |
+| `android-release` | the game for the player, without tests: what `build.sh --android` builds |
 
 ```sh
 cmake --preset dev && cmake --build --preset dev
@@ -139,6 +143,19 @@ scripts/linux.sh xvfb-run -a ctest --preset linux
 
 On a Linux PC, use the same presets without the container, after installing the packages `build.sh` names. Where the system's CMake is older than 3.30, put the `bin` folder of the one that `build.sh` leaves in `.cache/tools` at the front of `PATH`. A build with the sanitizers is `cmake --preset linux -B build/asan -DCMAKE_BUILD_TYPE=Debug -DACE_SANITIZE=ON`. Its leak checker also finds what SDL's D-Bus and X11 keep until the end, once each: a file with `leak:SDL_DBus` and `leak:X11_`, given with `LSAN_OPTIONS=suppressions=<file>`, leaves them out.
 
+For Android, run `./build.sh --android` once, which brings the compiler along after your yes to Google's license. `scripts/android.sh` starts virtual phones with Android 10, the oldest the game runs on, and 17, the newest, and runs programs, the tests or the game there:
+
+```sh
+cmake --preset android && cmake --build --preset android
+scripts/android.sh run 10 build/android/ace_game_tests
+scripts/android.sh test 17 build/android/AceSpeederTests.apk
+scripts/android.sh install 17 build/android/AceSpeeder.apk
+```
+
+To play there yourself, start it with `ACE_ANDROID_WINDOW=yes scripts/android.sh start 17`.
+
+A plain program can't draw on Android, so `AceSpeederTests.apk` runs the tests that do as an app. `ANDROID_HOME` has to name a folder with Google's `emulator`, `platform-tools` and the two system images, `system-images/android-29/default/arm64-v8a` and `system-images/android-37.2/default/arm64-v8a`; Android Studio's SDK Manager gets them, or unpack them there from [Google's list](https://dl.google.com/android/repository/repository2-3.xml) and [its images](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). On a computer with an Intel or AMD processor they would have to be other images: the game is built for ARM only. The images with 16 KB pages have a license of their own; instead of a phone with such pages, `cmake/MakeAndroidApp.cmake` places the library for them and the linker aligns it.
+
 With the `ios` preset, `cmake --build --preset ios-simulator` and `--preset ios-device` (unsigned) build the Xcode project. Its first setup takes about four minutes, because SDL tries out the system with a small Xcode build for each question.
 
 Tests that need your copy of the game, or our local notes taken from it, are skipped when those files are not there.
@@ -151,4 +168,5 @@ CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmak
 
 - On Windows, Direct3D 12 queues several finished pictures, and SDL doesn't ask for fewer. Ours allows one, and waits for Windows' signal before it makes the next: from a picture's start to the screen it takes 6 ms instead of 24 at 165 pictures a second.
 - With Vulkan, as on Linux, the drivers queue pictures too. Where they can say when a picture is on the screen (`VK_KHR_present_wait`, which Mesa's for real graphics processors can), ours waits for that before it makes the next: 6 ms from start to screen instead of 20 to 24. A picture that takes longer than one step of the screen, such as a large one that a second graphics processor has to copy over, would leave steps without a new one, so there as many may queue as it takes, and ours keeps trying with fewer. Where a driver can't say, the queue stays as it is.
+- On Android the phone can be turned, or its window change its size, between the moment SDL asks for the size and the moment the picture is shown, and the old size then stays, with the game stretched in it. Ours compares the two before each picture and starts over with the new size.
 - SDL refuses the iPhone simulator's graphics processor, which says it is of an older family than SDL asks for. The `simulator` preset takes that question out, for tests only.

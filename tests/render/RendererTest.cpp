@@ -319,9 +319,10 @@ TEST_CASE("a wireframe shows only the triangles' edges") {
       drawn += Near(PixelAt(picture, x, y), ORANGE) ? 1U : 0U;
     }
   }
-  // Four sides and a diagonal of 32 pixels each, give or take.
+  // Four sides and a diagonal of 32 pixels each, give or take. A phone draws
+  // the diagonal on both sides of it.
   CHECK(drawn > 130);
-  CHECK(drawn < 200);
+  CHECK(drawn < 260);
   CHECK(Near(PixelAt(picture, 24, 28), {}));
 }
 

@@ -92,7 +92,8 @@ getDxc
     name=$(basename "$source" .hlsl)
     stage=${name##*.}
     constant=$(tr '[:lower:].' '[:upper:]_' <<<"$name")
-    glslangValidator -D -V -Os -e main -S "$stage" -o "$work/shader.spv" \
+    glslangValidator -D -V -Os -e main -S "$stage" -Isrc/render/shaders \
+      -o "$work/shader.spv" \
       "$source" >"$work/log" || {
         cat "$work/log" >&2
         exit 1

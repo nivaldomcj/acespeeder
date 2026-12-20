@@ -18,9 +18,21 @@ struct Input {
   nointerpolation float4 flatColor : TEXCOORD2;
   nointerpolation float3 flatHighlight : TEXCOORD3;
   float2 place : TEXCOORD4;
+#ifdef WIRES
+  float3 corner : TEXCOORD5;
+#endif
 };
 
 float4 main(Input input) : SV_Target0 {
+#ifdef WIRES
+  // How many pixels it is to each side of the triangle: only the sides show.
+  float3 across = ddx(input.corner);
+  float3 down = ddy(input.corner);
+  float3 away = input.corner / sqrt(across * across + down * down);
+  if (min(away.x, min(away.y, away.z)) > 1.0) {
+    discard;
+  }
+#endif
   bool isFlat = fogAndShading.w > 0.5;
   float3 color = isFlat ? input.flatColor.rgb : input.smoothColor.rgb;
   float3 highlight = isFlat ? input.flatHighlight : input.smoothHighlight;

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <map>
@@ -20,8 +21,10 @@ namespace ace::tests {
   // from it. path is relative to the repository. The test is skipped when
   // the file is not there.
   inline std::filesystem::path LocalPath(std::string_view path) {
+    // An app on Android can't read where programs do.
+    const char* const inApp = std::getenv("ACE_TEST_FILES");
     const std::filesystem::path full =
-        std::filesystem::path(ACE_SOURCE_DIR) / path;
+        std::filesystem::path(inApp != nullptr ? inApp : ACE_SOURCE_DIR) / path;
     if (!std::filesystem::exists(full)) {
       SKIP("needs " << path);
     }

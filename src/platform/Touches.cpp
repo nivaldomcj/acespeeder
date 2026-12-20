@@ -23,7 +23,9 @@ namespace ace::platform {
 
     // Whether the player has turned to a keyboard or a gamepad.
     bool IsOtherDevice(const SDL_Event& event) {
-      return event.type == SDL_EVENT_KEY_DOWN ||
+      // Android's way back is a swipe or a button of the phone itself.
+      return (event.type == SDL_EVENT_KEY_DOWN &&
+              event.key.scancode != SDL_SCANCODE_AC_BACK) ||
              event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
              (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
               std::abs(static_cast<int>(event.gaxis.value)) >

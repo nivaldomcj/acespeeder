@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <cstddef>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 namespace ace::sound {
@@ -75,8 +74,7 @@ namespace ace::sound {
 
     std::unique_ptr<BankSynth> LoadBank(const std::filesystem::path& folder) {
       for (const char* const name : {"bank.dls", "bank.sf2"}) {
-        std::error_code ignored;
-        if (!std::filesystem::exists(folder / name, ignored)) {
+        if (!assets::Exists(folder / name)) {
           continue;
         }
         try {

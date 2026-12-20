@@ -24,9 +24,9 @@ namespace {
   constexpr std::string_view USAGE =
       "usage: ace_extract <acespeeder.exe> <folder>\n"
       "         makes the game's data folder from its installer\n"
-      "       ace_extract --icon <acespeeder.exe> <name.icon, .ico or .png>\n"
-      "         makes the app's icon, for Apple's Icon Composer, Windows or\n"
-      "         Linux\n"
+      "       ace_extract --icon <acespeeder.exe> <.icon, .ico, .png or res>\n"
+      "         makes the app's icon, for Apple's Icon Composer, Windows,\n"
+      "         Linux or Android\n"
       "       ace_extract --list <acespeeder.exe>\n"
       "         lists the files in the installer\n"
       "       ace_extract --font-license <arialb32.exe>\n"

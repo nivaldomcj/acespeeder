@@ -39,6 +39,8 @@ namespace ace::platform {
         Key{.scancode = SDL_SCANCODE_LCTRL, .control = Control::BACK},
         Key{.scancode = SDL_SCANCODE_RCTRL, .control = Control::BACK},
         Key{.scancode = SDL_SCANCODE_Z, .control = Control::BACK},
+        // Android's way back, by a button or a swipe from the side.
+        Key{.scancode = SDL_SCANCODE_AC_BACK, .control = Control::BACK},
         Key{.scancode = SDL_SCANCODE_F1, .control = Control::VIEW_1},
         Key{.scancode = SDL_SCANCODE_F2, .control = Control::VIEW_2},
         Key{.scancode = SDL_SCANCODE_F3, .control = Control::VIEW_3},

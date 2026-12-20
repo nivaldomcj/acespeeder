@@ -1,9 +1,22 @@
 #include "sound/BankSynth.hpp"
 
 #include "assets/DataError.hpp"
+#include "assets/Files.hpp"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <fluidsynth.h>
 #include <string>
+#include <string_view>
+
+// The reader of .dls banks, which FluidSynth has for itself alone
+// (src/sfloader/fluid_dls.h). It is inside the library we build in: without
+// it this doesn't link.
+// NOLINTNEXTLINE(readability-identifier-naming)
+extern "C" fluid_sfloader_t* new_fluid_dls_loader(fluid_synth_t* synth,
+                                                  fluid_settings_t* settings);
 
 namespace ace::sound {
 
@@ -18,6 +31,73 @@ namespace ace::sound {
       void operator()(fluid_synth_t* synth) const {
         delete_fluid_synth(synth);
       }
+    };
+
+    // A file in memory, read in the way FluidSynth asks for it: its bank may
+    // be inside an app, where no path leads.
+    class MemoryFile {
+    public:
+      explicit MemoryFile(std::string_view content) : content(content) {}
+
+      // A name is all that FluidSynth hands on. Its manual has the address in
+      // it, as here.
+      static std::string NameOf(const std::string& content) {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        return std::to_string(reinterpret_cast<std::uintptr_t>(&content));
+      }
+
+      static void* Open(const char* name) {
+        const auto address =
+            static_cast<std::uintptr_t>(std::strtoull(name, nullptr, 10));
+        // NOLINTNEXTLINE(*-reinterpret-cast, performance-no-int-to-ptr)
+        const auto* const content = reinterpret_cast<std::string*>(address);
+        // Until Close.
+        return std::make_unique<MemoryFile>(*content).release();
+      }
+
+      static int Read(void* to, fluid_long_long_t count, void* handle) {
+        MemoryFile& file = *static_cast<MemoryFile*>(handle);
+        if (count < 0 || count > file.Size() - file.place) {
+          return FLUID_FAILED;
+        }
+        file.content.copy(static_cast<char*>(to),
+                          static_cast<std::size_t>(count),
+                          static_cast<std::size_t>(file.place));
+        file.place += count;
+        return FLUID_OK;
+      }
+
+      static int Seek(void* handle, fluid_long_long_t offset, int origin) {
+        MemoryFile& file = *static_cast<MemoryFile*>(handle);
+        if (origin == SEEK_CUR) {
+          offset += file.place;
+        } else if (origin == SEEK_END) {
+          offset += file.Size();
+        }
+        if (offset < 0 || offset > file.Size()) {
+          return FLUID_FAILED;
+        }
+        file.place = offset;
+        return FLUID_OK;
+      }
+
+      static fluid_long_long_t Tell(void* handle) {
+        return static_cast<MemoryFile*>(handle)->place;
+      }
+
+      static int Close(void* handle) {
+        const std::unique_ptr<MemoryFile> file(
+            static_cast<MemoryFile*>(handle));
+        return FLUID_OK;
+      }
+
+    private:
+      [[nodiscard]] fluid_long_long_t Size() const {
+        return static_cast<fluid_long_long_t>(content.size());
+      }
+
+      std::string_view content;
+      fluid_long_long_t place = 0;
     };
 
   }  // namespace
@@ -43,10 +123,23 @@ namespace ace::sound {
     // Yamaha's synthesizers have them.
     fluid_settings_setstr(settings, "synth.midi-bank-select", "xg");
     parts->synth.reset(new_fluid_synth(settings));
-    const std::u8string path = bank.u8string();
-    const std::string plain(path.begin(), path.end());
-    if (!parts->synth || fluid_synth_sfload(parts->synth.get(), plain.c_str(),
-                                            1) == FLUID_FAILED) {
+    const std::string content = assets::ReadTextFile(bank);
+    if (!parts->synth) {
+      throw assets::DataError("there is no memory for the music");
+    }
+    for (fluid_sfloader_t* const loader : {
+             new_fluid_dls_loader(parts->synth.get(), settings),
+             new_fluid_defsfloader(settings),
+         }) {
+      fluid_sfloader_set_callbacks(loader, &MemoryFile::Open, &MemoryFile::Read,
+                                   &MemoryFile::Seek, &MemoryFile::Tell,
+                                   &MemoryFile::Close);
+      // The synthesizer deletes it.
+      fluid_synth_add_sfloader(parts->synth.get(), loader);
+    }
+    if (fluid_synth_sfload(parts->synth.get(),
+                           MemoryFile::NameOf(content).c_str(),
+                           1) == FLUID_FAILED) {
       throw assets::DataError(bank.string() + " is not a sound bank");
     }
   }

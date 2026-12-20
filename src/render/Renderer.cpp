@@ -366,7 +366,29 @@ namespace ace::render {
     };
     covering = pipeline(Blend::COVER, false);
     adding = pipeline(Blend::ADD, false);
+#ifdef SDL_PLATFORM_ANDROID
+    // Many phones can't draw lines in place of surfaces, and SDL would fill
+    // them without a word. These shaders leave out what is inside.
+    wires = MakePipeline(MakeShader(device,
+                                    {
+                                        .metal = WIRES_VERT_MSL,
+                                        .vulkan = WIRES_VERT_SPIRV,
+                                        .direct3d = WIRES_VERT_DXIL,
+                                    },
+                                    SDL_GPU_SHADERSTAGE_VERTEX, 0)
+                             .get(),
+                         MakeShader(device,
+                                    {
+                                        .metal = WIRES_FRAG_MSL,
+                                        .vulkan = WIRES_FRAG_SPIRV,
+                                        .direct3d = WIRES_FRAG_DXIL,
+                                    },
+                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1)
+                             .get(),
+                         Blend::COVER, false);
+#else
     wires = pipeline(Blend::COVER, true);
+#endif
     flatCovering = MakeFlatPipeline(Blend::COVER);
     flatAdding = MakeFlatPipeline(Blend::ADD);
 
@@ -508,6 +530,8 @@ namespace ace::render {
         .vertex_shader = vertexShader.get(),
         .fragment_shader = fragmentShader.get(),
         .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+        // Nothing lies outside here, and older phones know no other way.
+        .rasterizer_state = {.enable_depth_clip = true},
         .target_info =
             {
                 .color_target_descriptions = &target,

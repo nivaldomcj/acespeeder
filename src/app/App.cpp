@@ -35,6 +35,8 @@ namespace ace::app {
       if constexpr (platform::IS_PHONE) {
         // The first swipe from the edge is the game's, the second iOS's.
         SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "2");
+        // Android's way back comes as a key.
+        SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
       }
       if (!SDL_Init(SDL_INIT_VIDEO)) {
         throw render::RenderError("SDL_Init");
@@ -133,9 +135,13 @@ namespace ace::app {
       SDL_GetWindowSize(window.Handle(), &width, &height);
       SDL_Rect safe{.w = width, .h = height};
       SDL_GetWindowSafeArea(window.Handle(), &safe);
+#ifdef SDL_PLATFORM_IOS
       // An iPad puts its own buttons for the window in the corner, and
       // doesn't count them.
       constexpr int WINDOW_BUTTONS = 48;
+#else
+      constexpr int WINDOW_BUTTONS = 0;
+#endif
       const float unit =
           SDL_GetWindowPixelDensity(window.Handle()) / std::max(scale, 0.1f);
       const int top =
@@ -189,6 +195,13 @@ namespace ace::app {
       SDL_SetWindowFullscreen(window.Handle(), !isFullscreen);
       return SDL_APP_CONTINUE;
     }
+    if (platform::IS_PHONE && event.type == SDL_EVENT_KEY_DOWN &&
+        event.key.scancode == SDL_SCANCODE_AC_BACK && !event.key.repeat &&
+        !HasWayBack(game)) {
+      // Out of the game, to where the phone starts its apps.
+      SDL_MinimizeWindow(window.Handle());
+      return SDL_APP_CONTINUE;
+    }
     keyboard.HandleEvent(event);
     gamepads.HandleEvent(event);
     touches.HandleEvent(event);
@@ -211,6 +224,13 @@ namespace ace::app {
         pausesRace = true;
         RestartClock();
         break;
+#ifdef SDL_PLATFORM_ANDROID
+      case SDL_EVENT_WINDOW_FOCUS_LOST:
+        // The notifications lie over the game, or the player is in the app
+        // beside it: it runs on, but without them.
+        pausesRace = true;
+        break;
+#endif
       default:
         break;
     }

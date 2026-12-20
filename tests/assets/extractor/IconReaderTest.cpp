@@ -150,6 +150,34 @@ TEST_CASE("the installer turns into an icon document") {
   }
 }
 
+TEST_CASE("the installer turns into the layers of an Android icon") {
+  const Installer installer(ace::tests::LocalFile(ace::tests::INSTALLER));
+  const ace::tests::TemporaryFolder temporary("icon");
+  const std::filesystem::path resources = temporary.Path() / "res";
+  installer.WriteIcon(resources);
+
+  const std::string marks =
+      ReadTextFile(resources / "drawable" / "icon_marks.xml");
+  const std::string shape =
+      ReadTextFile(resources / "drawable" / "icon_shape.xml");
+  for (const std::string_view color : {"#040404", "#808080", "#0000ff"}) {
+    CHECK(Count(marks, color) == 1);
+    CHECK(Count(shape, color) == 0);
+  }
+  // All the pixels, of which the gray ones are half there in one color.
+  CHECK(AreaIn(marks) == 554L * 16 * 16);
+  CHECK(AreaIn(shape) == 554L * 16 * 16);
+  CHECK(Count(shape, "fillAlpha=\"1.0\"") == 2);
+  CHECK(Count(shape, "fillAlpha=\"0.5\"") == 1);
+
+  const std::string icon = ReadTextFile(resources / "mipmap" / "icon.xml");
+  for (const std::string_view layer :
+       {"@color/icon_ground", "@drawable/icon_marks", "@drawable/icon_shape"}) {
+    CHECK(Count(icon, layer) == 1);
+  }
+  CHECK(Count(ReadTextFile(resources / "values" / "icon.xml"), "#d9dce3") == 1);
+}
+
 TEST_CASE("a program with another icon is refused") {
   std::vector<std::uint8_t> program = Program();
   // The header of the largest icon in the file: its size, then its width.

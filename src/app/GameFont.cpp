@@ -5,14 +5,12 @@
 #include "platform/SystemFont.hpp"
 
 #include <optional>
-#include <system_error>
 
 namespace ace::app {
 
   render::Font LoadGameFont(const std::filesystem::path& data) {
     std::filesystem::path file = data / "fonts" / "AriBlk.TTF";
-    std::error_code ignored;
-    if (!std::filesystem::exists(file, ignored)) {
+    if (!assets::Exists(file)) {
       const std::optional<std::filesystem::path> system =
           platform::SystemFont(platform::FontName::ARIAL_BLACK);
       if (!system) {

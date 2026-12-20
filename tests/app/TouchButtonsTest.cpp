@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <variant>
 
+using ace::app::HasWayBack;
 using ace::app::TouchButtons;
 using ace::app::TouchUseOf;
 using ace::game::Control;
@@ -138,6 +139,28 @@ TEST_CASE("a race is played from the title to its results by touch alone") {
   CHECK(played.game.Saved().records.at(0).raceTime < 900.0);
   // The question was answered with yes, which is chosen at first.
   CHECK(played.game.KeptReplayCount() == 1);
+}
+
+TEST_CASE("there is a way back from everywhere but the start") {
+  TouchedGame played;
+  CHECK(!HasWayBack(played.game));
+  while (!played.IsInMenu()) {
+    played.Tick();
+  }
+  // The title comes when its doors are open.
+  CHECK(!HasWayBack(played.game));
+  played.Tick(60);
+  CHECK(!HasWayBack(played.game));
+  played.TapPage();
+  CHECK(HasWayBack(played.game));
+  played.TapPage();
+  CHECK(HasWayBack(played.game));
+  played.TapPage();
+  played.TapPage();
+  // Also while the doors close, when it does nothing.
+  CHECK(HasWayBack(played.game));
+  played.WaitFor(RaceScreen::Phase::RACE);
+  CHECK(HasWayBack(played.game));
 }
 
 TEST_CASE("a race is paused and looked at from elsewhere by touch") {

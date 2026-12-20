@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.nivaldomcj.acespeeder"
+    android:versionCode="1"
+    android:versionName="0.1">
+
+    <!-- Nothing but a graphics driver is a must: not even touch. -->
+    <uses-feature android:name="android.hardware.vulkan.version"
+        android:version="0x400000" android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad"
+        android:required="false" />
+
+    <!-- A game may keep to landscape on tablets too. The library is used where
+         it lies in the app, and Android's old way of going back is SDL's. -->
+    <application
+        android:allowBackup="true"
+        android:appCategory="game"
+        android:enableOnBackInvokedCallback="false"
+        android:extractNativeLibs="false"
+        android:hasFragileUserData="true"
+        android:icon="@mipmap/icon"
+        android:label="AceSpeeder"
+        android:theme="@style/Game">
+        <activity
+            android:name=".GameActivity"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:preferMinimalPostProcessing="true"
+            android:resizeableActivity="true"
+            android:screenOrientation="sensorLandscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

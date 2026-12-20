@@ -5,7 +5,7 @@
 # build/AceSpeeder.
 #
 #   ./build.sh [--font <arialb32.exe>] [--bank <file.dls or file.sf2>]
-#     [--ios [--team <Apple team ID>]] [acespeeder.exe]
+#     [--ios [--team <Apple team ID>] | --android] [acespeeder.exe]
 #
 # The installer is originals/acespeeder.exe unless you name another place.
 # The game draws its text with Microsoft's Arial Black: the script downloads
@@ -20,6 +20,11 @@
 # With --ios it makes the app for your iPhone and iPad instead and puts it on
 # those that are connected. Xcode signs it with your Apple account
 # (README.md).
+#
+# With --android it makes the app for Android phones and tablets instead,
+# build/AceSpeeder.apk, and puts it on those that are connected. Google's
+# tools for that are about 1.1 GB to download; the script shows you their
+# license first.
 set -euo pipefail
 readonly START=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -68,6 +73,7 @@ installer=$PWD/originals/acespeeder.exe
 font=""
 bank=""
 ios=false
+android=false
 team=""
 while (($#)); do
   case $1 in
@@ -86,18 +92,24 @@ while (($#)); do
       ios=true
       shift
       ;;
+    --android)
+      android=true
+      shift
+      ;;
     --team)
       (($# >= 2)) || fail "--team needs the ID of your Apple team"
       team=$2
       shift 2
       ;;
-    -*) fail "usage: ./build.sh [--font <arialb32.exe>] [--bank <file>] [--ios [--team <ID>]] [acespeeder.exe]" ;;
+    -*) fail "usage: ./build.sh [--font <arialb32.exe>] [--bank <file>] [--ios [--team <ID>] | --android] [acespeeder.exe]" ;;
     *)
       installer=$(fromStart "$1")
       shift
       ;;
   esac
 done
+
+! $ios || ! $android || fail "--ios and --android are two apps: one at a time"
 
 # Whether a file has this SHA-256.
 hasSum() {
@@ -211,16 +223,45 @@ fi
 [[ -f $installer ]] ||
   fail "put your copy of the game's installer at $installer"
 
+# Google's tools stay for the next run, and so does the yes to their license,
+# which is between the player and Google.
+addAndroidTools() {
+  local accepted=.cache/tools/android/license-accepted license answer=""
+  if [[ ! -f $accepted ]]; then
+    license=$(cmake -P cmake/ShowAndroidLicense.cmake) ||
+      fail "Google's license could not be shown; run this again later"
+    echo "$license"
+    echo
+    echo "It is also at https://developer.android.com/studio/terms."
+    read -r -p "Do you accept this license? Type yes to get Google's tools: " answer ||
+      true
+    [[ $answer == yes ]] ||
+      fail "the app for Android can't be made without Google's tools"
+    mkdir -p "$(dirname "$accepted")"
+    touch "$accepted"
+  fi
+  cmake -P cmake/AndroidTools.cmake ||
+    fail "what Android needs could not be brought in"
+}
+if $android; then
+  echo "== What the Android app needs"
+  addAndroidTools
+fi
+
 echo "== Building the game"
 cmake --preset "$PRESET" >/dev/null
 targets=(ace_extract)
-$ios || targets+=(acespeeder)
+$ios || $android || targets+=(acespeeder)
 cmake --build --preset "$PRESET" --target "${targets[@]}"
 readonly EXTRACT=build/$PRESET/ace_extract
 
 echo "== Taking the game's files out of your installer"
 "$EXTRACT" "$installer" "$DATA"
-"$EXTRACT" --icon "$installer" "$ICON"
+if $android; then
+  "$EXTRACT" --icon "$installer" build/AndroidIcon/res
+else
+  "$EXTRACT" --icon "$installer" "$ICON"
+fi
 
 # The font's license is between the player and Microsoft, so the player has
 # to say yes to it; nothing is assumed.
@@ -413,9 +454,25 @@ makeIosApp() {
   ((${#failed[@]} == 0))
 }
 
+makeAndroidApp() {
+  [[ -f $DATA/fonts/AriBlk.TTF ]] ||
+    fail "Android has no Arial Black of its own: run this again and accept its license"
+  cmake --preset android-release >/dev/null
+  cmake --build --preset android-release --target AceSpeeder
+  cp build/android-release/AceSpeeder.apk build/AceSpeeder.apk
+  echo
+  echo "Done: build/AceSpeeder.apk."
+  cmake -DAPP=build/AceSpeeder.apk -P cmake/PutOnPhones.cmake
+}
+
 if $ios; then
   echo "== The iPhone and iPad app"
   makeIosApp
+  exit
+fi
+if $android; then
+  echo "== The Android app"
+  makeAndroidApp
   exit
 fi
 

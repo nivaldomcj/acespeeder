@@ -105,6 +105,19 @@
       "cacheVariables": { "ACE_WERROR": "OFF", "ACE_TESTS": "OFF" }
     },
     {
+      "name": "android",
+      "displayName": "Android: the game and its tests",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/AndroidToolchain.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "ACE_WERROR": "ON" }
+    },
+    {
+      "name": "android-release",
+      "displayName": "The player's game for Android (build.sh, build.cmd)",
+      "inherits": "android",
+      "cacheVariables": { "ACE_WERROR": "OFF", "ACE_TESTS": "OFF" }
+    },
+    {
       "name": "simulator",
       "displayName": "iPhone and iPad simulator: the game and its tests",
       "inherits": "base",
@@ -126,6 +139,8 @@
   ],
   "buildPresets": [
     { "name": "simulator", "configurePreset": "simulator" },
+    { "name": "android", "configurePreset": "android" },
+    { "name": "android-release", "configurePreset": "android-release" },
     { "name": "linux", "configurePreset": "linux" },
     { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "windows", "configurePreset": "windows" },

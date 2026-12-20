@@ -13,6 +13,10 @@ namespace ace::app {
   // What fingers do on the screen the game is on.
   platform::Touches::Use TouchUseOf(const game::Game& game);
 
+  // Whether going back means something in the game now, if only a pause: if
+  // not, it leads out of the game on Android.
+  bool HasWayBack(const game::Game& game);
+
   // Shows the buttons that fingers work. Their pictures are our own, drawn
   // as large as they are needed.
   class TouchButtons {

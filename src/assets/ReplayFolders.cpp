@@ -5,19 +5,9 @@
 
 #include <cstddef>
 #include <format>
-#include <system_error>
 #include <utility>
 
 namespace ace::assets {
-
-  namespace {
-
-    bool Exists(const std::filesystem::path& file) {
-      std::error_code ignored;
-      return std::filesystem::exists(file, ignored);
-    }
-
-  }  // namespace
 
   ReplayFolders::ReplayFolders(std::filesystem::path shipped,
                                std::optional<std::filesystem::path> players)

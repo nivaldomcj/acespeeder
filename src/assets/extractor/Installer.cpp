@@ -87,6 +87,8 @@ namespace ace::assets::extractor {
       WriteFile(path, icon.windows);
     } else if (path.extension() == ".png") {
       WriteFile(path, icon.picture);
+    } else if (path.filename() == "res") {
+      icon.WriteToAndroid(path);
     } else {
       icon.WriteTo(path);
     }

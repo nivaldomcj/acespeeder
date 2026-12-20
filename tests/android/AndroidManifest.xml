@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.nivaldomcj.acespeeder.tests"
+    android:versionCode="1"
+    android:versionName="1">
+    <application
+        android:debuggable="true"
+        android:extractNativeLibs="false"
+        android:label="AceSpeeder's tests">
+        <activity
+            android:name=".TestActivity"
+            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="true" />
+    </application>
+</manifest>

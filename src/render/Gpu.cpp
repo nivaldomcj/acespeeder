@@ -2,6 +2,11 @@
 
 #include <utility>
 
+#ifdef SDL_PLATFORM_ANDROID
+#include <android/choreographer.h>
+#include <android/looper.h>
+#endif
+
 namespace ace::render {
 
   namespace {
@@ -12,18 +17,62 @@ namespace ace::render {
     constexpr bool GPU_DEBUG = true;
 #endif
 
+    SDL_GPUDevice* OpenDevice() {
+      const SDL_PropertiesID wishes = SDL_CreateProperties();
+      // SDL takes Direct3D 12 before Vulkan where a system has both.
+      for (const char* const wish : {
+               SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN,
+               SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN,
+               SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN,
+           }) {
+        SDL_SetBooleanProperty(wishes, wish, true);
+      }
+      // We use none of these, and older phones lack some.
+      for (
+          const char* const wish : {
+              SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN,
+              SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN,
+              SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN,
+              SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN,
+          }) {
+        SDL_SetBooleanProperty(wishes, wish, false);
+      }
+      SDL_SetBooleanProperty(
+          wishes, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, GPU_DEBUG);
+      SDL_GPUDevice* const device = SDL_CreateGPUDeviceWithProperties(wishes);
+      SDL_DestroyProperties(wishes);
+      return device;
+    }
+
+#ifdef SDL_PLATFORM_ANDROID
+    // Waits until the screen takes its next step. A picture begun then is the
+    // only one on its way: without this one always waits behind another.
+    void WaitForScreenStep() {
+      static bool isAwaited = false;
+      ALooper_prepare(0);
+      if (!isAwaited) {
+        isAwaited = true;
+        AChoreographer_postFrameCallback64(
+            AChoreographer_getInstance(),
+            [](std::int64_t /*time*/, void* /*data*/) { isAwaited = false; },
+            nullptr);
+      }
+      // A dark screen takes none.
+      constexpr int LONGEST = 100;
+      const std::uint64_t start = SDL_GetTicks();
+      while (isAwaited && SDL_GetTicks() - start < LONGEST) {
+        ALooper_pollOnce(LONGEST, nullptr, nullptr, nullptr);
+      }
+    }
+#endif
+
   }  // namespace
 
   void Gpu::Destroy::operator()(SDL_GPUDevice* handle) const {
     SDL_DestroyGPUDevice(handle);
   }
 
-  Gpu::Gpu()
-      // SDL takes Direct3D 12 before Vulkan where a system has both.
-      : device(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_MSL |
-                                       SDL_GPU_SHADERFORMAT_SPIRV |
-                                       SDL_GPU_SHADERFORMAT_DXIL,
-                                   GPU_DEBUG, nullptr)) {
+  Gpu::Gpu() : device(OpenDevice()) {
     if (!device) {
       throw RenderError(
           "finding a graphics driver for Metal, Direct3D 12 or Vulkan");
@@ -72,6 +121,9 @@ namespace ace::render {
   }
 
   void GpuWindow::WaitForPicture() {
+#ifdef SDL_PLATFORM_ANDROID
+    WaitForScreenStep();
+#endif
     next.commands.reset(
         SDL_AcquireGPUCommandBuffer(claim.get_deleter().device));
     if (!next.commands) {

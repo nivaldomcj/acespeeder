@@ -1,6 +1,6 @@
 #include "assets/TextureFiles.hpp"
 
-#include "assets/DataError.hpp"
+#include "assets/Files.hpp"
 
 #include <algorithm>
 
@@ -22,12 +22,8 @@ namespace ace::assets {
   }  // namespace
 
   TextureFiles::TextureFiles(const std::filesystem::path& folder) {
-    try {
-      for (const auto& entry : std::filesystem::directory_iterator(folder)) {
-        files.emplace(ToLower(entry.path().filename().string()), entry.path());
-      }
-    } catch (const std::filesystem::filesystem_error&) {
-      throw DataError("cannot read " + folder.string());
+    for (const std::filesystem::path& file : FilesIn(folder)) {
+      files.emplace(ToLower(file.filename().string()), file);
     }
   }
 

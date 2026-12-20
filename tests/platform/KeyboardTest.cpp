@@ -38,6 +38,13 @@ TEST_CASE("a held key counts in every tick until it is let go") {
   CHECK(keyboard.TakeControls() == ControlSet{Control::BUTTON});
 }
 
+TEST_CASE("a phone's way back is a key like Backspace") {
+  Keyboard keyboard;
+  Press(keyboard, SDL_SCANCODE_AC_BACK);
+  LetGo(keyboard, SDL_SCANCODE_AC_BACK);
+  CHECK(keyboard.TakeControls() == ControlSet{Control::BACK});
+}
+
 TEST_CASE("a key tapped between two ticks counts for one") {
   Keyboard keyboard;
   Press(keyboard, SDL_SCANCODE_RETURN);

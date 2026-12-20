@@ -179,6 +179,15 @@ namespace ace::app {
     };
   }
 
+  bool HasWayBack(const game::Game& game) {
+    if (const auto* const menu =
+            std::get_if<MenuScreen>(&game.CurrentScreen())) {
+      return menu->CurrentPage() != MenuScreen::Page::INTRO &&
+             menu->CurrentPage() != MenuScreen::Page::TITLE;
+    }
+    return std::holds_alternative<RaceScreen>(game.CurrentScreen());
+  }
+
   TouchButtons::TouchButtons(const render::Gpu& gpu) : gpu(&gpu) {}
 
   void TouchButtons::AddTo(render::Scene& scene, const Touches& touches,

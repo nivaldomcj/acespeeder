@@ -3,7 +3,8 @@
 # another processor and another system: plays the same games in this Mac's
 # debug build and in optimized ones: for Intel, which Rosetta runs, for the
 # iPhone simulator, for Windows, which Wine runs if it is there, and for
-# Linux, in Docker if that is running; then it compares their fingerprints.
+# Linux, in Docker if that is running, and for Android, on a virtual phone if
+# there is one; then it compares their fingerprints.
 # It runs the simulation's tests in all the optimized ones as well.
 #
 #   scripts/compare-builds.sh
@@ -38,6 +39,15 @@ if docker info >/dev/null 2>&1; then
 else
   echo "compare-builds: without Docker, Linux is left out"
 fi
+startsPhone=false
+if [[ -x ${ANDROID_HOME:-}/emulator/emulator &&
+  -d $ANDROID_HOME/system-images/android-37.2/default/arm64-v8a &&
+  -f .cache/tools/android/license-accepted ]]; then
+  others+=(android)
+  scripts/android.sh adb 17 shell true >/dev/null 2>&1 || startsPhone=true
+else
+  echo "compare-builds: without a virtual phone (docs/dev.md), Android is left out"
+fi
 
 for preset in dev "${others[@]}"; do
   from=()
@@ -62,6 +72,7 @@ run() {
       scripts/wine.sh build/windows/ace_game_tests.exe "$@" | tr -d '\r'
       ;;
     linux) scripts/linux.sh build/linux/ace_game_tests "$@" ;;
+    android) scripts/android.sh run 17 build/android/ace_game_tests "$@" ;;
     *) "build/$build/ace_game_tests" "$@" ;;
   esac
 }
@@ -81,7 +92,11 @@ fingerprints() {
 
 # The tests of the other builds side by side, each with its own log.
 logs=$(mktemp -d)
-trap 'rm -rf "$logs"' EXIT
+tidyUp() {
+  rm -rf "$logs"
+  ! $startsPhone || scripts/android.sh stop 17
+}
+trap tidyUp EXIT
 running=()
 for build in "${others[@]}"; do
   run "$build" >"$logs/$build" 2>&1 &
