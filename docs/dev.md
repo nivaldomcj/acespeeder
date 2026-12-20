@@ -24,6 +24,8 @@ With `--ios` it makes the app for iPhones and iPads instead: Xcode signs it for 
 
 `build.cmd` is the same for Windows: it starts `build.ps1`, which brings CMake, Ninja and the compiler along, each pinned by its hash, into `.cache/tools`, so a PC needs nothing installed. The font and the sound bank (`gm.dls`) are Windows' own; `-Bank <file>` takes another bank. The result is the folder `build/AceSpeeder`. `build.ps1` has to run in the PowerShell 5.1 that comes with Windows and to stay in ASCII, which that one reads without a mark at the start.
 
+On Linux `build.sh` uses the system's own Clang. `scripts/linux-packages.sh` names what has to be installed on Debian, Fedora, Arch and their relatives, and `build.sh` shows the one command that installs what is missing; it never asks for a password itself. Where the system's CMake is older than 3.30 it brings a newer one along into `.cache/tools`. The font has to come from Microsoft's package and the music plays with the free bank, or `--bank <file>`. The result is the folder `build/AceSpeeder`, with the icon as `AceSpeeder.png` (`ace_extract --icon <name>.png`) and `add-to-menu.sh`, which writes the entry for the desktop's list of programs and takes it out again with `--remove`.
+
 ## The game's data
 
 `ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently.
@@ -54,7 +56,7 @@ The words are drawn with the font in `data/fonts`, or without it, as in a develo
 
 ## The same game on every platform
 
-`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator and, where there is Wine (`brew install --cask wine-stable`), in the one for Windows, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
+`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator, where there is Wine (`brew install --cask wine-stable`) in the one for Windows and where Docker runs in the one for Linux, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
 
 ## Shaders
 
@@ -68,7 +70,7 @@ SDL_GPU_DRIVER=vulkan SDL_VULKAN_LIBRARY=/opt/homebrew/lib/libvulkan.dylib \
   build/dev/ace_viewer 1-1
 ```
 
-On Windows, `SDL_GPU_DRIVER` is `direct3d12` (the usual) or `vulkan`.
+On Windows, `SDL_GPU_DRIVER` is `direct3d12` (the usual) or `vulkan`. On Linux, `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/<driver>.json` leaves one driver to choose, so a PC with two graphics processors can run the tests on each; `SDL_VIDEO_DRIVER=x11` takes X11 instead of Wayland.
 
 ## Setup
 
@@ -101,6 +103,8 @@ CMake presets (`CMakePresets.json`); every build folder is under `build/`.
 | `simulator` | the game and the simulation's tests for the iPhone and iPad simulator |
 | `windows` | the game and all tests for Windows, optimized, warnings as errors; on a Mac or on Windows |
 | `windows-release` | the game for the player, without tests: what `build.cmd` builds |
+| `linux` | the game and all tests for Linux, optimized, warnings as errors; on Linux, or in its container |
+| `linux-release` | the game for the player, without tests: what `build.sh` builds there |
 
 ```sh
 cmake --preset dev && cmake --build --preset dev
@@ -125,6 +129,16 @@ For Windows the compiler is Clang too: llvm-mingw, which `cmake/WindowsToolchain
 scripts/wine.sh build/windows/ace_game_tests.exe
 ```
 
+A Mac builds and tests for Linux in a Docker container, which `scripts/linux.sh` makes the first time: Ubuntu with the packages a player installs, a graphics processor made of software and a screen nobody sees. It runs any command there, in this same folder:
+
+```sh
+scripts/linux.sh cmake --preset linux
+scripts/linux.sh cmake --build --preset linux
+scripts/linux.sh xvfb-run -a ctest --preset linux
+```
+
+On a Linux PC, use the same presets without the container, after installing the packages `build.sh` names. Where the system's CMake is older than 3.30, put the `bin` folder of the one that `build.sh` leaves in `.cache/tools` at the front of `PATH`. A build with the sanitizers is `cmake --preset linux -B build/asan -DCMAKE_BUILD_TYPE=Debug -DACE_SANITIZE=ON`. Its leak checker also finds what SDL's D-Bus and X11 keep until the end, once each: a file with `leak:SDL_DBus` and `leak:X11_`, given with `LSAN_OPTIONS=suppressions=<file>`, leaves them out.
+
 With the `ios` preset, `cmake --build --preset ios-simulator` and `--preset ios-device` (unsigned) build the Xcode project. Its first setup takes about four minutes, because SDL tries out the system with a small Xcode build for each question.
 
 Tests that need your copy of the game, or our local notes taken from it, are skipped when those files are not there.
@@ -136,4 +150,5 @@ CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmak
 `cmake/PatchSdl.cmake` changes SDL's source after it is unpacked, and stops the build when a new SDL no longer has the places it looks for:
 
 - On Windows, Direct3D 12 queues several finished pictures, and SDL doesn't ask for fewer. Ours allows one, and waits for Windows' signal before it makes the next: from a picture's start to the screen it takes 6 ms instead of 24 at 165 pictures a second.
+- With Vulkan, as on Linux, the drivers queue pictures too. Where they can say when a picture is on the screen (`VK_KHR_present_wait`, which Mesa's for real graphics processors can), ours waits for that before it makes the next: 6 ms from start to screen instead of 20 to 24. A picture that takes longer than one step of the screen, such as a large one that a second graphics processor has to copy over, would leave steps without a new one, so there as many may queue as it takes, and ours keeps trying with fewer. Where a driver can't say, the queue stays as it is.
 - SDL refuses the iPhone simulator's graphics processor, which says it is of an older family than SDL asks for. The `simulator` preset takes that question out, for tests only.

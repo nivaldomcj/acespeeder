@@ -22,8 +22,8 @@
 # there exactly once, or changed already: with another SDL this stops the
 # build, and somebody has to look whether the change is still needed. A file
 # is written only when all its places are found, so a stopped build leaves
-# nothing half done. After a change here, delete the _deps/sdl3-* folders of
-# the build folders.
+# nothing half done. After a change here, delete _deps/sdl3-* and
+# CMakeFiles/fc-*/sdl3 in the build folders.
 #
 #   cmake [-DSIMULATOR=ON] -P PatchSdl.cmake    in SDL's folder
 cmake_minimum_required(VERSION 3.28)
@@ -112,6 +112,194 @@ replace_in_text(
     if (windowData->inFlightFences[windowData->frameCounter] != NULL) {
         if (block) {
             // In VSYNC mode")
+file(WRITE ${file} "${text}")
+
+# Vulkan's drivers queue several finished pictures too. Most can say when one
+# is on the screen, and then the next is not begun before. Only as many queue
+# as the screen needs to get a new one at each of its steps.
+set(file src/gpu/vulkan/SDL_gpu_vulkan.c)
+file(READ ${file} text)
+replace_in_text(
+"    Uint8 EXT_texture_compression_astc_hdr;
+} VulkanExtensions;
+"
+"    Uint8 EXT_texture_compression_astc_hdr;
+    Uint8 KHR_present_id;
+    Uint8 KHR_present_wait;
+} VulkanExtensions;
+")
+replace_in_text(
+" else CHECK(EXT_texture_compression_astc_hdr)
+"
+" else CHECK(EXT_texture_compression_astc_hdr) else CHECK(KHR_present_id) else CHECK(KHR_present_wait)
+")
+replace_in_text(
+"        supports->EXT_texture_compression_astc_hdr);
+"
+"        supports->EXT_texture_compression_astc_hdr +
+        supports->KHR_present_id +
+        supports->KHR_present_wait);
+")
+replace_in_text(
+"    CHECK(EXT_texture_compression_astc_hdr)
+#undef CHECK
+"
+"    CHECK(EXT_texture_compression_astc_hdr)
+    CHECK(KHR_present_id)
+    CHECK(KHR_present_wait)
+#undef CHECK
+")
+replace_in_text(
+"    Uint32 frameCounter;
+} WindowData;
+"
+"    Uint32 frameCounter;
+
+    // The pictures handed over so far; the one to wait for, 0 if none;
+    // whether the wait for it was given up; and how many may queue.
+    Uint64 lastPicture;
+    Uint64 awaitedPicture;
+    bool isPictureLate;
+    Uint32 queueLength;
+    // When the last wait ended; how much the screen's steps without a new
+    // picture weigh; when to try with a shorter queue; and how long after
+    // the queue had to grow again.
+    Uint64 lastWaitEnd;
+    Uint32 missedSteps;
+    Uint64 queueEnd;
+    Uint64 queueTime;
+} WindowData;
+")
+replace_in_text(
+"    VulkanExtensions supports;
+    bool supportsDebugUtils;
+"
+"    VulkanExtensions supports;
+    PFN_vkWaitForPresentKHR waitForPicture;
+    bool supportsDebugUtils;
+")
+replace_in_text(
+"    vulkanResult = renderer->vkCreateDevice(
+"
+"    // Some drivers may have the extensions, but not the features.
+    VkPhysicalDevicePresentIdFeaturesKHR presentId = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR, NULL, VK_FALSE };
+    VkPhysicalDevicePresentWaitFeaturesKHR presentWait = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, &presentId, VK_FALSE };
+    if (renderer->supports.KHR_present_id && renderer->supports.KHR_present_wait) {
+        VkPhysicalDeviceFeatures2 waitFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &presentWait };
+        const PFN_vkGetPhysicalDeviceFeatures2KHR getFeatures = (PFN_vkGetPhysicalDeviceFeatures2KHR)vkGetInstanceProcAddr(renderer->instance, \"vkGetPhysicalDeviceFeatures2KHR\");
+        if (getFeatures != NULL) {
+            getFeatures(renderer->physicalDevice, &waitFeatures);
+        }
+    }
+    const bool canWait = presentId.presentId && presentWait.presentWait;
+    if (canWait) {
+        presentId.pNext = (void *)deviceCreateInfo.pNext;
+        deviceCreateInfo.pNext = &presentWait;
+    }
+
+    vulkanResult = renderer->vkCreateDevice(
+")
+replace_in_text(
+"#include \"SDL_gpu_vulkan_vkfuncs.h\"
+
+    renderer->vkGetDeviceQueue(
+"
+"#include \"SDL_gpu_vulkan_vkfuncs.h\"
+    renderer->waitForPicture = canWait ? (PFN_vkWaitForPresentKHR)renderer->vkGetDeviceProcAddr(renderer->logicalDevice, \"vkWaitForPresentKHR\") : NULL;
+
+    renderer->vkGetDeviceQueue(
+")
+replace_in_text(
+"        &windowData->swapchain);
+
+    if (swapchainCreateInfo.oldSwapchain != VK_NULL_HANDLE) {
+"
+"        &windowData->swapchain);
+    windowData->awaitedPicture = 0;
+    windowData->isPictureLate = false;
+    windowData->queueLength = 0;
+    windowData->missedSteps = 0;
+    windowData->queueTime = SDL_SECONDS_TO_NS(2);
+
+    if (swapchainCreateInfo.oldSwapchain != VK_NULL_HANDLE) {
+")
+replace_in_text(
+"static bool VULKAN_INTERNAL_AcquireSwapchainTexture(
+    bool block,
+"
+"// Waits until the last picture is on the screen, or one before it.
+static void VULKAN_INTERNAL_WaitForPicture(
+    VulkanRenderer *renderer,
+    WindowData *windowData)
+{
+    // A desktop that doesn't show the window, or never says when it did,
+    // holds the game up once; then only that picture is asked for again.
+    const Uint64 timeout = windowData->isPictureLate ? 0 : SDL_MS_TO_NS(100);
+    windowData->isPictureLate = renderer->waitForPicture(
+        renderer->logicalDevice,
+        windowData->swapchain,
+        windowData->awaitedPicture,
+        timeout) == VK_TIMEOUT;
+
+    // A picture that needs more than one of the screen's steps would leave
+    // steps without a new picture. Where more than a tenth of them go so,
+    // one more may queue. It may have been the desktop that was slow, so
+    // one less is tried again, for three such steps at most: after 2 s, and
+    // later and later if that doesn't last.
+    const Uint32 weight = 10;
+    const Uint32 mostMissed = 20 * weight;
+    const Uint64 now = SDL_GetTicksNS();
+    const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(windowData->window));
+    // Where nobody knows the step, as many may queue as without us.
+    const bool isStepKnown = mode != NULL && mode->refresh_rate > 0.0f;
+    const double steps = isStepKnown ? (double)(now - windowData->lastWaitEnd) / SDL_NS_PER_SECOND * mode->refresh_rate : 2.0;
+    windowData->lastWaitEnd = now;
+    if (steps > 1.5) {
+        windowData->missedSteps += weight;
+    } else if (windowData->missedSteps > 0) {
+        windowData->missedSteps -= 1;
+    }
+    if (windowData->missedSteps >= mostMissed && windowData->queueLength < MAX_FRAMES_IN_FLIGHT) {
+        windowData->queueLength += 1;
+        windowData->missedSteps = 0;
+        windowData->queueEnd = now + windowData->queueTime;
+        windowData->queueTime = SDL_min(2 * windowData->queueTime, SDL_SECONDS_TO_NS(64));
+    } else if (windowData->queueLength > 0 && now > windowData->queueEnd) {
+        windowData->queueLength -= 1;
+        windowData->missedSteps = mostMissed - 3 * weight;
+        windowData->queueEnd = now + windowData->queueTime;
+    }
+}
+
+static bool VULKAN_INTERNAL_AcquireSwapchainTexture(
+    bool block,
+")
+replace_in_text(
+"    // Finally, try to acquire!
+"
+"    if (block && renderer->waitForPicture != NULL && windowData->awaitedPicture != 0) {
+        VULKAN_INTERNAL_WaitForPicture(renderer, windowData);
+    }
+
+    // Finally, try to acquire!
+")
+replace_in_text(
+"        presentInfo.pNext = NULL;
+        presentInfo.pWaitSemaphores =
+"
+"        presentData->windowData->lastPicture += 1;
+        const VkPresentIdKHR picture = { VK_STRUCTURE_TYPE_PRESENT_ID_KHR, NULL, 1, &presentData->windowData->lastPicture };
+        presentInfo.pNext = renderer->waitForPicture != NULL ? &picture : NULL;
+        presentInfo.pWaitSemaphores =
+")
+replace_in_text(
+"            // If presenting, the swapchain is using the in-flight fence
+"
+"            if (!presentData->windowData->isPictureLate) {
+                presentData->windowData->awaitedPicture = presentData->windowData->lastPicture - presentData->windowData->queueLength;
+            }
+            // If presenting, the swapchain is using the in-flight fence
+")
 file(WRITE ${file} "${text}")
 
 # The simulator says it has an older graphics processor than SDL asks for,

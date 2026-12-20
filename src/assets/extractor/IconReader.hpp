@@ -24,6 +24,9 @@ namespace ace::assets::extractor {
     // The light look as a Windows icon file (.ico), in all the sizes that
     // Windows shows. Windows can't change between two looks.
     std::vector<std::uint8_t> windows;
+
+    // The same as a picture (.png) of 256 by 256 pixels, for Linux.
+    std::vector<std::uint8_t> picture;
   };
 
   // Reads the largest icon in AceSpeeder_window.exe.

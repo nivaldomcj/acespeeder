@@ -85,6 +85,8 @@ namespace ace::assets::extractor {
     const AppIcon icon = ReadIcon(ProgramMemory(ReadFile(PROGRAM)));
     if (path.extension() == ".ico") {
       WriteFile(path, icon.windows);
+    } else if (path.extension() == ".png") {
+      WriteFile(path, icon.picture);
     } else {
       icon.WriteTo(path);
     }

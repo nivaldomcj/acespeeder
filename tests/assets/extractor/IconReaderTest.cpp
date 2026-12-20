@@ -5,11 +5,16 @@
 #include "assets/extractor/IconReader.hpp"
 #include "assets/extractor/Installer.hpp"
 
+#include <SDL3/SDL.h>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -100,6 +105,36 @@ TEST_CASE("the app's icon for Windows has every size, on a light plate") {
     CHECK((pixel(size / 2, size * 2 / 5) & 0xFFU) < (size < 24 ? 96 : 5));
   }
   CHECK(end == file.size());
+}
+
+TEST_CASE("the app's icon for Linux is the largest one for Windows") {
+  const AppIcon icon = ReadIcon(ProgramMemory(Program()));
+  const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> picture(
+      SDL_LoadPNG_IO(
+          SDL_IOFromConstMem(icon.picture.data(), icon.picture.size()), true),
+      &SDL_DestroySurface);
+  REQUIRE(picture);
+  REQUIRE(picture->w == 256);
+  REQUIRE(picture->h == 256);
+
+  // The largest is the last bitmap there: from its bottom row up, with one
+  // bit a pixel after it.
+  constexpr std::size_t PIXELS = std::size_t{256} * 256;
+  const std::size_t start = icon.windows.size() - PIXELS / 8 - PIXELS * 4;
+  bool isSame = true;
+  for (int y = 0; y < 256; ++y) {
+    for (int x = 0; x < 256; ++x) {
+      std::array<std::uint8_t, 4> seen{};
+      REQUIRE(SDL_ReadSurfacePixel(picture.get(), x, y, &seen.at(2),
+                                   &seen.at(1), &seen.at(0), &seen.at(3)));
+      const std::size_t at =
+          start + (std::size_t{255} - static_cast<std::size_t>(y)) * 1024 +
+          static_cast<std::size_t>(x) * 4;
+      isSame = isSame &&
+               std::ranges::equal(seen, std::span(icon.windows).subspan(at, 4));
+    }
+  }
+  CHECK(isSame);
 }
 
 TEST_CASE("the installer turns into an icon document") {

@@ -8,6 +8,7 @@
 #include "platform/DataPlace.hpp"
 #include "platform/Device.hpp"
 #include "platform/SavePlace.hpp"
+#include "platform/WindowIcon.hpp"
 
 #include <algorithm>
 #include <array>
@@ -175,6 +176,7 @@ namespace ace::app {
         touchButtons(gpu),
         touches(ScreenPictures::ASPECT, platform::IS_PHONE) {
     SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
+    platform::ShowIcon(window.Handle());
     if (windowMode.IsFullscreen()) {
       SDL_HideCursor();
     }

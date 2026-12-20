@@ -83,6 +83,28 @@
       "cacheVariables": { "ACE_WERROR": "OFF", "ACE_TESTS": "OFF" }
     },
     {
+      "name": "linux",
+      "displayName": "Linux: the game and its tests",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "Release",
+        "ACE_WERROR": "ON"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "The player's game for Linux (build.sh)",
+      "inherits": "linux",
+      "cacheVariables": { "ACE_WERROR": "OFF", "ACE_TESTS": "OFF" }
+    },
+    {
       "name": "simulator",
       "displayName": "iPhone and iPad simulator: the game and its tests",
       "inherits": "base",
@@ -104,6 +126,8 @@
   ],
   "buildPresets": [
     { "name": "simulator", "configurePreset": "simulator" },
+    { "name": "linux", "configurePreset": "linux" },
+    { "name": "linux-release", "configurePreset": "linux-release" },
     { "name": "windows", "configurePreset": "windows" },
     { "name": "windows-release", "configurePreset": "windows-release" },
     { "name": "dev", "configurePreset": "dev" },
@@ -133,6 +157,11 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "linux",
+      "configurePreset": "linux",
+      "output": { "outputOnFailure": true }
+    },
     {
       "name": "windows",
       "configurePreset": "windows",

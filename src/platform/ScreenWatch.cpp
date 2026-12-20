@@ -2,19 +2,50 @@
 
 #include <SDL3/SDL.h>
 
-#ifdef SDL_PLATFORM_WINDOWS
 #include <utility>
+
+#ifdef SDL_PLATFORM_WINDOWS
 #include <windows.h>
 #include <wtsapi32.h>
+#elif defined(SDL_PLATFORM_LINUX)
+#include <dbus/dbus.h>
+#include <memory>
+#include <string_view>
 #endif
 
 namespace ace::platform {
+
+#if defined(SDL_PLATFORM_WINDOWS) || defined(SDL_PLATFORM_LINUX)
+
+  namespace {
+
+    // Why the player isn't at the screen.
+    struct Reasons {
+      [[nodiscard]] bool IsLeft() const {
+        return isLocked || isDark || isAsleep;
+      }
+
+      void Set(bool Reasons::* reason, bool isSo) {
+        this->*reason = isSo;
+        hasLeft = hasLeft || isSo;
+      }
+
+      bool isLocked = false;
+      bool isDark = false;
+      bool isAsleep = false;
+      // Since it was last asked for.
+      bool hasLeft = false;
+    };
+
+  }  // namespace
+
+#endif
 
 #ifdef SDL_PLATFORM_WINDOWS
 
   // A window that is never shown, because Windows sends its news to windows.
   // SDL neither asks for them nor passes on those it gets.
-  struct ScreenWatch::Signals {
+  struct ScreenWatch::Signals : Reasons {
     static constexpr const wchar_t* NAME = L"AceSpeeder screen watch";
 
     Signals() {
@@ -73,44 +104,119 @@ namespace ace::platform {
     }
 
     void FollowSession(WPARAM what) {
-      if (what == WTS_SESSION_LOCK) {
-        isLocked = true;
-      } else if (what == WTS_SESSION_UNLOCK) {
-        isLocked = false;
+      if (what == WTS_SESSION_LOCK || what == WTS_SESSION_UNLOCK) {
+        Set(&Reasons::isLocked, what == WTS_SESSION_LOCK);
       }
-      hasLeft = hasLeft || IsLeft();
     }
 
     void FollowPower(WPARAM what, LPARAM data) {
-      if (what == PBT_APMSUSPEND) {
-        isAsleep = true;
-      } else if (what == PBT_APMRESUMEAUTOMATIC) {
-        isAsleep = false;
+      if (what == PBT_APMSUSPEND || what == PBT_APMRESUMEAUTOMATIC) {
+        Set(&Reasons::isAsleep, what == PBT_APMSUSPEND);
       } else if (what == PBT_POWERSETTINGCHANGE) {
         const auto* const setting =
             reinterpret_cast<const POWERBROADCAST_SETTING*>(data);
         if (setting->PowerSetting == GUID_SESSION_DISPLAY_STATUS) {
           // 0 is off, 1 on and 2 dimmed.
-          isDark = setting->Data[0] == 0;
+          Set(&Reasons::isDark, setting->Data[0] == 0);
         }
       }
-      hasLeft = hasLeft || IsLeft();
     }
 
-    [[nodiscard]] bool IsLeft() const {
-      return isLocked || isDark || isAsleep;
-    }
+    // SDL's loop has brought everything already.
+    void Read() {}
 
     HWND window = nullptr;
     HPOWERNOTIFY display = nullptr;
     HPOWERNOTIFY sleep = nullptr;
     bool hasSession = false;
-    bool isLocked = false;
-    bool isDark = false;
-    bool isAsleep = false;
-    // Since it was last asked for.
-    bool hasLeft = false;
   };
+
+#elif defined(SDL_PLATFORM_LINUX)
+
+  // Linux tells such news over D-Bus: the desktop that the screen is locked
+  // or dark, systemd that the computer falls asleep. SDL says only that the
+  // window can't be seen, on GNOME after three seconds and on X11 never.
+  struct ScreenWatch::Signals : Reasons {
+    struct Close {
+      void operator()(DBusConnection* bus) const {
+        dbus_connection_close(bus);
+        dbus_connection_unref(bus);
+      }
+    };
+    using Bus = std::unique_ptr<DBusConnection, Close>;
+
+    Signals()
+        : desktop(Open(DBUS_BUS_SESSION)), computer(Open(DBUS_BUS_SYSTEM)) {
+      // KDE and others use the common name, the rest have their own.
+      for (const char* const rule :
+           {"type='signal',interface='org.freedesktop.ScreenSaver'",
+            "type='signal',interface='org.gnome.ScreenSaver'",
+            "type='signal',interface='org.cinnamon.ScreenSaver'",
+            "type='signal',interface='org.mate.ScreenSaver'",
+            "type='signal',interface='org.xfce.ScreenSaver'"}) {
+        Ask(desktop, rule);
+      }
+      Ask(computer,
+          "type='signal',interface='org.freedesktop.login1.Manager',"
+          "member='PrepareForSleep'");
+    }
+
+    static Bus Open(DBusBusType type) {
+      // None where there is no such bus. A connection of our own: SDL has
+      // others, and reads what comes there.
+      Bus bus(dbus_bus_get_private(type, nullptr));
+      if (bus) {
+        dbus_connection_set_exit_on_disconnect(bus.get(), FALSE);
+      }
+      return bus;
+    }
+
+    static void Ask(const Bus& bus, const char* rule) {
+      if (bus) {
+        dbus_bus_add_match(bus.get(), rule, nullptr);
+        dbus_connection_flush(bus.get());
+      }
+    }
+
+    void Read() {
+      Read(desktop);
+      Read(computer);
+    }
+
+    void Read(const Bus& bus) {
+      if (!bus) {
+        return;
+      }
+      dbus_connection_read_write(bus.get(), 0);
+      while (DBusMessage* const message =
+                 dbus_connection_pop_message(bus.get())) {
+        Follow(message);
+        dbus_message_unref(message);
+      }
+    }
+
+    void Follow(DBusMessage* message) {
+      const char* const name = dbus_message_get_member(message);
+      dbus_bool_t isSo = FALSE;
+      if (name == nullptr ||
+          dbus_message_get_args(message, nullptr, DBUS_TYPE_BOOLEAN, &isSo,
+                                DBUS_TYPE_INVALID) == FALSE) {
+        return;
+      }
+      if (name == std::string_view("ActiveChanged")) {
+        Set(&Reasons::isLocked, isSo != FALSE);
+      } else if (name == std::string_view("PrepareForSleep")) {
+        Set(&Reasons::isAsleep, isSo != FALSE);
+      }
+    }
+
+    Bus desktop;
+    Bus computer;
+  };
+
+#endif
+
+#if defined(SDL_PLATFORM_WINDOWS) || defined(SDL_PLATFORM_LINUX)
 
   ScreenWatch::ScreenWatch() : signals(std::make_unique<Signals>()) {}
 
@@ -119,6 +225,7 @@ namespace ace::platform {
   }
 
   bool ScreenWatch::TakeLeaving() {
+    signals->Read();
     return std::exchange(signals->hasLeft, false);
   }
 

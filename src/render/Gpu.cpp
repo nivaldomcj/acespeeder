@@ -25,7 +25,8 @@ namespace ace::render {
                                        SDL_GPU_SHADERFORMAT_DXIL,
                                    GPU_DEBUG, nullptr)) {
     if (!device) {
-      throw RenderError("SDL_CreateGPUDevice");
+      throw RenderError(
+          "finding a graphics driver for Metal, Direct3D 12 or Vulkan");
     }
   }
 
@@ -50,15 +51,15 @@ namespace ace::render {
       : window(SDL_CreateWindow(
             title, width, height,
             SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                (isFullscreen ? SDL_WINDOW_FULLSCREEN : 0))) {
+                (isFullscreen ? SDL_WINDOW_FULLSCREEN : 0))),
+        claim(nullptr, Release{gpu.Device()}) {
     if (!window) {
       throw RenderError("SDL_CreateWindow");
     }
     if (!SDL_ClaimWindowForGPUDevice(gpu.Device(), window.get())) {
       throw RenderError("SDL_ClaimWindowForGPUDevice");
     }
-    claim = std::unique_ptr<SDL_Window, Release>(window.get(),
-                                                 Release{gpu.Device()});
+    claim.reset(window.get());
   }
 
   SDL_Window* GpuWindow::Handle() const {

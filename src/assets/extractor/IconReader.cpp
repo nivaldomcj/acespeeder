@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <system_error>
 
@@ -175,25 +176,18 @@ namespace ace::assets::extractor {
                    : LIGHT_GROUND;
     }
 
-    // One size of the icon: a bitmap with how opaque each pixel is, from the
-    // bottom row up, and then the old way to say what is hidden, left empty.
-    std::vector<std::uint8_t> WindowsBitmap(const ProgramMemory& program,
-                                            std::uint32_t size) {
+    // The light look in one size: blue, green, red and how opaque it is for
+    // each pixel, row by row from the top.
+    std::vector<std::uint8_t> LightPixels(const ProgramMemory& program,
+                                          std::uint32_t size) {
       // So many points a pixel, each way.
       constexpr std::uint32_t POINTS = 8;
-      std::vector<std::uint8_t> bitmap;
-      Add(bitmap, 40, 4);
-      Add(bitmap, size, 4);
-      // Twice as high as it is: the colors, then a mask.
-      Add(bitmap, std::uint64_t{size} * 2, 4);
-      Add(bitmap, 1, 2);
-      Add(bitmap, 32, 2);
-      Add(bitmap, 0, 24);
+      std::vector<std::uint8_t> pixels;
       const auto place = [&](std::uint32_t pixel, std::uint32_t point) {
         return (static_cast<float>(pixel * POINTS + point) + 0.5f) /
                static_cast<float>(size * POINTS);
       };
-      for (std::uint32_t y = size; y-- > 0;) {
+      for (std::uint32_t y = 0; y < size; ++y) {
         for (std::uint32_t x = 0; x < size; ++x) {
           std::array<std::uint32_t, 3> sums{};
           std::uint32_t seen = 0;
@@ -209,10 +203,31 @@ namespace ace::assets::extractor {
             }
           }
           for (const std::uint32_t sum : sums) {
-            Add(bitmap, seen == 0 ? 0 : sum / seen, 1);
+            Add(pixels, seen == 0 ? 0 : sum / seen, 1);
           }
-          Add(bitmap, seen * 255 / (POINTS * POINTS), 1);
+          Add(pixels, seen * 255 / (POINTS * POINTS), 1);
         }
+      }
+      return pixels;
+    }
+
+    // One size of the icon: a bitmap, from the bottom row up, and then the
+    // old way to say what is hidden, left empty.
+    std::vector<std::uint8_t> WindowsBitmap(const ProgramMemory& program,
+                                            std::uint32_t size) {
+      std::vector<std::uint8_t> bitmap;
+      Add(bitmap, 40, 4);
+      Add(bitmap, size, 4);
+      // Twice as high as it is: the colors, then a mask.
+      Add(bitmap, std::uint64_t{size} * 2, 4);
+      Add(bitmap, 1, 2);
+      Add(bitmap, 32, 2);
+      Add(bitmap, 0, 24);
+      const std::vector<std::uint8_t> pixels = LightPixels(program, size);
+      const std::size_t width = std::size_t{size} * 4;
+      for (std::size_t y = size; y-- > 0;) {
+        const auto row = std::span(pixels).subspan(y * width, width);
+        bitmap.insert(bitmap.end(), row.begin(), row.end());
       }
       bitmap.resize(bitmap.size() +
                     std::size_t{size} * std::size_t{(size + 31) / 32} * 4);
@@ -245,6 +260,78 @@ namespace ace::assets::extractor {
       return file;
     }
 
+    // The highest byte first, as PNG files have them.
+    void AddHighFirst(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
+      for (const unsigned shift : {24U, 16U, 8U, 0U}) {
+        bytes.push_back(static_cast<std::uint8_t>(value >> shift & 0xFFU));
+      }
+    }
+
+    // A part of a PNG file: its length, name, content and check.
+    void AddPart(std::vector<std::uint8_t>& file, std::string_view name,
+                 std::span<const std::uint8_t> content) {
+      AddHighFirst(file, static_cast<std::uint32_t>(content.size()));
+      const std::size_t start = file.size();
+      file.insert(file.end(), name.begin(), name.end());
+      file.insert(file.end(), content.begin(), content.end());
+      std::uint32_t check = 0xFFFFFFFF;
+      for (const std::uint8_t byte : std::span(file).subspan(start)) {
+        check ^= byte;
+        for (int bit = 0; bit < 8; ++bit) {
+          check = check >> 1U ^ ((check & 1U) != 0 ? 0xEDB88320U : 0U);
+        }
+      }
+      AddHighFirst(file, ~check);
+    }
+
+    // The bytes as a zlib stream that isn't packed any smaller.
+    std::vector<std::uint8_t> Stored(std::span<const std::uint8_t> bytes) {
+      constexpr std::size_t MOST = 0xFFFF;
+      std::vector<std::uint8_t> stream{0x78, 0x01};
+      for (std::size_t at = 0; at < bytes.size(); at += MOST) {
+        const auto part = bytes.subspan(at, std::min(MOST, bytes.size() - at));
+        Add(stream, at + MOST >= bytes.size() ? 1 : 0, 1);
+        Add(stream, part.size(), 2);
+        Add(stream, ~part.size(), 2);
+        stream.insert(stream.end(), part.begin(), part.end());
+      }
+      std::uint32_t sum = 1;
+      std::uint32_t sumOfSums = 0;
+      for (const std::uint8_t byte : bytes) {
+        sum = (sum + byte) % 65521;
+        sumOfSums = (sumOfSums + sum) % 65521;
+      }
+      AddHighFirst(stream, sumOfSums << 16U | sum);
+      return stream;
+    }
+
+    std::vector<std::uint8_t> PictureIcon(const ProgramMemory& program) {
+      constexpr std::uint32_t SIZE = 256;
+      const std::vector<std::uint8_t> pixels = LightPixels(program, SIZE);
+      std::vector<std::uint8_t> rows;
+      for (std::size_t i = 0; i < pixels.size(); i += 4) {
+        if (i % (std::size_t{SIZE} * 4) == 0) {
+          // This row is written as it is.
+          rows.push_back(0);
+        }
+        for (const std::size_t part : {2U, 1U, 0U, 3U}) {
+          rows.push_back(pixels.at(i + part));
+        }
+      }
+      std::vector<std::uint8_t> header;
+      AddHighFirst(header, SIZE);
+      AddHighFirst(header, SIZE);
+      // 8 bits for each of red, green, blue and how opaque it is.
+      header.insert(header.end(), {8, 6, 0, 0, 0});
+      std::vector<std::uint8_t> file{
+          0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n',
+      };
+      AddPart(file, "IHDR", header);
+      AddPart(file, "IDAT", Stored(rows));
+      AddPart(file, "IEND", {});
+      return file;
+    }
+
   }  // namespace
 
   AppIcon ReadIcon(const ProgramMemory& program) {
@@ -256,6 +343,7 @@ namespace ace::assets::extractor {
         .light = std::string(START),
         .dark = std::string(START),
         .windows = WindowsIcon(program),
+        .picture = PictureIcon(program),
     };
     for (const Paint& paint : PAINTS) {
       const std::string shape = ShapeOf(program, paint.color);

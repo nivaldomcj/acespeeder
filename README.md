@@ -28,6 +28,18 @@ You need Windows 10 or 11 (64-bit), an internet connection and about 1.5 GB of f
 
 It downloads a compiler and the other tools it needs into this folder and installs nothing in Windows. Then it takes the game's files out of your installer, which takes some minutes the first time. The words are drawn with Windows' own Arial Black and the music plays with Windows' own sounds, as in the original. The game is then the folder `build\AceSpeeder`: move it wherever you like and open `AceSpeeder.exe` in it. When you don't want to build again, you can delete everything else.
 
+### On Linux
+
+You need a 64-bit PC with Ubuntu 24.04, Debian 13 or another system at least as new, a desktop with a graphics driver for Vulkan (most systems bring one), an internet connection and about 2 GB of free space. Open a terminal in this folder and run:
+
+```sh
+./build.sh
+```
+
+The first time it stops and shows the one command that installs the packages your system still lacks, such as a compiler; run that command and then `./build.sh` again. It knows the packages of Debian, Ubuntu, Fedora, Arch and their relatives. On others, install Clang, CMake, Ninja and [what SDL needs](https://github.com/libsdl-org/SDL/blob/main/docs/README-linux.md) yourself.
+
+It then shows Microsoft's license for Arial Black, the font of the game's words. Linux has no copy of its own, so the game needs your `yes`. The music plays with a free set of sounds that it downloads. The game is then the folder `build/AceSpeeder`: move it wherever you like and start `AceSpeeder` in it. To have it in your desktop's list of programs, run `add-to-menu.sh` in that folder, and once more if you move it later.
+
 ### On your iPhone or iPad
 
 A Mac puts the game on an iPhone or iPad with iOS 17 or newer. Once, before the first time:
@@ -43,7 +55,7 @@ Then, with the device connected:
 
 It needs your `yes` to the font's license, as iPhones have no Arial Black of their own. The first time takes some minutes. If you belong to more than one Apple team, name one with `--team <ID>`. If the device says the developer is not trusted, allow it in Settings, General, VPN & Device Management.
 
-Linux and Android come later. To work on the code, see [docs/dev.md](docs/dev.md).
+Android comes later. To work on the code, see [docs/dev.md](docs/dev.md).
 
 ## Playing
 
@@ -55,9 +67,9 @@ On an iPhone or iPad, swipe in the menu to turn to the next choice or to change 
 
 A gamepad works too, plugged in at any time: the left stick or the directional pad, A, X, the right shoulder or the right trigger to push, B, Y, the left shoulder or Back to go back. Start pauses a race and goes on everywhere else.
 
-Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left: `window.txt` beside the save keeps that. The picture always has the original's shape, with black beside it where the window is wider or higher. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC that was locked or asleep, you find a race in its pause.
+Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left: `window.txt` beside the save keeps that. The picture always has the original's shape, with black beside it where the window is wider or higher. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
 
-Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac and in `%APPDATA%\nivaldomcj\AceSpeeder` on Windows (on an iPhone it goes with the app), in the original's layout: delete it to start afresh. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
+Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac, in `%APPDATA%\nivaldomcj\AceSpeeder` on Windows and in `~/.local/share/nivaldomcj/AceSpeeder/` on Linux (on an iPhone it goes with the app), in the original's layout: delete it to start afresh. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
 
 ## License
 

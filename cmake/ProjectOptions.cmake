@@ -7,12 +7,19 @@ target_compile_options(ace_options INTERFACE
   -ffp-contract=off
 )
 
-# LLVM's Clang, newer than Apple's, also names the fields that are left to
-# their defaults on purpose.
+# LLVM's Clang also names the fields that are left to their defaults on
+# purpose; Apple's doesn't. Before version 19 that is one warning with those
+# that are forgotten.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-  target_compile_options(ace_options INTERFACE
-    -Wno-missing-designated-field-initializers
-  )
+  if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
+    target_compile_options(ace_options INTERFACE
+      -Wno-missing-field-initializers
+    )
+  else()
+    target_compile_options(ace_options INTERFACE
+      -Wno-missing-designated-field-initializers
+    )
+  endif()
 endif()
 
 if(ACE_WERROR)

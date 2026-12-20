@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds the game for this Mac from your copy of its installer: compiles our
-# program, takes the game's files out of the installer and puts both in an
-# app, build/AceSpeeder.app.
+# Builds the game for this Mac or Linux PC from your copy of its installer:
+# compiles our program, takes the game's files out of the installer and puts
+# both in an app, build/AceSpeeder.app, or on Linux in a folder,
+# build/AceSpeeder.
 #
 #   ./build.sh [--font <arialb32.exe>] [--bank <file.dls or file.sf2>]
 #     [--ios [--team <Apple team ID>]] [acespeeder.exe]
@@ -11,7 +12,10 @@
 # its free package, or takes yours (from --font or originals/arialb32.exe),
 # and shows you its license first. The music plays with the instruments of
 # your own system's sound bank, as in the original, or with those of the bank
-# you name; without either, the script downloads a free one.
+# you name; without either, as on Linux, the script downloads a free one.
+#
+# On Linux it needs some packages of your system and tells you which are
+# missing; it installs nothing itself.
 #
 # With --ios it makes the app for your iPhone and iPad instead and puts it on
 # those that are connected. Xcode signs it with your Apple account
@@ -23,8 +27,19 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 # The game's files, which go into the app. They stay, with the font you said
 # yes to, so that the next run doesn't ask again.
 readonly DATA=build/data
-readonly ICON=build/AppIcon.icon
-readonly APP=build/AceSpeeder.app
+case $(uname) in
+  Darwin)
+    readonly PRESET=release ICON=build/AppIcon.icon RESULT=build/AceSpeeder.app
+    ;;
+  Linux)
+    readonly PRESET=linux-release ICON=build/AceSpeeder.png
+    readonly RESULT=build/AceSpeeder
+    ;;
+  *)
+    echo "build: this script builds on macOS and Linux; on Windows there is build.cmd" >&2
+    exit 1
+    ;;
+esac
 readonly FONT_URL=https://downloads.sourceforge.net/corefonts/arialb32.exe
 readonly FONT_CACHE=.cache/downloads/arialb32.exe
 readonly SYSTEM_BANK=/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls
@@ -32,6 +47,9 @@ readonly SYSTEM_BANK=/System/Library/Components/CoreAudio.component/Contents/Res
 readonly BANK_URL=https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a/GeneralUser-GS.sf2
 readonly BANK_SHA256=9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe
 readonly BANK_CACHE=.cache/downloads/GeneralUser-GS-2.0.3.sf2
+# For a Linux whose own is older than CMakeLists.txt asks for.
+readonly CMAKE_NEEDED=3.30
+readonly CMAKE_VERSION=4.5.2
 
 fail() {
   echo "build: $1" >&2
@@ -81,21 +99,124 @@ while (($#)); do
   esac
 done
 
-[[ $(uname) == Darwin ]] || fail "this script builds on macOS only"
-xcrun --find clang++ >/dev/null 2>&1 || fail "install Xcode first"
-for tool in cmake ninja; do
-  command -v "$tool" >/dev/null ||
-    fail "install $tool first (brew install cmake ninja)"
-done
+# Whether a file has this SHA-256.
+hasSum() {
+  if command -v sha256sum >/dev/null; then
+    sha256sum -c - >/dev/null 2>&1 <<<"$2  $1"
+  else
+    shasum -a 256 -c - >/dev/null 2>&1 <<<"$2  $1"
+  fi
+}
+
+checkMac() {
+  xcrun --find clang++ >/dev/null 2>&1 || fail "install Xcode first"
+  local tool
+  for tool in cmake ninja; do
+    command -v "$tool" >/dev/null ||
+      fail "install $tool first (brew install cmake ninja)"
+  done
+}
+
+# The packages that are not installed yet, on the systems whose names for
+# them we know.
+missingPackages() {
+  local package
+  case $1 in
+    apt)
+      for package in $(scripts/linux-packages.sh apt); do
+        [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null) == *" installed" ]] ||
+          echo "$package"
+      done
+      ;;
+    dnf)
+      for package in $(scripts/linux-packages.sh dnf); do
+        rpm -q --whatprovides "$package" >/dev/null 2>&1 || echo "$package"
+      done
+      ;;
+    pacman)
+      # shellcheck disable=SC2046 # One argument for each package.
+      pacman -T $(scripts/linux-packages.sh pacman) || true
+      ;;
+  esac
+}
+
+checkLinux() {
+  ! $ios || fail "only a Mac can make the app for iPhones and iPads"
+  local manager="" install="" missing="" tool
+  if command -v apt-get >/dev/null; then
+    # A new system's list of packages is too old to install from.
+    manager=apt install="sudo apt update && sudo apt install"
+  elif command -v dnf >/dev/null; then
+    manager=dnf install="sudo dnf install"
+  elif command -v pacman >/dev/null; then
+    manager=pacman install="sudo pacman -S --needed"
+  fi
+  if [[ -n $manager ]]; then
+    missing=$(missingPackages "$manager" | tr '\n' ' ')
+    [[ -z $missing ]] ||
+      fail "your system still needs some packages. Install them with this command, then run this again:"$'\n\n'"  $install ${missing% }"$'\n'
+  fi
+  # On other systems SDL says what it misses.
+  for tool in clang++ cmake ninja curl; do
+    command -v "$tool" >/dev/null || fail "install $tool first"
+  done
+  clang++ -std=c++20 -fsyntax-only -x c++ - 2>/dev/null <<<'#include <format>' ||
+    fail "your system's C++ is too old. The game needs one as new as in Ubuntu 24.04 or Debian 13"
+  bringCmake
+}
+
+# Puts CMake's own release into .cache/tools, for this run only, when the
+# system's is too old.
+bringCmake() {
+  local have
+  have=$(cmake --version | sed -n '1s/[^0-9]*\([0-9.]*\).*/\1/p')
+  if [[ $(printf '%s\n' "$CMAKE_NEEDED" "$have" | sort -V | head -1) == "$CMAKE_NEEDED" ]]; then
+    return
+  fi
+  local sum
+  case $(uname -m) in
+    x86_64) sum=0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a ;;
+    aarch64) sum=293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553 ;;
+    *) fail "your CMake $have is too old: the game needs $CMAKE_NEEDED or newer" ;;
+  esac
+  local name
+  name=cmake-$CMAKE_VERSION-linux-$(uname -m)
+  if [[ ! -x .cache/tools/$name/bin/cmake ]]; then
+    echo "== Getting CMake $CMAKE_VERSION: your system's $have is too old"
+    mkdir -p .cache/tools
+    local archive=.cache/tools/$name.tar.gz
+    curl -fsSL --proto '=https' --connect-timeout 20 -o "$archive" \
+      "https://github.com/Kitware/CMake/releases/download/v$CMAKE_VERSION/$name.tar.gz" ||
+      fail "CMake could not be downloaded; run this again later"
+    hasSum "$archive" "$sum" || {
+      rm -f "$archive"
+      fail "the download of CMake is damaged; run this again"
+    }
+    # Into its place only when it is whole.
+    rm -rf .cache/tools/new
+    mkdir .cache/tools/new
+    tar -xzf "$archive" -C .cache/tools/new
+    rm -rf ".cache/tools/$name"
+    mv ".cache/tools/new/$name" .cache/tools
+    rm -rf "$archive" .cache/tools/new
+  fi
+  PATH=$PWD/.cache/tools/$name/bin:$PATH
+}
+
+if [[ $(uname) == Darwin ]]; then
+  checkMac
+else
+  checkLinux
+fi
 [[ -f $installer ]] ||
   fail "put your copy of the game's installer at $installer"
 
 echo "== Building the game"
-cmake --preset release >/dev/null
+cmake --preset "$PRESET" >/dev/null
 targets=(ace_extract)
 $ios || targets+=(acespeeder)
-cmake --build --preset release --target "${targets[@]}"
-readonly EXTRACT=build/release/ace_extract
+cmake --build --preset "$PRESET" --target "${targets[@]}"
+readonly EXTRACT=build/$PRESET/ace_extract
 
 echo "== Taking the game's files out of your installer"
 "$EXTRACT" "$installer" "$DATA"
@@ -139,6 +260,9 @@ addFont() {
 }
 echo "== The font"
 addFont
+if [[ $(uname) == Linux && ! -f $DATA/fonts/AriBlk.TTF ]]; then
+  fail "Linux has no Arial Black of its own: run this again and accept its license"
+fi
 
 # Without any the game has no music, so it is worth another run.
 addBank() {
@@ -152,10 +276,10 @@ addBank() {
     echo "The music plays with this Mac's own sounds."
     return
   fi
-  if ! echo "$BANK_SHA256  $BANK_CACHE" | shasum -a 256 -c - >/dev/null 2>&1; then
+  if ! hasSum "$BANK_CACHE" "$BANK_SHA256"; then
     mkdir -p "$(dirname "$BANK_CACHE")"
     if ! curl -fsSL --proto '=https' --connect-timeout 20 -o "$BANK_CACHE" "$BANK_URL" ||
-      ! echo "$BANK_SHA256  $BANK_CACHE" | shasum -a 256 -c - >/dev/null; then
+      ! hasSum "$BANK_CACHE" "$BANK_SHA256"; then
       rm -f "$BANK_CACHE"
       echo "build: the free sound bank for the music could not be downloaded; run this again later" >&2
       return
@@ -170,11 +294,11 @@ addBank
 # A whole new app that then takes the old one's place: macOS can refuse to
 # start a signed program that was changed where it is.
 makeApp() {
-  local new=$APP.new
+  local new=$RESULT.new
   rm -rf "$new"
   mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
   cp cmake/Info-macOS.plist "$new/Contents/Info.plist"
-  cp build/release/acespeeder "$new/Contents/MacOS/AceSpeeder"
+  cp "build/$PRESET/acespeeder" "$new/Contents/MacOS/AceSpeeder"
   scripts/fill-app.sh "$new/Contents/Resources" macosx
   # Signed last: the signature covers the game's files too.
   local log
@@ -182,9 +306,22 @@ makeApp() {
     echo "$log" >&2
     fail "the app could not be signed"
   fi
-  rm -rf "$APP"
-  mv "$new" "$APP"
+  rm -rf "$RESULT"
+  mv "$new" "$RESULT"
 }
+
+# A folder that can be moved anywhere.
+makeFolder() {
+  local new=$RESULT.new
+  rm -rf "$new"
+  mkdir -p "$new"
+  cp "build/$PRESET/acespeeder" "$new/AceSpeeder"
+  cp -R "$DATA" "$new/data"
+  cp "$ICON" scripts/add-to-menu.sh "$new"
+  rm -rf "$RESULT"
+  mv "$new" "$RESULT"
+}
+
 # The iPhones and iPads that are connected, one a line: its ID and its name.
 connectedDevices() {
   local list log
@@ -282,8 +419,14 @@ if $ios; then
   exit
 fi
 
-echo "== The app"
-makeApp
-
-echo
-echo "Done: $APP. Open it here, or move it to your Applications folder first."
+echo "== The game"
+if [[ $(uname) == Darwin ]]; then
+  makeApp
+  echo
+  echo "Done: $RESULT. Open it here, or move it to your Applications folder first."
+else
+  makeFolder
+  echo
+  echo "Done: $RESULT/AceSpeeder. You can move the folder wherever you like."
+  echo "To have the game in your desktop's list of programs, run add-to-menu.sh in it."
+fi

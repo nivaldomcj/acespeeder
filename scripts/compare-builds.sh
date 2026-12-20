@@ -2,9 +2,9 @@
 # Checks that the simulation gives the same results, down to the last bit, on
 # another processor and another system: plays the same games in this Mac's
 # debug build and in optimized ones: for Intel, which Rosetta runs, for the
-# iPhone simulator and for Windows, which Wine runs if it is there; then it
-# compares their fingerprints. It runs the simulation's tests in the last
-# three as well.
+# iPhone simulator, for Windows, which Wine runs if it is there, and for
+# Linux, in Docker if that is running; then it compares their fingerprints.
+# It runs the simulation's tests in all the optimized ones as well.
 #
 #   scripts/compare-builds.sh
 set -euo pipefail
@@ -33,10 +33,20 @@ if command -v wine >/dev/null; then
 else
   echo "compare-builds: without Wine, Windows is left out"
 fi
+if docker info >/dev/null 2>&1; then
+  others+=(linux)
+else
+  echo "compare-builds: without Docker, Linux is left out"
+fi
 
 for preset in dev "${others[@]}"; do
-  cmake --preset "$preset" >/dev/null
-  cmake --build --preset "$preset" --target ace_game_tests
+  from=()
+  if [[ $preset == linux ]]; then
+    from=(scripts/linux.sh)
+  fi
+  ${from[@]+"${from[@]}"} cmake --preset "$preset" >/dev/null
+  ${from[@]+"${from[@]}"} cmake --build --preset "$preset" \
+    --target ace_game_tests
 done
 
 # Runs a build's tests with these arguments.
@@ -51,6 +61,7 @@ run() {
       # Windows ends its lines in another way.
       scripts/wine.sh build/windows/ace_game_tests.exe "$@" | tr -d '\r'
       ;;
+    linux) scripts/linux.sh build/linux/ace_game_tests "$@" ;;
     *) "build/$build/ace_game_tests" "$@" ;;
   esac
 }

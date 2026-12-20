@@ -8,6 +8,8 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# We have no C++ modules, and looking for them takes a tool of its own.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(ACE_WERROR "Treat compiler warnings as errors" OFF)
@@ -98,6 +100,7 @@ add_library(ace_platform STATIC
   src/platform/SystemFont.cpp
   src/platform/Touches.cpp
   src/platform/TouchLayout.cpp
+  src/platform/WindowIcon.cpp
 )
 target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
@@ -106,6 +109,11 @@ target_link_libraries(ace_platform
 if(WIN32)
   # Says when the screen is locked.
   target_link_libraries(ace_platform PRIVATE wtsapi32)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # The same there.
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(dbus REQUIRED IMPORTED_TARGET dbus-1)
+  target_link_libraries(ace_platform PUBLIC PkgConfig::dbus)
 endif()
 
 # Draws the game's models, courses and effects on the graphics processor.

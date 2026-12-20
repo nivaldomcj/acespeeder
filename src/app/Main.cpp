@@ -25,6 +25,9 @@ namespace {
 }  // namespace
 
 SDL_AppResult SDL_AppInit(void** appState, int /*argc*/, char* /*argv*/[]) {
+  // Linux finds the game's icon and its place in the dock by this name, which
+  // is also the Mac's and the phones'.
+  SDL_SetAppMetadata("AceSpeeder", "0.1", "com.nivaldomcj.acespeeder");
   try {
     *appState = std::make_unique<App>().release();
     return SDL_APP_CONTINUE;
