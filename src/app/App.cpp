@@ -221,9 +221,13 @@ namespace ace::app {
     if (inBackground) {
       return SDL_APP_CONTINUE;
     }
-    if (IsHidden()) {
+    if (screenWatch.TakeLeaving()) {
+      pausesRace = true;
+    }
+    if (IsHidden() || screenWatch.IsLeft()) {
       // macOS gives a window that can't be seen about one picture a second,
-      // so the game would crawl: it waits. The original runs on.
+      // so the game would crawl: it waits. The original runs on. Windows
+      // would let it race on behind a locked screen.
       constexpr std::uint32_t PAUSE_MS = 20;
       wasHidden = true;
       SetSoundPaused(true);

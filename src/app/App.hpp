@@ -14,6 +14,7 @@
 #include "game/Replay.hpp"
 #include "platform/Gamepads.hpp"
 #include "platform/Keyboard.hpp"
+#include "platform/ScreenWatch.hpp"
 #include "platform/Touches.hpp"
 #include "render/Gpu.hpp"
 #include "render/Renderer.hpp"
@@ -100,12 +101,14 @@ namespace ace::app {
     platform::Keyboard keyboard;
     platform::Gamepads gamepads;
     platform::Touches touches;
+    platform::ScreenWatch screenWatch;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;
     // Set while iOS has the app inactive or in the background: no GPU work
     // is allowed then, and that time is not game time.
     bool inBackground = false;
-    // Set when it comes back from there in a race, which is then paused.
+    // Set when the player comes back from there, or to a screen that was
+    // locked or asleep, in a race: it is then in its pause.
     bool pausesRace = false;
     bool isAwake = true;
     // Whether the last way out of the menu was the player's choice.

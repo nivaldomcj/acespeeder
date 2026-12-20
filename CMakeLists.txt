@@ -94,6 +94,7 @@ add_library(ace_platform STATIC
   src/platform/Gamepads.cpp
   src/platform/Keyboard.cpp
   src/platform/SavePlace.cpp
+  src/platform/ScreenWatch.cpp
   src/platform/SystemFont.cpp
   src/platform/Touches.cpp
   src/platform/TouchLayout.cpp
@@ -102,6 +103,10 @@ target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
   PRIVATE ace_options
 )
+if(WIN32)
+  # Says when the screen is locked.
+  target_link_libraries(ace_platform PRIVATE wtsapi32)
+endif()
 
 # Draws the game's models, courses and effects on the graphics processor.
 add_library(ace_render STATIC
@@ -361,6 +366,7 @@ if(ACE_TESTS)
       tests/DifferencesTest.cpp
       tests/platform/GamepadsTest.cpp
       tests/platform/KeyboardTest.cpp
+      tests/platform/ScreenWatchTest.cpp
       tests/platform/TouchesTest.cpp
       tests/platform/TouchLayoutTest.cpp
       tests/render/CourseMeshTest.cpp
