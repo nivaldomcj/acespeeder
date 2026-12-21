@@ -390,6 +390,7 @@ if(ACE_TESTS)
     tests/game/ScreenReferenceTest.cpp
     tests/game/SoundReferenceTest.cpp
     tests/game/SoundsTest.cpp
+    tests/game/SparkReferenceTest.cpp
     tests/game/StageTest.cpp
     tests/game/WallsTest.cpp
     tests/game/ZonesTest.cpp

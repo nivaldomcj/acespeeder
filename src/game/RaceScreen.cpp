@@ -544,8 +544,8 @@ namespace ace::game {
       // only make them lean, and a bit of difference in how they go.
       const CarEvents events = cars.at(car).Advance(course, input);
       if (car == 0) {
-        sounds.Start(course, cars.front().State(), events);
-        ThrowSparks(course, events.hit);
+        sounds.Start(events);
+        ThrowSparks(events);
       }
       looks.at(car).Advance(course, cars.at(car), clockTicks);
     }
@@ -563,22 +563,11 @@ namespace ace::game {
     }
   }
 
-  void RaceScreen::ThrowSparks(const Course& course, WallHit hit) {
+  void RaceScreen::ThrowSparks(const CarEvents& events) {
     constexpr int COUNT = 4;
-    constexpr float HEIGHT = 10.0f;
-    if (hit == WallHit::NONE) {
-      return;
+    if (events.hit != WallHit::NONE) {
+      sparks.Throw(events.sparksFrom, COUNT, chance);
     }
-    const CarState& player = cars.front().State();
-    const auto direction = TowardsWall(course, player, hit);
-    if (!direction) {
-      sparks.Throw({.y = HEIGHT, .z = -5.0f}, COUNT, chance);
-      return;
-    }
-    const math::Vector3 wall = ToLocal(*direction, player.pose.orientation);
-    sparks.Throw(
-        {.x = wall.x * 20.0f, .y = HEIGHT, .z = wall.z * 10.0f - 15.0f}, COUNT,
-        chance);
   }
 
   void RaceScreen::ThrowSparks(const game::Bump& bump) {

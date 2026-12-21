@@ -56,8 +56,7 @@ namespace ace::game {
       crashPan = pan;
     }
     // What happened to the player's machine on the road in this tick.
-    void Start(const Course& course, const CarState& car,
-               const CarEvents& events);
+    void Start(const CarEvents& events);
     void LoopEngine(const CarState& car);
     void LoopPowerWarning() {
       isLowOnPower = true;
@@ -88,8 +87,9 @@ namespace ace::game {
     bool isLowOnPower = false;
   };
 
-  // The pan of a crash against something in that direction from the player's
-  // machine, whose orientation this is. It need not be one unit long.
+  // The pan of a bump's crash against another machine in that direction from
+  // the player's machine, whose orientation this is. It need not be one unit
+  // long.
   int PanTowards(const math::Vector3& direction,
                  const math::Orientation& machine);
 

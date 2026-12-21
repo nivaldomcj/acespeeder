@@ -4,7 +4,6 @@
 #include "game/Course.hpp"
 
 #include <cstdint>
-#include <optional>
 
 namespace ace::game {
 
@@ -37,10 +36,19 @@ namespace ace::game {
   WallHit KeepOffWalls(const Course& course, const RoadSides& sides,
                        CarState& car);
 
-  // The way from a car to the wall it has hit, in the world and one unit
-  // long. None for the ceiling, and from outside the road.
-  std::optional<math::Vector3> TowardsWall(const Course& course,
-                                           const CarState& car, WallHit hit);
+  // Where the sparks of a hit start, in the car's own directions; at a wall
+  // its x sets the crash's pan too. Taken right after the hit, while the
+  // car's position is still the last tick's: at a wall the original aims
+  // from there at the road's own edge on that side, so mostly along the way
+  // the car went. Original: 0x405995, 0x405c2e, 0x4064c3 and 0x40675c, in
+  // the car's update; (0, 10, -5) for the ceiling and from outside the road.
+  math::Vector3 SparksFrom(const Course& course, const CarState& car,
+                           WallHit hit);
+
+  // A wall's part of that, from the way to the road's edge in the car's own
+  // directions. The original divides the length ahead by one that already
+  // holds the side's new value. Original: 0x405a21.
+  math::Vector3 WallSparksFrom(const math::Vector3& toEdge);
 
   // Works out whether a car is between the walls, has a road below it and
   // is still on the course. sides may be those of the segment it just left:

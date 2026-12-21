@@ -122,7 +122,7 @@ namespace ace::game {
                                 .left = controls.IsHeld(Control::LEFT),
                                 .right = controls.IsHeld(Control::RIGHT),
                             });
-    sounds.Start(course, car.State(), events);
+    sounds.Start(events);
     playersCamera.Advance(course, car.State(), controls, partTicks);
     math::Pose place = playersCamera.Place();
     place.orientation = Swaying(place.orientation, swayTicks, HAND);

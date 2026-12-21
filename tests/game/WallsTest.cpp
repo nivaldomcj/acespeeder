@@ -15,6 +15,7 @@ using ace::game::Course;
 using ace::game::FULL_POWER;
 using ace::game::RoadKind;
 using ace::game::WallHit;
+using ace::math::Vector3;
 using ace::tests::StraightCourse;
 using Catch::Matchers::WithinAbs;
 
@@ -68,6 +69,68 @@ TEST_CASE("a side wall throws the car back and costs speed and power") {
   CHECK_THAT(state.thrust, WithinAbs(1.92f * 0.97f, 1e-5f));
   CHECK_THAT(state.power, WithinAbs(99.4f, 1e-4f));
   CHECK(state.hitAge == 1);
+}
+
+TEST_CASE(
+    "a wall's sparks start towards the road's edge, from where the "
+    "car was") {
+  using ace::game::SparksFrom;
+  const Course course = StraightCourse();
+  const auto [side, hit] = GENERATE(std::pair{-1.0f, WallHit::LEFT},
+                                    std::pair{1.0f, WallHit::RIGHT});
+  CAPTURE(side);
+  // At the wall, but its position is still the last tick's, in the road's
+  // middle: the edge is straight to the side.
+  CarState car = At(course, 0.5f + side * 0.4f, 20.0f);
+  CHECK(SparksFrom(course, car, hit) ==
+        Vector3{.x = side * 20.0f, .y = 10.0f, .z = -15.0f});
+  // A tick before, it was as far back as the edge is to the side.
+  car.pose.position.z -= WIDTH / 2.0f;
+  const Vector3 from = SparksFrom(course, car, hit);
+  CHECK_THAT(from.x, WithinAbs(side * 14.142136f, 1e-5f));
+  CHECK(from.y == 10.0f);
+  // 1,500 / sqrt(14.14^2 + 150^2) ahead of 15 back, not 10 / sqrt(2).
+  CHECK_THAT(from.z, WithinAbs(9.955848f - 15.0f, 1e-5f));
+}
+
+TEST_CASE("a wall hit as the car crosses the start line sparks across it") {
+  using ace::game::SparksFrom;
+  // Three segments to drive and one that closes the loop. The car has not
+  // gone over into the next segment yet when it hits the wall.
+  const Course course = StraightCourse();
+  const auto across = [&](int segment, float along, int next, float there) {
+    CarState car = At(course, 0.1f, 20.0f);
+    car.place.segment = segment;
+    car.place.along = along;
+    CarState over = car;
+    over.place.segment = next;
+    over.place.along = there;
+    return std::pair{SparksFrom(course, car, WallHit::LEFT),
+                     SparksFrom(course, over, WallHit::LEFT)};
+  };
+  const auto [back, last] = across(0, -0.25f, 2, 0.75f);
+  CHECK(back == last);
+  const auto [on, first] = across(2, 1.25f, 0, 0.25f);
+  CHECK(on == first);
+}
+
+TEST_CASE("a wall's sparks divide ahead by a length that has the side in it") {
+  using ace::game::WallSparksFrom;
+  const Vector3 from = WallSparksFrom({.x = 3.0f, .y = 7.0f, .z = 4.0f});
+  CHECK(from.x == 12.0f);
+  CHECK(from.y == 10.0f);
+  // 40 / sqrt(12^2 + 4^2) - 15, where 40 / 5 - 15 would be -7.
+  CHECK_THAT(from.z, WithinAbs(3.1622777f - 15.0f, 1e-6f));
+  // Straight up there is no side to the original either.
+  CHECK(WallSparksFrom({.y = 1.0f}) == Vector3{.y = 10.0f, .z = -15.0f});
+}
+
+TEST_CASE("sparks start in one place at the ceiling and from outside") {
+  const Course course = StraightCourse();
+  const CarState car = At(course, 0.5f, 20.0f);
+  const Vector3 elsewhere{.y = 10.0f, .z = -5.0f};
+  CHECK(ace::game::SparksFrom(course, car, WallHit::CEILING) == elsewhere);
+  CHECK(ace::game::SparksFrom(course, car, WallHit::OUTSIDE) == elsewhere);
 }
 
 TEST_CASE("a car above the wall flies over it") {

@@ -210,7 +210,7 @@ TEST_CASE("a car that falls off explodes as it reaches the ground") {
   CHECK(Until(race, Sound::EXPLOSION, 50) == 50);
 }
 
-TEST_CASE("a crash sounds on the side of what was hit") {
+TEST_CASE("a bump's crash sounds on the side of the other machine") {
   using ace::game::PanTowards;
   // Turned a quarter to the right: what lies towards z is to its left.
   const ace::math::Orientation turned = ace::math::AroundY(1.5707964f);
@@ -219,31 +219,45 @@ TEST_CASE("a crash sounds on the side of what was hit") {
   CHECK(std::abs(PanTowards({.z = 1.0f}, {})) < 10);
   CHECK(PanTowards({.z = 1.0f}, turned) < -3000);
   CHECK(PanTowards({.y = 1.0f}, {}) == 0);
+}
 
-  Race race(ace::tests::RingCourse());
+TEST_CASE("a wall's crash sounds from where its sparks start") {
+  const Course course = ace::tests::RingCourse();
+  Race race(course);
   race.FlyBy();
-  CHECK(Until(race, Sound::CRASH, 400, {Control::BUTTON, Control::LEFT}) < 400);
-  CHECK(race.Screen().Sounds().CrashPan() < -1000);
+  // Into the left wall. The same tick, run on a copy of the car, says where
+  // the sparks start: steering into it, that is even on the right, as in the
+  // original (WallsTest).
+  ace::game::CarEvents hit;
+  for (int tick = 0; !race.Screen().Sounds().Starts(Sound::CRASH); ++tick) {
+    REQUIRE(tick < 400);
+    ace::game::Car copy = race.Screen().PlayersCar();
+    hit = copy.Advance(course, {.button = true, .left = true});
+    race.Tick({Control::BUTTON, Control::LEFT});
+  }
+  CHECK(hit.hit == ace::game::WallHit::LEFT);
+  CHECK(race.Screen().Sounds().CrashPan() ==
+        static_cast<int>(hit.sparksFrom.x * 450.0));
 }
 
 TEST_CASE("only the road's own walls and ceiling sound when they are hit") {
   using ace::game::CarEvents;
   using ace::game::WallHit;
-  const Course course = ace::tests::StraightCourse();
-  const ace::game::CarState car;
-  const auto after = [&](WallHit hit) {
+  const auto after = [](WallHit hit, float side) {
     TickSounds sounds;
-    sounds.Start(course, car, CarEvents{.hit = hit});
+    sounds.Start(CarEvents{.hit = hit, .sparksFrom = {.x = side, .y = 10.0f}});
     return sounds;
   };
-  CHECK(after(WallHit::LEFT).Starts(Sound::CRASH));
-  CHECK(after(WallHit::LEFT).CrashPan() < -1000);
-  CHECK(after(WallHit::RIGHT).CrashPan() > 1000);
-  CHECK(after(WallHit::CEILING).Starts(Sound::CRASH));
-  CHECK(after(WallHit::CEILING).CrashPan() == 0);
+  CHECK(after(WallHit::LEFT, -7.0f).Starts(Sound::CRASH));
+  // Panned from where the sparks start: 450 for each unit to the side, cut
+  // towards the middle.
+  CHECK(after(WallHit::LEFT, -6.999f).CrashPan() == -3149);
+  CHECK(after(WallHit::RIGHT, 20.0f).CrashPan() == 9000);
+  CHECK(after(WallHit::CEILING, 0.0f).Starts(Sound::CRASH));
+  CHECK(after(WallHit::CEILING, 0.0f).CrashPan() == 0);
   // From outside there are only sparks.
-  CHECK(after(WallHit::OUTSIDE) == TickSounds{});
-  CHECK(after(WallHit::NONE) == TickSounds{});
+  CHECK(after(WallHit::OUTSIDE, 0.0f) == TickSounds{});
+  CHECK(after(WallHit::NONE, 0.0f) == TickSounds{});
 }
 
 TEST_CASE("the results' question clicks") {

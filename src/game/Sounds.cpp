@@ -1,21 +1,20 @@
 #include "game/Sounds.hpp"
 
-#include "game/Walls.hpp"
-
 #include <cmath>
 
 namespace ace::game {
 
   // Original: in Car_Update, 0x404b80.
-  void TickSounds::Start(const Course& course, const CarState& car,
-                         const CarEvents& events) {
+  void TickSounds::Start(const CarEvents& events) {
+    // From where the sparks start, as far as a pan goes at 20 to the side.
+    // The ceiling's start in the middle. Original: 0x405a82.
+    constexpr double PAN = 450.0;
     if (events.isInZone) {
       Start(Sound::ZONE);
     }
-    if (const auto wall = TowardsWall(course, car, events.hit)) {
-      StartCrash(PanTowards(*wall, car.pose.orientation));
-    } else if (events.hit == WallHit::CEILING) {
-      StartCrash(0);
+    if (events.hit == WallHit::LEFT || events.hit == WallHit::RIGHT ||
+        events.hit == WallHit::CEILING) {
+      StartCrash(static_cast<int>(events.sparksFrom.x * PAN));
     }
     if (events.hasFinishedLap) {
       Start(Sound::LAP);
@@ -36,10 +35,9 @@ namespace ace::game {
     };
   }
 
-  // Original: 0x405a1c. It looks from where the machine was a tick before, so
-  // this is what its walls come to on average, of at most 9,000. Its bumps use
-  // the world's axes instead, the wrong way round and farther than a pan can
-  // go (0x407191).
+  // As far to the side as the original's wall crashes go on average, of at
+  // most 9,000. The original's own bumps use the world's axes, the wrong way
+  // round and farther than a pan can go (0x407191).
   int PanTowards(const math::Vector3& direction,
                  const math::Orientation& machine) {
     constexpr double FARTHEST = 3'200.0;

@@ -2,29 +2,16 @@
 // code ran in an emulator (analysis/phase2/tracer/sounds.py writes the file
 // and says how).
 #include "OriginalCars.hpp"
-#include "PlayerCourses.hpp"
-#include "PlayerFiles.hpp"
-#include "assets/ReplayFile.hpp"
-#include "assets/ReplayFolders.hpp"
-#include "game/Controls.hpp"
+#include "ShippedRaces.hpp"
 #include "game/RaceScreen.hpp"
-#include "game/RaceSetup.hpp"
 #include "game/Sounds.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <string>
-#include <vector>
 
-using ace::game::Course;
-using ace::game::CourseNumber;
-using ace::game::RaceMode;
 using ace::game::RaceScreen;
-using ace::game::Replay;
 using ace::game::Sound;
 using ace::game::TickSounds;
 using Phase = ace::game::RaceScreen::Phase;
@@ -60,9 +47,6 @@ namespace {
   struct Count {
     int ticks = 0;
     int crashes = 0;
-    int otherSides = 0;
-    double ourPans = 0.0;
-    double theirPans = 0.0;
     int bumps = 0;
     int zones = 0;
     int laps = 0;
@@ -84,14 +68,10 @@ namespace {
     REQUIRE(static_cast<int>(race.Bumps().size()) == theirs.bumps);
     REQUIRE(ours.Starts(Sound::CRASH) ==
             (theirs.Starts(Sound::CRASH) || theirs.bumps > 0));
+    // A bump's pan comes after the wall's.
     if (theirs.wallPan != Heard::NO_PAN && theirs.bumps == 0) {
-      // Theirs is measured from where the machine was a tick before: how far
-      // it goes to the side depends on the speed, and a few times it is the
-      // wrong one.
-      count.otherSides += (ours.CrashPan() > 0) == (theirs.wallPan > 0) ? 0 : 1;
+      REQUIRE(ours.CrashPan() == theirs.wallPan);
       ++count.crashes;
-      count.ourPans += std::abs(ours.CrashPan());
-      count.theirPans += std::abs(theirs.wallPan);
     }
     // On a ramp's flight theirs stays as it was.
     if (race.CurrentPhase() == Phase::RACE && theirs.engine.rate != 0) {
@@ -115,42 +95,14 @@ namespace {
 
 TEST_CASE("the player's machine sounds as the original's through whole races") {
   ace::tests::OriginalFile file("sounds.bin");
-  const std::vector<Course> courses = ace::tests::PlayerCourses();
-  const auto replays = ace::tests::GameFiles(".dat");
   Count count;
-  int races = 0;
-  for (; !file.IsAtEnd(); ++races) {
-    const int index = file.Int();
-    const int flyBy = file.Int();
-    const int racing = file.Int();
-    const int results = file.Int();
-    const CourseNumber number = CourseNumber::At(index);
-    const std::string name = ace::assets::ReplayFolders::NameOf(number);
-    const auto& bytes = replays.at(name);
-    const Replay replay =
-        ace::assets::ReadReplay(std::string(bytes.begin(), bytes.end()), name);
-    const Course& course = courses.at(static_cast<std::size_t>(index));
-    RaceScreen race(course,
-                    {
-                        .mode = RaceMode::REPLAY,
-                        .course = number,
-                        .machine = replay.machine,
-                    },
-                    1, replay);
-    const ace::game::Controls nothing;
-    for (int tick = 0; tick < flyBy + racing + results; ++tick) {
-      CAPTURE(index, tick, flyBy, racing);
-      static_cast<void>(race.Advance(course, nothing));
-      Compare(race, ReadTick(file), count);
-    }
-    CHECK(race.CurrentPhase() == Phase::RESULTS);
-  }
+  const int races = ace::tests::PlayShippedRaces(
+      file, [&count](const RaceScreen& race, ace::tests::OriginalFile& ticks) {
+        Compare(race, ReadTick(ticks), count);
+      });
   CHECK(races == ace::game::COURSES);
   // All of them were heard.
   CHECK(count.crashes > 500);
-  CAPTURE(count.ourPans, count.theirPans);
-  CHECK(count.otherSides < count.crashes / 20);
-  CHECK(std::abs(count.ourPans / count.theirPans - 1.0) < 0.1);
   CHECK(count.bumps > 50);
   CHECK(count.zones > 1000);
   CHECK(count.laps >= races);

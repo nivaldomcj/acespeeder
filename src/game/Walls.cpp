@@ -169,13 +169,52 @@ namespace ace::game {
     return hit;
   }
 
-  std::optional<math::Vector3> TowardsWall(const Course& course,
-                                           const CarState& car, WallHit hit) {
+  math::Vector3 SparksFrom(const Course& course, const CarState& car,
+                           WallHit hit) {
+    constexpr math::Vector3 ELSEWHERE{.y = 10.0f, .z = -5.0f};
     if (hit != WallHit::LEFT && hit != WallHit::RIGHT) {
-      return std::nullopt;
+      return ELSEWHERE;
     }
-    const float side = hit == WallHit::RIGHT ? 1.0f : -1.0f;
-    return side * PoseOnRoad(course, car.place).orientation.right;
+    const auto& [segment, along, lane, across, height] = car.place;
+    const auto edge =
+        static_cast<float>(hit == WallHit::LEFT ? ROAD_LANE : ROAD_LANE + 1);
+    // The car has not gone over into the next segment yet, so it can be past
+    // the course's last one or before its first: over the start line, as
+    // ChangeSegment will take it. The original reads outside its course
+    // there. The last segment only closes the loop.
+    const auto segments = static_cast<float>(course.segments.size() - 1);
+    auto position = static_cast<float>(double{along} + segment);
+    if (position < 0.0f) {
+      position += segments;
+    }
+    if (position >= segments) {
+      position -= segments;
+    }
+    const RoadPlace aim = PlaceOnRoad(position, edge, height);
+    const math::Vector3 toEdge =
+        PositionInWorld(course, aim) - car.pose.position;
+    return WallSparksFrom(ToLocal(toEdge, car.pose.orientation));
+  }
+
+  math::Vector3 WallSparksFrom(const math::Vector3& toEdge) {
+    constexpr double SIDE = 20.0;
+    constexpr double AHEAD = 10.0;
+    constexpr double BACK = 15.0;
+    constexpr float HEIGHT = 10.0f;
+    const double x = toEdge.x;
+    const double z = toEdge.z;
+    // Straight up or down, which the original divides by nothing.
+    if (x == 0.0 && z == 0.0) {
+      return {.y = HEIGHT, .z = static_cast<float>(-BACK)};
+    }
+    const auto side = static_cast<float>(x * SIDE / std::sqrt(x * x + z * z));
+    const auto ahead =
+        static_cast<float>(z * AHEAD / std::sqrt(double{side} * side + z * z));
+    return {
+        .x = side,
+        .y = HEIGHT,
+        .z = static_cast<float>(ahead - BACK),
+    };
   }
 
   void FindRoad(const Course& course, const RoadSides& sides, CarState& car) {

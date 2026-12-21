@@ -194,6 +194,9 @@ namespace ace::game {
 
     const RoadSides sides = SidesAt(course, state.place);
     events.hit = KeepOffWalls(course, sides, state);
+    if (events.hit != WallHit::NONE) {
+      events.sparksFrom = SparksFrom(course, state, events.hit);
+    }
     const int laps = ChangeSegment(course, state.place);
     events.hasFinishedLap = laps > 0 && state.lap > 0;
     state.lap = std::max(state.lap + laps, 0);

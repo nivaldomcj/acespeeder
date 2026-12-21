@@ -548,14 +548,22 @@ TEST_CASE("sparks fly where the player's machine hits something") {
   Race race(course);
   race.FlyBy();
   REQUIRE(race.Screen().SparksOff().Flying().empty());
-  // Into the left wall.
+  // Into the left wall. The same tick, run on a copy of the car, says where
+  // it hit: at a wall the sparks may even start on the other side, as the
+  // original's do (WallsTest).
+  ace::game::CarEvents hit;
   for (int tick = 0; race.Screen().SparksOff().Flying().empty(); ++tick) {
     REQUIRE(tick < 300);
+    ace::game::Car copy = race.Screen().PlayersCar();
+    hit = copy.Advance(course, {.button = true, .left = true});
     race.Tick({Control::BUTTON, Control::LEFT});
   }
+  CHECK(hit.hit == ace::game::WallHit::LEFT);
   const auto& sparks = race.Screen().SparksOff().Flying();
-  CHECK(sparks.size() % 4 == 0);
-  CHECK(sparks.front().before.x < 0.0f);
+  CHECK(sparks.size() == 4);
+  for (const ace::game::Particle& spark : sparks) {
+    CHECK(spark.before == hit.sparksFrom);
+  }
   CHECK(!race.Screen().RingAround(1.0f).has_value());
   CHECK(race.Screen().SmokeOver().Puffs().empty());
 }

@@ -239,9 +239,9 @@ namespace ace::game {
     void AdvanceCars(const Course& course, const CarInput& input);
     // The others that bump into the player's car.
     void BumpPlayer(const Course& course);
-    // Where the player's car hit a wall or another car: towards that, in the
-    // car's own directions.
-    void ThrowSparks(const Course& course, WallHit hit);
+    // Sparks where the player's car hit something: at a wall where the car
+    // worked out, at another car towards it, in the car's own directions.
+    void ThrowSparks(const CarEvents& events);
     void ThrowSparks(const game::Bump& bump);
     // Warns of little power and of little time.
     void Warn(const Course& course);

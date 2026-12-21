@@ -28,6 +28,9 @@ namespace ace::game {
   // What happened to a car in one tick, for sounds and sparks.
   struct CarEvents {
     WallHit hit = WallHit::NONE;
+    // Where the hit's sparks start, in the car's own directions, if it hit
+    // something.
+    math::Vector3 sparksFrom;
     bool isInZone = false;
     bool hasLanded = false;
     // Not when it passes the start for the first time.
