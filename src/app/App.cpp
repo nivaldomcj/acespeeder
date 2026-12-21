@@ -11,6 +11,7 @@
 #include "platform/DataPlace.hpp"
 #include "platform/Device.hpp"
 #include "platform/SavePlace.hpp"
+#include "platform/ScreenGpu.hpp"
 #include "platform/WindowIcon.hpp"
 
 #include <algorithm>
@@ -49,7 +50,9 @@ namespace ace::app {
       if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
         SDL_Log("No gamepads: %s", SDL_GetError());
       }
-      return {};
+      // The window opens on the main screen: drawn by what drives it.
+      return render::Gpu(platform::PrefersLowPower(
+          platform::GpuChoiceFor(SDL_GetPrimaryDisplay())));
     }
 
     render::GpuWindow OpenWindow(const render::Gpu& gpu,
@@ -219,7 +222,9 @@ namespace ace::app {
         startMessage(std::in_place, gpu, data.Path(), texts),
         touchButtons(gpu),
         touches(ScreenPictures::ASPECT, platform::IS_PHONE) {
-    SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
+    SDL_Log("GPU driver: %s, on %s", SDL_GetGPUDeviceDriver(gpu.Device()),
+            SDL_GetStringProperty(SDL_GetGPUDeviceProperties(gpu.Device()),
+                                  SDL_PROP_GPU_DEVICE_NAME_STRING, "?"));
     platform::ShowIcon(window.Handle());
     if (isFullscreen) {
       SDL_HideCursor();

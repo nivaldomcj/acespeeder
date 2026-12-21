@@ -20,8 +20,10 @@ namespace ace::render {
   // The connection to the graphics processor. SDL's video must be running.
   class Gpu {
   public:
-    // Throws RenderError when there is no graphics system we can use.
-    Gpu();
+    // prefersLowPower: asks for the low-power graphics processor where a
+    // computer has two. Throws RenderError when there is no graphics system
+    // we can use.
+    explicit Gpu(bool prefersLowPower = false);
 
     [[nodiscard]] SDL_GPUDevice* Device() const;
 

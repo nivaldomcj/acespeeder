@@ -98,6 +98,7 @@ add_library(ace_platform STATIC
   src/platform/Gamepads.cpp
   src/platform/Keyboard.cpp
   src/platform/SavePlace.cpp
+  src/platform/ScreenGpu.cpp
   src/platform/ScreenWatch.cpp
   src/platform/SystemFont.cpp
   src/platform/Touches.cpp
@@ -109,8 +110,8 @@ target_link_libraries(ace_platform
   PRIVATE ace_assets ace_options
 )
 if(WIN32)
-  # Says when the screen is locked.
-  target_link_libraries(ace_platform PRIVATE wtsapi32)
+  # Says when the screen is locked; and which graphics processor drives it.
+  target_link_libraries(ace_platform PRIVATE wtsapi32 dxgi)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # The same there.
   find_package(PkgConfig REQUIRED)
@@ -432,6 +433,7 @@ if(ACE_TESTS)
       tests/DifferencesTest.cpp
       tests/platform/GamepadsTest.cpp
       tests/platform/KeyboardTest.cpp
+      tests/platform/ScreenGpuTest.cpp
       tests/platform/ScreenWatchTest.cpp
       tests/platform/TouchesTest.cpp
       tests/platform/TouchLayoutTest.cpp
