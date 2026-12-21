@@ -18,7 +18,7 @@ The repository is private and stays free of copyrighted material anyway.
 ## Work
 
 - `TODO.md` is the only board. Steps carry ladder numbers (4.2, 4.2.1), one line each, never renumbered; a dropped step stays on the board marked "dropped" and its number is not reused.
-- A task is one board line: it fits one session and ends in one result that can be seen or tested. Split a bigger task into numbered steps before starting it.
+- A task is one board line: it fits one session and ends in one result that can be seen or tested. Before it starts, it is split into numbered steps under its line, the last of them its close (the `workon` skill).
 - The maintainer names the next task (or says "next"). Never start one unasked.
 - A task is done when `scripts/check.sh` passes, the new behaviour has tests, the `review` skill (`/port:review`) has reviewed the diff and its confirmed findings are fixed, or closed where the maintainer decided so, `TODO.md` holds the result and the next step, and the docs changed only if a lasting fact changed.
 - One branch per task (`task/<number>-<slug>`), squash-merged into `main` as one commit. An agent commits, merges and pushes only when the maintainer says so.
@@ -40,6 +40,7 @@ The repository is private and stays free of copyrighted material anyway.
 
 The procedures come from a skill kit, the private repository `nivaldomcj/game-port-kit`, shared by several ports: Claude Code has it as the plugin `port` (`/port:<skill>`, named in `.claude/settings.json`), other agents read its `SKILL.md` files in a clone of it when a task matches. The kit holds the method; this project's commands, folders and files for each skill are in `docs/dev.md`, "For the shared skills". A lesson that holds for every port goes into the kit, one that holds here goes into that section.
 
+- `workon`: one task of the board from its number to a change ready for the maintainer to try (`/port:workon <number>`): split into steps first if it has none (`--split` only splits), each step by the skill that fits, then the full check and the review.
 - `port-function`: port one function of the original: decompile it with REA, rewrite it as clean C++20, test it.
 - `feel-check`: compare how the port plays with the original, on the measured feel list.
 - `gpu-shaders`: write or change a shader or a pipeline for SDL3's GPU API.
