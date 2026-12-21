@@ -97,8 +97,7 @@ END
 # from it, as far as they are there: in an archive, without a Mac's own.
 packFiles() {
   local file files=()
-  for file in originals analysis/phase2 analysis/text-calls.tsv \
-    captures/phase2; do
+  for file in originals analysis/phase2 analysis/text-calls.tsv; do
     [[ ! -e $root/$file ]] || files+=("$file")
   done
   # Without any it is an empty archive.

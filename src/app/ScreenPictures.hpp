@@ -42,7 +42,7 @@ namespace ace::app {
     // last. scale: how many of the real screen's pixels make one of the
     // original's, for sharp words.
     [[nodiscard]] render::Scene Draw(const game::Game& game, float part,
-                                     float scale = 1.0f);
+                                     render::PixelScale scale = {});
 
   private:
     [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part) const;

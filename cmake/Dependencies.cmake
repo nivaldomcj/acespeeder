@@ -47,6 +47,63 @@ file(DOWNLOAD
 add_library(stb_truetype INTERFACE)
 target_include_directories(stb_truetype SYSTEM INTERFACE ${ACE_STB_FOLDER})
 
+# Fonts the program carries, each as the table of its bytes in
+# build/<preset>/fonts/<name>.inc. A table is written again only when it
+# changes, so nothing is compiled again for it.
+set(ACE_FONTS ${CMAKE_BINARY_DIR}/fonts)
+function(ace_carry_font file name table)
+  file(READ "${file}" bytes HEX)
+  string(REGEX REPLACE "(..)" "0x\\1," bytes "${bytes}")
+  # Sixteen to a line.
+  string(REPEAT "0x..," 16 line)
+  string(REGEX REPLACE "(${line})" "\n    \\1" bytes "${bytes}")
+  get_filename_component(source "${file}" NAME)
+  file(CONFIGURE OUTPUT ${ACE_FONTS}/${name}.inc @ONLY CONTENT
+"// Made by cmake/Dependencies.cmake from ${source}. Do not edit.
+constexpr auto ${table} = std::to_array<std::uint8_t>({${bytes}
+});
+")
+endfunction()
+
+# The letters of the start message: VileR's Px437 IBM VGA 8x16, from his
+# Ultimate Oldschool PC Font Pack 2.2 (int10h.org), under CC BY-SA 4.0, as
+# it is.
+set(ACE_VGA_PACK
+  ${CMAKE_SOURCE_DIR}/.cache/downloads/oldschool_pc_font_pack_v2.2_win.zip
+)
+file(DOWNLOAD
+  https://int10h.org/oldschool-pc-fonts/download/oldschool_pc_font_pack_v2.2_win.zip
+  ${ACE_VGA_PACK}
+  EXPECTED_HASH SHA256=ec0aad90d3eed2d468009bd0b9baa89f8ff5e68c3d1346db7de8528ec2fa2933
+)
+set(ACE_VGA_FONT "ttf - Px (pixel outline)/Px437_IBM_VGA_8x16.ttf")
+set(ACE_VGA_FOLDER ${CMAKE_BINARY_DIR}/vga-font)
+file(ARCHIVE_EXTRACT INPUT ${ACE_VGA_PACK} DESTINATION ${ACE_VGA_FOLDER}
+  PATTERNS ${ACE_VGA_FONT}
+)
+file(SHA256 "${ACE_VGA_FOLDER}/${ACE_VGA_FONT}" ACE_VGA_SHA256)
+if(NOT ACE_VGA_SHA256 STREQUAL
+    56ccd98628e0539e4d8086d3ff4ecd6dbf513635558ceef0692e4277169ec2cc)
+  message(FATAL_ERROR "${ACE_VGA_PACK} holds another ${ACE_VGA_FONT}")
+endif()
+ace_carry_font("${ACE_VGA_FOLDER}/${ACE_VGA_FONT}" VgaFont VGA_FONT)
+
+# The game's words: Tektur SemiBold, by Adam Jagosz, under the SIL Open Font
+# License 1.1, as it is in his repository on 2025-09-28.
+set(ACE_TEKTUR_COMMIT aa45c4b0c85d971d9df103337e37d6ed47b6f3d0)
+set(ACE_TEKTUR
+  ${CMAKE_SOURCE_DIR}/.cache/downloads/tektur-${ACE_TEKTUR_COMMIT}/Tektur-SBold.ttf
+)
+file(DOWNLOAD
+  https://raw.githubusercontent.com/hyvyys/Tektur/${ACE_TEKTUR_COMMIT}/fonts/ttf/Tektur-SBold.ttf
+  ${ACE_TEKTUR}
+  EXPECTED_HASH SHA256=dd77016d958442e477e7fdbbf0be7faaebb8e87b2fd0cda16ec8534418be7f89
+)
+ace_carry_font(${ACE_TEKTUR} TekturFont TEKTUR_FONT)
+
+add_library(carried_fonts INTERFACE)
+target_include_directories(carried_fonts SYSTEM INTERFACE ${ACE_FONTS})
+
 # Plays the music from a sound bank. Only the synthesizer itself: no sound
 # devices, no files but the bank, and neither its tests nor its manual. gcem
 # is the one thing it is built with.

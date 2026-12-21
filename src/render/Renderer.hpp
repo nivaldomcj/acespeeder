@@ -52,6 +52,9 @@ namespace ace::render {
   Area AreaOf(std::optional<float> aspect, std::uint32_t width,
               std::uint32_t height);
 
+  // The pixels of a unit where flat pictures go into that area.
+  PixelScale PixelScaleOf(const Area& area);
+
   // Draws scenes, into a window or into a picture in memory.
   class Renderer {
   public:

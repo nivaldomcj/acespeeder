@@ -65,8 +65,13 @@ TEST_CASE("a folder with other files in it is left alone") {
   const TemporaryFolder temporary("others");
   const std::filesystem::path other = temporary.Path() / "letter.txt";
   WriteFile(other, std::string_view("dear"));
+  // A folder of fonts of the player's own, too.
+  const std::filesystem::path font = temporary.Path() / "fonts" / "mine.ttf";
+  std::filesystem::create_directory(font.parent_path());
+  WriteFile(font, std::string_view("a font"));
   CHECK_THROWS_AS(DataFolder::Begin(temporary.Path()), DataError);
   CHECK(ReadTextFile(other) == "dear");
+  CHECK(ReadTextFile(font) == "a font");
   CHECK_FALSE(std::filesystem::exists(temporary.Path() / "manifest.txt"));
 }
 
@@ -77,4 +82,15 @@ TEST_CASE("a file that cannot be read is an error, not an empty file") {
   CHECK(ReadTextFile(empty).empty());
   CHECK_THROWS_AS(ReadTextFile(temporary.Path() / "missing"), DataError);
   CHECK_THROWS_AS(ReadTextFile(temporary.Path()), DataError);
+}
+
+TEST_CASE("a data folder made again loses the font earlier builds put in") {
+  const TemporaryFolder temporary("old fonts");
+  const std::filesystem::path folder = temporary.Path() / "data";
+  DataFolder::Begin(folder);
+  DataFolder::Finish(folder);
+  std::filesystem::create_directory(folder / "fonts");
+  WriteFile(folder / "fonts" / "old.ttf", std::string_view("a font"));
+  DataFolder::Begin(folder);
+  CHECK_FALSE(std::filesystem::exists(folder / "fonts"));
 }

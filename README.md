@@ -20,13 +20,13 @@ With Xcode, CMake and Ninja installed, run:
 ./build.sh
 ```
 
-It downloads the libraries it needs and takes the game's files out of your installer. Then it shows Microsoft's license for Arial Black, the font of the game's words: without your `yes` the game uses the copy that comes with macOS. The game is then `build/AceSpeeder.app`: open it there, or move it to your Applications folder first.
+It downloads the libraries and fonts it needs and takes the game's files out of your installer. The game is then `build/AceSpeeder.app`: open it there, or move it to your Applications folder first.
 
 ### On Windows
 
 You need Windows 10 or 11 (64-bit), an internet connection and about 1.5 GB of free space. Double-click `build.cmd`. If Windows asks whether to run a file from an unknown publisher, that is because the script isn't signed.
 
-It downloads a compiler and the other tools it needs into this folder and installs nothing in Windows. Then it takes the game's files out of your installer, which takes some minutes the first time. The words are drawn with Windows' own Arial Black and the music plays with Windows' own sounds, as in the original. The game is then the folder `build\AceSpeeder`: move it wherever you like and open `AceSpeeder.exe` in it. When you don't want to build again, you can delete everything else.
+It downloads a compiler and the other tools it needs into this folder and installs nothing in Windows. Then it takes the game's files out of your installer, which takes some minutes the first time. The music plays with Windows' own sounds, as in the original. The game is then the folder `build\AceSpeeder`: move it wherever you like and open `AceSpeeder.exe` in it. When you don't want to build again, you can delete everything else.
 
 ### On Linux
 
@@ -38,7 +38,7 @@ You need a 64-bit PC with Ubuntu 24.04, Debian 13 or another system at least as 
 
 The first time it stops and shows the one command that installs the packages your system still lacks, such as a compiler; run that command and then `./build.sh` again. It knows the packages of Debian, Ubuntu, Fedora, Arch and their relatives. On others, install Clang, CMake, Ninja and [what SDL needs](https://github.com/libsdl-org/SDL/blob/main/docs/README-linux.md) yourself.
 
-It then shows Microsoft's license for Arial Black, the font of the game's words. Linux has no copy of its own, so the game needs your `yes`. The music plays with a free set of sounds that it downloads. The game is then the folder `build/AceSpeeder`: move it wherever you like and start `AceSpeeder` in it. To have it in your desktop's list of programs, run `add-to-menu.sh` in that folder, and once more if you move it later.
+The music plays with a free set of sounds that it downloads. The game is then the folder `build/AceSpeeder`: move it wherever you like and start `AceSpeeder` in it. To have it in your desktop's list of programs, run `add-to-menu.sh` in that folder, and once more if you move it later.
 
 ### On your iPhone or iPad
 
@@ -53,7 +53,7 @@ Then, with the device connected:
 ./build.sh --ios
 ```
 
-It needs your `yes` to the font's license, as iPhones have no Arial Black of their own. The first time takes some minutes. If you belong to more than one Apple team, name one with `--team <ID>`. If the device says the developer is not trusted, allow it in Settings, General, VPN & Device Management.
+The first time takes some minutes. If you belong to more than one Apple team, name one with `--team <ID>`. If the device says the developer is not trusted, allow it in Settings, General, VPN & Device Management.
 
 ### On your Android phone or tablet
 
@@ -74,7 +74,7 @@ or this on Windows:
 build.cmd -Android
 ```
 
-It shows you the licenses of Google's tools and of Arial Black and needs your `yes` to both, as Android has no Arial Black of its own. The first time takes some minutes. For a newer version of the game, run it again on the same computer: a device takes it only from there, unless you delete the game first, and its saved game with it.
+It shows you the license of Google's tools and needs your `yes` to it. The first time takes some minutes. For a newer version of the game, run it again on the same computer: a device takes it only from there, unless you delete the game first, and its saved game with it.
 
 The app is also left as `build/AceSpeeder.apk`. You can copy that file to a device and open it there instead, but newer devices make that hard for apps that don't come from a store.
 
@@ -97,3 +97,5 @@ Racing runs the six courses of a stage in a row; finish them all and the next st
 ## License
 
 Our code is under the [MIT License](LICENSE); its authors are listed in [AUTHORS](AUTHORS). The license grants no rights to AceSpeeder itself: the game, its files and its name belong to their authors.
+
+The build downloads libraries, fonts and a sound bank that others made; [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) names each with its license. Among them, the game's words are drawn with [Tektur](https://github.com/hyvyys/Tektur) by Adam Jagosz, under the SIL Open Font License 1.1, and the start message with Px437 IBM VGA 8x16 by VileR, from [The Ultimate Oldschool PC Font Pack](https://int10h.org/oldschool-pc-fonts/), under the [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) license.

@@ -341,6 +341,13 @@ namespace ace::render {
     return area;
   }
 
+  PixelScale PixelScaleOf(const Area& area) {
+    return {
+        .across = static_cast<float>(area.width) / SCREEN_WIDTH,
+        .down = static_cast<float>(area.height) / SCREEN_HEIGHT,
+    };
+  }
+
   Renderer::Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat)
       : device(gpu.Device()),
         colorFormat(colorFormat),

@@ -100,7 +100,6 @@ add_library(ace_platform STATIC
   src/platform/SavePlace.cpp
   src/platform/ScreenGpu.cpp
   src/platform/ScreenWatch.cpp
-  src/platform/SystemFont.cpp
   src/platform/Touches.cpp
   src/platform/TouchLayout.cpp
   src/platform/WindowIcon.cpp
@@ -133,11 +132,13 @@ add_library(ace_render STATIC
   src/render/PropModels.cpp
   src/render/Renderer.cpp
   src/render/Scenery.cpp
+  src/render/TekturFont.cpp
   src/render/Text.cpp
+  src/render/VgaFont.cpp
 )
 target_link_libraries(ace_render
   PUBLIC ace_assets SDL3::SDL3
-  PRIVATE ace_options stb_truetype
+  PRIVATE ace_options stb_truetype carried_fonts
 )
 
 # The sound effects and the music.
@@ -162,7 +163,6 @@ if(ACE_TESTS OR NOT ACE_PHONE)
   add_library(ace_extractor STATIC
     src/assets/extractor/Cabinet.cpp
     src/assets/extractor/CourseReader.cpp
-    src/assets/extractor/FontPackage.cpp
     src/assets/extractor/IconReader.cpp
     src/assets/extractor/Installer.cpp
     src/assets/extractor/LzxDecoder.cpp
@@ -204,7 +204,6 @@ endif()
 # The application: window, GPU, input and the main loop, on SDL3.
 set(appSources
   src/app/App.cpp
-  src/app/GameFont.cpp
   src/app/GlowingWords.cpp
   src/app/InputUse.cpp
   src/app/Main.cpp
@@ -445,7 +444,9 @@ if(ACE_TESTS)
       tests/render/PropModelsTest.cpp
       tests/render/RendererTest.cpp
       tests/render/SceneryTest.cpp
+      tests/render/TekturFontTest.cpp
       tests/render/TextTest.cpp
+      tests/render/VgaFontTest.cpp
       tests/sound/BankSynthTest.cpp
       tests/sound/EffectMixerTest.cpp
       tests/sound/SongPlayerTest.cpp
@@ -460,7 +461,6 @@ if(ACE_TESTS)
       src/app/StartMessage.cpp
       src/app/TouchButtons.cpp
       src/app/WindowSize.cpp
-      src/app/GameFont.cpp
       src/viewer/Options.cpp
     )
     if(ANDROID)

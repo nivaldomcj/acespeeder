@@ -4,15 +4,13 @@
 # both in an app, build/AceSpeeder.app, or on Linux in a folder,
 # build/AceSpeeder.
 #
-#   ./build.sh [--font <arialb32.exe>] [--bank <file.dls or file.sf2>]
+#   ./build.sh [--bank <file.dls or file.sf2>]
 #     [--ios [--team <Apple team ID>] | --android] [acespeeder.exe]
 #
 # The installer is originals/acespeeder.exe unless you name another place.
-# The game draws its text with Microsoft's Arial Black: the script downloads
-# its free package, or takes yours (from --font or originals/arialb32.exe),
-# and shows you its license first. The music plays with the instruments of
-# your own system's sound bank, as in the original, or with those of the bank
-# you name; without either, as on Linux, the script downloads a free one.
+# The music plays with the instruments of your own system's sound bank, as
+# in the original, or with those of the bank you name; without either, as on
+# Linux, the script downloads a free one.
 #
 # On Linux it needs some packages of your system and tells you which are
 # missing; it installs nothing itself.
@@ -29,8 +27,8 @@ set -euo pipefail
 readonly START=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# The game's files, which go into the app. They stay, with the font you said
-# yes to, so that the next run doesn't ask again.
+# The game's files, which go into the app. They stay for the next run, with
+# the sound bank in them.
 readonly DATA=build/data
 case $(uname) in
   Darwin)
@@ -45,8 +43,6 @@ case $(uname) in
     exit 1
     ;;
 esac
-readonly FONT_URL=https://downloads.sourceforge.net/corefonts/arialb32.exe
-readonly FONT_CACHE=.cache/downloads/arialb32.exe
 readonly SYSTEM_BANK=/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls
 # GeneralUser GS 2.0.3, whose license allows its use in software.
 readonly BANK_URL=https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a/GeneralUser-GS.sf2
@@ -70,18 +66,12 @@ fromStart() {
 }
 
 installer=$PWD/originals/acespeeder.exe
-font=""
 bank=""
 ios=false
 android=false
 team=""
 while (($#)); do
   case $1 in
-    --font)
-      (($# >= 2)) || fail "--font needs the path of arialb32.exe"
-      font=$(fromStart "$2")
-      shift 2
-      ;;
     --bank)
       (($# >= 2)) || fail "--bank needs the path of a .dls or .sf2 file"
       bank=$(fromStart "$2")
@@ -101,7 +91,7 @@ while (($#)); do
       team=$2
       shift 2
       ;;
-    -*) fail "usage: ./build.sh [--font <arialb32.exe>] [--bank <file>] [--ios [--team <ID>] | --android] [acespeeder.exe]" ;;
+    -*) fail "usage: ./build.sh [--bank <file>] [--ios [--team <ID>] | --android] [acespeeder.exe]" ;;
     *)
       installer=$(fromStart "$1")
       shift
@@ -263,48 +253,6 @@ else
   "$EXTRACT" --icon "$installer" "$ICON"
 fi
 
-# The font's license is between the player and Microsoft, so the player has
-# to say yes to it; nothing is assumed.
-addFont() {
-  if [[ -f $DATA/fonts/AriBlk.TTF ]]; then
-    echo "The font is already there; you accepted its license before."
-    return
-  fi
-  if [[ -z $font && -f originals/arialb32.exe ]]; then
-    font=originals/arialb32.exe
-  elif [[ -z $font ]]; then
-    font=$FONT_CACHE
-    if [[ ! -f $font ]]; then
-      mkdir -p "$(dirname "$font")"
-      if ! curl -fsSL --proto '=https' --connect-timeout 20 -o "$font.part" "$FONT_URL"; then
-        echo "build: the font could not be downloaded; run this again later" >&2
-        return
-      fi
-      mv "$font.part" "$font"
-    fi
-  fi
-  local license answer=""
-  if ! license=$("$EXTRACT" --font-license "$font"); then
-    # A damaged download must not stay in the way of the next run.
-    [[ $font != "$FONT_CACHE" ]] || rm -f "$font"
-    return
-  fi
-  echo "$license"
-  read -r -p "Do you accept this license? Type yes to add the font: " answer ||
-    true
-  if [[ $answer == yes ]]; then
-    "$EXTRACT" --font "$font" "$DATA"
-    echo "The font was added."
-  else
-    echo "The font was not added. Run this again if you change your mind."
-  fi
-}
-echo "== The font"
-addFont
-if [[ $(uname) == Linux && ! -f $DATA/fonts/AriBlk.TTF ]]; then
-  fail "Linux has no Arial Black of its own: run this again and accept its license"
-fi
-
 # Without any the game has no music, so it is worth another run.
 addBank() {
   if [[ -n $bank ]]; then
@@ -415,8 +363,6 @@ putOnDevice() {
 }
 
 makeIosApp() {
-  [[ -f $DATA/fonts/AriBlk.TTF ]] ||
-    fail "iPhones and iPads have no Arial Black of their own: run this again and accept its license"
   local devices
   devices=$(connectedDevices) || fail "Xcode could not list your devices"
   [[ -n $devices ]] ||
@@ -455,8 +401,6 @@ makeIosApp() {
 }
 
 makeAndroidApp() {
-  [[ -f $DATA/fonts/AriBlk.TTF ]] ||
-    fail "Android has no Arial Black of its own: run this again and accept its license"
   cmake --preset android-release >/dev/null
   cmake --build --preset android-release --target AceSpeeder
   cp build/android-release/AceSpeeder.apk build/AceSpeeder.apk

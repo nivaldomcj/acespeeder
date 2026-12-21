@@ -3,7 +3,6 @@
 #include "assets/DataError.hpp"
 #include "assets/DataFolder.hpp"
 #include "assets/GameText.hpp"
-#include "assets/extractor/FontPackage.hpp"
 #include "assets/extractor/Installer.hpp"
 #include "assets/extractor/ProgramMemory.hpp"
 #include "assets/extractor/Sha256.hpp"
@@ -25,7 +24,6 @@ using ace::assets::DataError;
 using ace::assets::DataFolder;
 using ace::assets::GameText;
 using ace::assets::extractor::Cabinet;
-using ace::assets::extractor::FontPackage;
 using ace::assets::extractor::Installer;
 using ace::assets::extractor::ProgramMemory;
 using ace::assets::extractor::ReadTexts;
@@ -44,7 +42,6 @@ namespace {
 
 TEST_CASE("only the supported installer is accepted") {
   CHECK_THROWS_AS(Installer(std::vector<std::uint8_t>(2'616'058)), DataError);
-  CHECK_THROWS_AS(FontPackage(std::vector<std::uint8_t>(10)), DataError);
 }
 
 TEST_CASE("the installer's 205 files unpack to the right bytes") {
@@ -129,23 +126,4 @@ TEST_CASE("the texts are the ones the original draws") {
   }
   CHECK(formats == 14);
   CHECK(atStart == 2);
-}
-
-TEST_CASE("the font package holds the font and its license") {
-  const FontPackage package(ace::tests::LocalFile("originals/arialb32.exe"));
-  CHECK(package.License().starts_with("Microsoft TrueType Fonts"));
-  CHECK(package.License().ends_with("98052-6399.\n"));
-  const std::vector<std::uint8_t> font = package.ReadFont();
-  CHECK(font.size() == 117028);
-  // A TrueType file's first four bytes.
-  CHECK(std::vector<std::uint8_t>(font.begin(), font.begin() + 4) ==
-        std::vector<std::uint8_t>{0, 1, 0, 0});
-
-  const ace::tests::TemporaryFolder temporary("font");
-  const std::filesystem::path folder = temporary.Path() / "data";
-  CHECK_THROWS_AS(package.WriteFont(folder), DataError);
-  DataFolder::Begin(folder);
-  DataFolder::Finish(folder);
-  package.WriteFont(folder);
-  CHECK(ace::assets::ReadFile(folder / "fonts" / "AriBlk.TTF") == font);
 }

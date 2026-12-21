@@ -56,6 +56,13 @@ namespace ace::assets {
                       " has other files in it; choose a new or empty folder");
     }
     WriteFile(manifest, std::format("{}state unfinished\n", HEADER));
+    // Earlier builds put here the font of the game's words, which the game
+    // now carries itself. That font's license lets it go nowhere but in its
+    // maker's package, so it must not reach the apps made from this folder.
+    std::filesystem::remove_all(path / "fonts", error);
+    if (error) {
+      throw DataError("cannot remove " + (path / "fonts").string());
+    }
   }
 
   void DataFolder::Finish(const std::filesystem::path& path) {

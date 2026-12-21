@@ -1,6 +1,5 @@
 #include "app/App.hpp"
 
-#include "app/GameFont.hpp"
 #include "app/InputUse.hpp"
 #include "app/WindowSize.hpp"
 #include "assets/CourseFile.hpp"
@@ -13,6 +12,7 @@
 #include "platform/SavePlace.hpp"
 #include "platform/ScreenGpu.hpp"
 #include "platform/WindowIcon.hpp"
+#include "render/TekturFont.hpp"
 
 #include <algorithm>
 #include <array>
@@ -152,16 +152,15 @@ namespace ace::app {
     }
 
     // How many of the window's pixels make one of the original's.
-    float PixelsPerUnit(const render::GpuWindow& window) {
+    render::PixelScale PixelsPerUnit(const render::GpuWindow& window) {
       int width = 0;
       int height = 0;
       if (!SDL_GetWindowSizeInPixels(window.Handle(), &width, &height)) {
-        return 1.0f;
+        return {};
       }
-      const render::Area area = render::AreaOf(
+      return render::PixelScaleOf(render::AreaOf(
           ScreenPictures::ASPECT, static_cast<std::uint32_t>(width),
-          static_cast<std::uint32_t>(height));
-      return static_cast<float>(area.height) / render::SCREEN_HEIGHT;
+          static_cast<std::uint32_t>(height)));
     }
 
     // The window in points, which are as large on every screen, with what the
@@ -219,7 +218,7 @@ namespace ace::app {
         gpu(StartVideo()),
         window(OpenWindow(gpu, game.Saved().options, isFullscreen)),
         renderer(gpu, window.ColorFormat()),
-        startMessage(std::in_place, gpu, data.Path(), texts),
+        startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
         touches(ScreenPictures::ASPECT, platform::IS_PHONE) {
     SDL_Log("GPU driver: %s, on %s", SDL_GetGPUDeviceDriver(gpu.Device()),
@@ -377,18 +376,25 @@ namespace ace::app {
   }
 
   void App::ShowStart() {
-    if (startMessage) {
-      Draw(startMessage->Draw(PixelsPerUnit(window)));
+    if (!pictures) {
+      // The message's first picture, then the load, which draws nothing:
+      // its time counts from the picture after, so that a slow load skips
+      // none of its dots.
+      if (startMessage) {
+        Draw(startMessage->Draw(PixelsPerUnit(window), 0));
+      }
+      pictures = std::make_unique<ScreenPictures>(gpu, data.Path(), texts,
+                                                  render::LoadTekturFont());
+      sound = std::make_unique<sound::SoundOutput>(data.Path());
+      return;
     }
     const std::uint64_t now = SDL_GetTicksNS();
-    if (!startedNs) {
-      startedNs = now;
+    const std::uint64_t started = startedNs.value_or(now);
+    startedNs = started;
+    if (startMessage) {
+      Draw(startMessage->Draw(PixelsPerUnit(window), now - started));
     }
-    if (!pictures) {
-      pictures = std::make_unique<ScreenPictures>(gpu, data.Path(), texts,
-                                                  LoadGameFont(data.Path()));
-      sound = std::make_unique<sound::SoundOutput>(data.Path());
-    } else if (now - *startedNs >= StartMessage::SHOWN_FOR) {
+    if (now - started >= StartMessage::SHOWN_FOR) {
       startMessage.reset();
       RestartClock();
     }

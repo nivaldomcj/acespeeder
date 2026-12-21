@@ -17,9 +17,9 @@ namespace ace::render {
 
   namespace {
 
-    // Arial Black has no slanted letters of its own, so Windows makes them
-    // up. Measured on a picture of the original on Windows XP: so far to the
-    // side for each pixel up.
+    // The original asks Windows for slanted letters of a font that has none,
+    // so Windows makes them up. Measured on a picture of the original on
+    // Windows XP: so far to the side for each pixel up.
     constexpr double SLANT = 0.34;
 
     // The smallest curve that is worth a corner, in pixels.

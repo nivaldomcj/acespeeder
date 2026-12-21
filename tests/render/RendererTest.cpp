@@ -382,6 +382,18 @@ TEST_CASE("a picture keeps its shape in the middle of what it is drawn into") {
   CHECK(AreaOf(SHAPE, 1, 1) == Area{.width = 1, .height = 1});
 }
 
+TEST_CASE("a unit is as many pixels across as the area is wide") {
+  using ace::render::AreaOf;
+  using ace::render::PixelScale;
+  using ace::render::PixelScaleOf;
+  constexpr float SHAPE = 4.0f / 3.0f;
+  CHECK(PixelScaleOf(AreaOf(SHAPE, 1920, 1080)) ==
+        PixelScale{.across = 2.25f, .down = 2.25f});
+  // 1001 pixels high: 1335 wide, a little more than 4:3 of the height.
+  CHECK(PixelScaleOf(AreaOf(SHAPE, 1400, 1001)) ==
+        PixelScale{.across = 1335.0f / 640.0f, .down = 1001.0f / 480.0f});
+}
+
 TEST_CASE("flat pictures lie over the scene, and more can stand before them") {
   const TestGpu gpu;
   PictureRenderer renderer(gpu.Get());

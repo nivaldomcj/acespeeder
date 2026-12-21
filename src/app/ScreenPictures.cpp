@@ -182,7 +182,7 @@ namespace ace::app {
   }
 
   render::Scene ScreenPictures::Draw(const game::Game& game, float part,
-                                     float scale) {
+                                     render::PixelScale scale) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
     render::Scene scene = DrawModels(game, part);

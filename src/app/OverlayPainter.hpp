@@ -22,7 +22,7 @@ namespace ace::app {
                    const std::filesystem::path& textures, render::Font font);
 
     // So many of the real screen's pixels make one unit (render::TextWriter).
-    void SetScale(float scale);
+    void SetScale(render::PixelScale scale);
 
     void Add(std::vector<render::FlatItem>& flats, const Overlay& overlay);
 

@@ -24,7 +24,8 @@ namespace ace::assets {
 
     // For ace_extract: readies a folder for writing and marks it as not
     // finished. It must be new, empty or an earlier data folder: anything
-    // else is the player's and is left alone (DataError).
+    // else is the player's and is left alone (DataError). An earlier data
+    // folder loses the font earlier builds put in it.
     static void Begin(const std::filesystem::path& path);
 
     // For ace_extract: marks the folder as finished.

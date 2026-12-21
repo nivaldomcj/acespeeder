@@ -111,6 +111,16 @@ namespace ace::render {
   constexpr float SCREEN_WIDTH = 640.0f;
   constexpr float SCREEN_HEIGHT = 480.0f;
 
+  // How many of the real screen's pixels make one of those units, across
+  // and down. The two differ a little where the picture's area, in whole
+  // pixels, isn't quite 4:3.
+  struct PixelScale {
+    float across = 1.0f;
+    float down = 1.0f;
+
+    auto operator<=>(const PixelScale&) const = default;
+  };
+
   struct Rectangle {
     float left = 0.0f;
     float top = 0.0f;

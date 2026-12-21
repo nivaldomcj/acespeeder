@@ -41,7 +41,7 @@ namespace ace::render {
 
     // So many of the real screen's pixels make one unit from now on. What
     // was added to a scene at another scale must not be drawn any more.
-    void SetScale(float newScale);
+    void SetScale(PixelScale newScale);
 
     // How wide a text is, in the screen's units.
     [[nodiscard]] float WidthOf(std::string_view text, float size) const;
@@ -60,7 +60,7 @@ namespace ace::render {
 
     const Gpu* gpu;
     Font font;
-    float scale = 1.0f;
+    PixelScale scale;
     std::map<std::pair<char, LetterShape>, Drawn> letters;
   };
 

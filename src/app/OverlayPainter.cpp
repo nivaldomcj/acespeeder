@@ -37,7 +37,7 @@ namespace ace::app {
     }
   }
 
-  void OverlayPainter::SetScale(float scale) {
+  void OverlayPainter::SetScale(render::PixelScale scale) {
     writer.SetScale(scale);
   }
 

@@ -1,7 +1,6 @@
 // ace_extract: turns the player's copy of the game into the data folder the
 // game reads. The build scripts run it.
 #include "assets/Files.hpp"
-#include "assets/extractor/FontPackage.hpp"
 #include "assets/extractor/Installer.hpp"
 #include "assets/extractor/SoundBank.hpp"
 
@@ -15,7 +14,6 @@
 
 using ace::assets::ReadFile;
 using ace::assets::extractor::Cabinet;
-using ace::assets::extractor::FontPackage;
 using ace::assets::extractor::Installer;
 using ace::assets::extractor::SoundBank;
 
@@ -29,10 +27,6 @@ namespace {
       "         Linux or Android\n"
       "       ace_extract --list <acespeeder.exe>\n"
       "         lists the files in the installer\n"
-      "       ace_extract --font-license <arialb32.exe>\n"
-      "         shows the license of Microsoft's Arial Black package\n"
-      "       ace_extract --font <arialb32.exe> <folder>\n"
-      "         adds the font to the game's data folder\n"
       "       ace_extract --bank <file.dls or file.sf2> <folder>\n"
       "         adds the sound bank that plays the music\n";
 
@@ -47,14 +41,6 @@ namespace {
     }
     if (arguments.size() == 3 && arguments.at(0) == "--icon") {
       Installer(ReadFile(arguments.at(1))).WriteIcon(arguments.at(2));
-      return 0;
-    }
-    if (arguments.size() == 2 && arguments.at(0) == "--font-license") {
-      std::cout << FontPackage(ReadFile(arguments.at(1))).License() << '\n';
-      return 0;
-    }
-    if (arguments.size() == 3 && arguments.at(0) == "--font") {
-      FontPackage(ReadFile(arguments.at(1))).WriteFont(arguments.at(2));
       return 0;
     }
     if (arguments.size() == 3 && arguments.at(0) == "--bank") {
