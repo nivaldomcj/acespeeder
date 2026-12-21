@@ -2,7 +2,7 @@
 
 A port of AceSpeeder! (the 2005 rebuild of version 1.00, Windows) to macOS, iOS/iPadOS, Windows, Linux and Android, in that order of priority. C++20 and SDL3, written from scratch. The goal is a game that plays like the original: responsive, never sluggish, with the same feel. It is not a 1:1 copy; its numbers may differ from the original's, but the platforms should not drift apart from each other.
 
-Before any work, read `TODO.md` (local, never committed): progress, decisions and the next step. Read `AGENTS.local.md` too (local, never committed): notes about our own machines. Working for the maintainer, whom `AUTHORS` names, in a clone or worktree that lacks it, ask for it before running anything; other clones don't need it. In a new clone, run `scripts/setup.sh` once (docs/dev.md).
+Before any work, read `TODO.md` (local, never committed): progress, decisions and the next step. Read `AGENTS.local.md` too (local, never committed): notes about our own machines. An agent that reviews a diff reads neither ("Never commit game material"). Working for the maintainer, whom `AUTHORS` names, in a clone or worktree that lacks it, ask for it before running anything; other clones don't need it. In a new clone, run `scripts/setup.sh` once (docs/dev.md).
 
 ## Never commit game material
 
@@ -10,6 +10,7 @@ The repository is private and stays free of copyrighted material anyway.
 
 - Never commit, push or upload the game's files or anything made from them: executables, DLLs, models, textures, sounds, music, replays, save files, text or data tables taken from the game, decompiler output, recordings or traces of the original, screenshots of it.
 - They live in git-ignored folders: `originals/` (the player's copy), `extracted/`, `analysis/`, `captures/`, `private/`.
+- An agent that reviews a diff (the `review` skill: Codex, Kimi, a Claude sub-agent) reads neither `TODO.md` nor `AGENTS.local.md`, and opens nothing in those folders, in `build/` (the game's unpacked data, the built apps) or in `.vm/`: what it reads may leave this computer.
 - The game reads what it needs from the player's own copy, at build or run time.
 - Constants we write while porting the logic (a top speed, a timer length) may live in code.
 - Don't read or use other AceSpeeder ports or reimplementations. Our references are the original binary and its behaviour.
@@ -19,7 +20,7 @@ The repository is private and stays free of copyrighted material anyway.
 - `TODO.md` is the only board. Steps carry ladder numbers (4.2, 4.2.1), one line each, never renumbered; a dropped step stays on the board marked "dropped" and its number is not reused.
 - A task is one board line: it fits one session and ends in one result that can be seen or tested. Split a bigger task into numbered steps before starting it.
 - The maintainer names the next task (or says "next"). Never start one unasked.
-- A task is done when `scripts/check.sh` passes, the new behaviour has tests, `/port:review` has reviewed the diff and the picked findings are fixed, `TODO.md` holds the result and the next step, and the docs changed only if a lasting fact changed.
+- A task is done when `scripts/check.sh` passes, the new behaviour has tests, the `review` skill (`/port:review`) has reviewed the diff and its confirmed findings are fixed, or closed where the maintainer decided so, `TODO.md` holds the result and the next step, and the docs changed only if a lasting fact changed.
 - One branch per task (`task/<number>-<slug>`), squash-merged into `main` as one commit. An agent commits, merges and pushes only when the maintainer says so.
 - Commit messages follow Conventional Commits, with a short body saying what changed and why: they are the project's changelog.
 - No tags, releases, issue trackers or changelog files.
@@ -47,8 +48,9 @@ The procedures come from a skill kit, the private repository `nivaldomcj/game-po
 - `verification-before-completion`: no claim that something is done, fixed or passing without fresh evidence.
 - `systematic-debugging`: root cause before any fix; stop and ask after three failed fixes.
 - `tdd`: test-first work outside porting.
+- `review`: a task's diff reviewed by Codex, Kimi and a Claude sub-agent at once, each finding verified before it is fixed.
 
-Reviews use `/port:review`; the binary is read with REA (`reverse-engineer-anything`).
+The binary is read with REA (`reverse-engineer-anything`).
 
 ## Docs
 

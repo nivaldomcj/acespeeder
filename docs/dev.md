@@ -220,6 +220,14 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - The `asan` preset builds with AddressSanitizer and UBSan; `ctest --preset asan` sets the options a program started by hand needs. A leak: `leaks --atExit -- build/dev/ace_tests`. LLDB: `lldb --batch -o run -k 'bt all' -k quit -- build/dev/acespeeder`.
 - The game logs with `SDL_Log` in `src/app`. CMake's own options start with `ACE_`.
 
+### review
+
+- What a reviewer never reads is in `AGENTS.md`, "Never commit game material": `TODO.md`, `AGENTS.local.md`, the five folders of the game's material, `build/` and `.vm/`. Codex takes no prompt and follows that rule; Kimi's and the Claude sub-agent's briefs name the same.
+- The tests that read references made from the original, local files in `analysis/` that they skip without: the `*ReferenceTest.cpp` files, `GlowingWordsTest`, `CourseMeshTest`, `EffectsTest`, `SceneryTest`, `RoadTest`, `FeelTest`, `ReplayTest`, and the extractor's `CourseReaderTest` and `InstallerTest`. A reviewer can't run them: you do. A changed expectation or tolerance in them needs the task's reason.
+- The recorded fingerprint in `tests/game/PlayedGameTest.cpp` changes whenever the game's logic, its state or the script does, and is then recorded again; a change without such a reason is a bug (the `simulation-tests` skill).
+- The test programs are Catch2 v3, which shuffles its tests with a new seed in each process: a run split into parts gives each part the same `--rng-seed` (the `verification-before-completion` skill).
+- The player's own files, which a finding about data loss concerns, are `savedata.dat`, `settings.ini` and the replays `replay_<stage>_<course>.dat`, all in the folder `SavePlace()` gives.
+
 ## What we change in SDL
 
 `cmake/PatchSdl.cmake` changes SDL's source after it is unpacked, and stops the build when a new SDL no longer has the places it looks for:
