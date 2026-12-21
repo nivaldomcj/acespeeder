@@ -13,6 +13,7 @@
 
 using ace::assets::LoadSave;
 using ace::assets::ReadSave;
+using ace::assets::SaveLayout;
 using ace::assets::StoreSave;
 using ace::assets::WriteSave;
 using ace::game::CourseNumber;
@@ -68,23 +69,39 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("a save is written in the original's 86 lines") {
+TEST_CASE("a save is written in the original's first 80 lines") {
   const std::string text = WriteSave(Played());
   std::size_t lines = 0;
   for (const char c : text) {
     lines += c == '\n' ? 1 : 0;
   }
-  CHECK(lines == 86);
+  CHECK(lines == 80);
   CHECK(text.find('\r') == std::string::npos);
   CHECK(text.starts_with("71.049000\n17.556000\n999.990000\n"));
-  // The ranks, the attract mode's machine and course, the options.
-  CHECK(text.ends_with("\n2\n0\n6\n6\n6\n6\n6\n29\n5\n0\n1\n0\n2\n0\n"));
+  // The ranks, the attract mode's machine and course; the options are
+  // settings.ini's.
+  CHECK(text.ends_with("\n2\n0\n6\n6\n6\n6\n6\n29\n"));
   CHECK(WriteSave({}).starts_with("999.990000\n"));
 }
 
-TEST_CASE("a save reads back as it was written") {
-  const SaveData save = Played();
-  CHECK(ReadSave(WriteSave(save)) == save);
+TEST_CASE("until there are settings, a save is written whole") {
+  const std::string text = WriteSave(Played(), SaveLayout::WHOLE);
+  std::size_t lines = 0;
+  for (const char c : text) {
+    lines += c == '\n' ? 1 : 0;
+  }
+  CHECK(lines == 86);
+  // The options too: graphics, music, effects, the unused one, the sizes.
+  CHECK(text.ends_with("\n29\n5\n0\n1\n0\n2\n0\n"));
+  CHECK(ReadSave(text) == Played());
+}
+
+TEST_CASE("a save reads back as it was written, without its options") {
+  SaveData save = Played();
+  const SaveData read = ReadSave(WriteSave(save));
+  CHECK(read.options == ace::game::Options{});
+  save.options = {};
+  CHECK(read == save);
   CHECK(ReadSave(WriteSave({})) == SaveData{});
 }
 
@@ -167,7 +184,10 @@ TEST_CASE("a save is kept in its file, and a new one starts without it") {
   const std::filesystem::path file = folder.Path() / "savedata.dat";
   CHECK(LoadSave(file) == SaveData{});
   StoreSave(file, Played());
-  CHECK(LoadSave(file) == Played());
+  // Without its options, which settings.ini keeps.
+  SaveData progress = Played();
+  progress.options = {};
+  CHECK(LoadSave(file) == progress);
   // Written over, and nothing left beside it.
   StoreSave(file, {});
   CHECK(LoadSave(file) == SaveData{});

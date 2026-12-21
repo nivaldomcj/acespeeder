@@ -5,6 +5,7 @@
 #include "math/Orientation.hpp"
 #include "math/Trigonometry.hpp"
 
+#include <cassert>
 #include <cstddef>
 
 namespace ace::game {
@@ -60,7 +61,7 @@ namespace ace::game {
         default:
           return {
               .kind = PropKind::MODE_BOX,
-              .count = 5,
+              .count = MenuScreen::CHOICES,
               .spacing = 1.256,
               .turnTime = 18.0,
           };
@@ -390,8 +391,10 @@ namespace ace::game {
       const bool isMode = shown.page == Page::MODES;
       Leave(shown, Step::CONFIRMED, *next);
       if (isMode) {
-        // The rest is chosen anew.
-        choices = {ChosenOn(Page::MODES)};
+        const RaceSetup start = PagesStart(Chosen(), picked, save);
+        Choose(Page::MACHINES, start.machine);
+        Choose(Page::STAGES, start.course.stage);
+        Choose(Page::COURSES, start.course.course);
       }
     } else if (controls.IsPressed(Control::BACK)) {
       sound = Sound::BACK;
@@ -434,8 +437,6 @@ namespace ace::game {
 
   void MenuScreen::ChangeSetting(int step, Options& options) {
     constexpr int SOUNDS = 4;
-    constexpr int DETAILS = 8;
-    constexpr int SIZES = 3;
     switch (row) {
       case SettingRow::SOUND: {
         // To the right both, only music, only effects, neither.
@@ -447,13 +448,55 @@ namespace ace::game {
         break;
       }
       case SettingRow::GRAPHICS:
-        options.graphics = Around(options.graphics, step, DETAILS);
+        options.graphics =
+            Around(options.graphics, step, Options::GRAPHICS_LEVELS);
         break;
       case SettingRow::SCREEN_SIZE:
         options.chosenScreenSize =
-            Around(options.chosenScreenSize, step, SIZES);
+            Around(options.chosenScreenSize, step, Options::SCREEN_SIZES);
         break;
     }
+  }
+
+  MenuScreen::MenuScreen(const RaceSetup& picked)
+      : choices{
+            static_cast<int>(ChoiceOf(picked.mode)),
+            picked.machine,
+            picked.course.stage,
+            picked.course.course,
+        },
+        picked(picked) {
+    assert(picked.machine >= 0 && picked.machine < MACHINES);
+    assert(picked.course.stage >= 0 && picked.course.stage < STAGES);
+    assert(picked.course.course >= 0 &&
+           picked.course.course < COURSES_PER_STAGE);
+  }
+
+  RaceSetup MenuScreen::PagesStart(Choice mode, const RaceSetup& picked,
+                                   const SaveData& save) {
+    RaceSetup start = picked;
+    // Racing has no page for the course, and runs a stage from its first.
+    if (mode == Choice::RACING) {
+      start.course.course = 0;
+    }
+    // Racing and Practice can't start on a stage that has closed since, as
+    // when the save was deleted and the settings were not.
+    if (mode != Choice::REPLAY && !save.IsOpen(start.course.stage)) {
+      start.course.stage = 0;
+    }
+    return start;
+  }
+
+  MenuScreen::Choice MenuScreen::ChoiceOf(RaceMode mode) {
+    switch (mode) {
+      case RaceMode::RACING:
+        return Choice::RACING;
+      case RaceMode::PRACTICE:
+        return Choice::PRACTICE;
+      case RaceMode::REPLAY:
+        return Choice::REPLAY;
+    }
+    return Choice::RACING;
   }
 
   int MenuScreen::ChosenOn(Page page) const {
@@ -583,6 +626,7 @@ namespace ace::game {
     for (const int choice : choices) {
       fingerprint.Add(choice);
     }
+    picked.AddTo(fingerprint);
     for (const int value : {
              static_cast<int>(row),
              turn,

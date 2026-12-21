@@ -2,10 +2,12 @@
 
 #include "app/GameFont.hpp"
 #include "app/InputUse.hpp"
+#include "app/WindowSize.hpp"
 #include "assets/CourseFile.hpp"
 #include "assets/DataError.hpp"
 #include "assets/Files.hpp"
 #include "assets/SaveFile.hpp"
+#include "assets/SettingsFile.hpp"
 #include "platform/DataPlace.hpp"
 #include "platform/Device.hpp"
 #include "platform/SavePlace.hpp"
@@ -17,6 +19,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -86,18 +89,29 @@ namespace ace::app {
              (isAlt && event.key.scancode == SDL_SCANCODE_RETURN);
     }
 
-    std::optional<std::filesystem::path> SaveFileIn(
-        const std::optional<std::filesystem::path>& folder) {
+    // The folder for the player's files, or none.
+    std::optional<std::filesystem::path> PlayersFolder() {
+      std::optional<std::filesystem::path> folder = platform::SavePlace();
       if (!folder) {
-        SDL_Log("No folder for the save and the replays: %s", SDL_GetError());
+        SDL_Log("No folder for the save, the settings and the replays: %s",
+                SDL_GetError());
+      }
+      return folder;
+    }
+
+    // A file in the player's folder; none without the folder.
+    std::optional<std::filesystem::path> FileIn(
+        const std::optional<std::filesystem::path>& folder,
+        std::string_view name) {
+      if (!folder) {
         return std::nullopt;
       }
-      return *folder / "savedata.dat";
+      return *folder / name;
     }
 
     // What the player's earlier runs left, or a new save. A save that is
-    // there but can't be read is left alone: file goes, and this run
-    // keeps no times, ranks or options. Replays are files of their own.
+    // there but can't be read is left alone: file goes, and this run keeps
+    // no times or ranks. Replays are files of their own.
     game::SaveData LoadPlayersSave(std::optional<std::filesystem::path>& file) {
       if (!file) {
         return {};
@@ -111,6 +125,26 @@ namespace ace::app {
             error.what());
         file.reset();
         return {};
+      }
+    }
+
+    // What the player last set; none before there is a settings.ini.
+    // Settings that are there but can't be read are left alone, as the
+    // save: file goes, and this run keeps none.
+    std::optional<assets::Settings> LoadPlayersSettings(
+        std::optional<std::filesystem::path>& file) {
+      if (!file) {
+        return std::nullopt;
+      }
+      try {
+        return assets::LoadSettings(*file);
+      } catch (const assets::DataError& error) {
+        SDL_Log(
+            "The settings can't be read, so this run starts with the first "
+            "ones and keeps none: %s",
+            error.what());
+        file.reset();
+        return std::nullopt;
       }
     }
 
@@ -170,30 +204,33 @@ namespace ace::app {
       : data(OpenData()),
         texts(assets::GameText::Read(
             assets::ReadTextFile(data.Path() / "texts.txt"), "texts.txt")),
-        saveFolder(platform::SavePlace()),
-        saveFile(SaveFileIn(saveFolder)),
+        saveFolder(PlayersFolder()),
+        saveFile(FileIn(saveFolder, "savedata.dat")),
+        settingsFile(FileIn(saveFolder, "settings.ini")),
         replays(data.Path() / "replays", saveFolder),
-        windowMode(saveFolder),
-        game(MakeSeed(), replays.Find(), LoadPlayersSave(saveFile)),
+        settingsAtStart(LoadPlayersSettings(settingsFile)),
+        game(MakeSeed(), replays.Find(),
+             assets::WithSettings(LoadPlayersSave(saveFile), settingsAtStart),
+             settingsAtStart.value_or(assets::Settings{}).lastRace),
+        isFullscreen(settingsAtStart.value_or(assets::Settings{}).isFullscreen),
         gpu(StartVideo()),
-        window(
-            OpenWindow(gpu, game.Saved().options, windowMode.IsFullscreen())),
+        window(OpenWindow(gpu, game.Saved().options, isFullscreen)),
         renderer(gpu, window.ColorFormat()),
         startMessage(std::in_place, gpu, data.Path(), texts),
         touchButtons(gpu),
         touches(ScreenPictures::ASPECT, platform::IS_PHONE) {
     SDL_Log("GPU driver: %s", SDL_GetGPUDeviceDriver(gpu.Device()));
     platform::ShowIcon(window.Handle());
-    if (windowMode.IsFullscreen()) {
+    if (isFullscreen) {
       SDL_HideCursor();
     }
   }
 
   SDL_AppResult App::HandleEvent(const SDL_Event& event) {
     if (IsFullscreenKey(event)) {
-      const bool isFullscreen =
+      const bool wasFullscreen =
           (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_FULLSCREEN) != 0;
-      SDL_SetWindowFullscreen(window.Handle(), !isFullscreen);
+      SDL_SetWindowFullscreen(window.Handle(), !wasFullscreen);
       return SDL_APP_CONTINUE;
     }
     if (platform::IS_PHONE && event.type == SDL_EVENT_KEY_DOWN &&
@@ -358,20 +395,19 @@ namespace ace::app {
     return (SDL_GetWindowFlags(window.Handle()) & HIDDEN) != 0;
   }
 
-  void App::KeepWindowMode(bool isFullscreen) {
+  void App::KeepWindowMode(bool newFullscreen) {
     if constexpr (platform::IS_PHONE) {
       // There is nothing to choose.
       return;
     }
-    if (isFullscreen) {
+    if (newFullscreen) {
       SDL_HideCursor();
     } else {
       SDL_ShowCursor();
     }
-    try {
-      windowMode.Keep(isFullscreen);
-    } catch (const assets::DataError& error) {
-      SDL_Log("The next start won't know about fullscreen: %s", error.what());
+    if (newFullscreen != isFullscreen) {
+      isFullscreen = newFullscreen;
+      KeepSettings();
     }
   }
 
@@ -414,14 +450,37 @@ namespace ace::app {
       return;
     }
     savedCount = game.SaveCount();
+    // Until settings.ini keeps the options, the save keeps them too, as the
+    // original's and older versions' did.
+    const bool hasSettings = KeepSettings();
     if (!saveFile) {
       return;
     }
     try {
-      assets::StoreSave(*saveFile, game.Saved());
+      assets::StoreSave(*saveFile, game.Saved(),
+                        hasSettings ? assets::SaveLayout::PROGRESS
+                                    : assets::SaveLayout::WHOLE);
     } catch (const assets::DataError& error) {
       // The game goes on; the next change tries again.
       SDL_Log("%s", error.what());
+    }
+  }
+
+  bool App::KeepSettings() {
+    if (!settingsFile) {
+      return false;
+    }
+    try {
+      assets::StoreSettings(*settingsFile, {
+                                               .options = game.Saved().options,
+                                               .isFullscreen = isFullscreen,
+                                               .lastRace = game.Picked(),
+                                           });
+      return true;
+    } catch (const assets::DataError& error) {
+      // The game goes on; the next change tries again.
+      SDL_Log("%s", error.what());
+      return false;
     }
   }
 

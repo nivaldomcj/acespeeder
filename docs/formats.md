@@ -50,6 +50,7 @@ Static, from `AceSpeeder_window.exe` (the code that sets the defaults, reads and
 - Without a file the game uses its defaults (no times, no ranks, all options on, 640 × 480) and writes them out. The reader doesn't check what it reads. At start-up the game loads the file once before setting the defaults and then writes it back, so the fields a short file lacks end up as 0 (no best time can be beaten, missing stage ranks become rank A, sound and music off, 320 × 240), and are saved that way.
 - Each whole number is read into a field of two bytes with a store of four, so each store spills into the next field. Because the attract mode's course is read after its machine and right before it in memory, the machine always loads as 0. Nothing else is lost.
 - The full-game flag and the password of the shareware edition are not saved; the reader always sets the flag.
+- The port writes only the first 80 lines, the progress. The options, with the port's own settings, are in `settings.ini` beside it, an INI file of the port's: `[sound]` (music, effects), `[screen]` (graphics, size, fullscreen) and `[menu]` (the race picked last), one `name = value` line each. When there is no `settings.ini` yet, the options come from the six last lines of a save that has them, the original's or an older port's.
 
 ## Courses
 

@@ -294,7 +294,8 @@ TEST_CASE("every race puts its own tints and searchlights on the course") {
   Run(game, 200);
   REQUIRE(std::holds_alternative<ace::game::MenuScreen>(game.CurrentScreen()));
   // The same course again, which the game still has.
-  Play(game, ThroughMenu({.mode = Choice::PRACTICE}));
+  Play(game,
+       ThroughMenu({.mode = Choice::PRACTICE}, game.Picked(), game.Saved()));
   Run(game, 70);
   REQUIRE(std::holds_alternative<RaceScreen>(game.CurrentScreen()));
   CHECK(std::get<RaceScreen>(game.CurrentScreen()).Dressing() != dressing);

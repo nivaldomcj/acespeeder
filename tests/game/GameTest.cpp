@@ -23,6 +23,7 @@ using ace::game::MenuScreen;
 using ace::game::OpeningScreen;
 using ace::game::RaceMode;
 using ace::game::RaceScreen;
+using ace::game::RaceSetup;
 using ace::game::Rank;
 using ace::game::Replay;
 using ace::game::Sound;
@@ -37,8 +38,9 @@ namespace {
   // for.
   class Player {
   public:
-    explicit Player(const CourseSet& replays = CourseSet{}.set())
-        : game(7, replays) {}
+    explicit Player(const CourseSet& replays = CourseSet{}.set(),
+                    const RaceSetup& picked = {})
+        : game(7, replays, {}, picked) {}
 
     void Tick(const ControlSet& held = {}) {
       game.Advance(held);
@@ -78,7 +80,8 @@ namespace {
     void Choose(Choice mode, int course = 0) {
       WaitFor<MenuScreen>();
       const Script script =
-          ThroughMenu({.mode = mode, .course = CourseNumber::At(course)});
+          ThroughMenu({.mode = mode, .course = CourseNumber::At(course)},
+                      game.Picked(), game.Saved());
       for (const ControlSet& held : script.Ticks()) {
         Tick(held);
       }
@@ -403,8 +406,8 @@ TEST_CASE("a replay is asked for each time, and its machine is taken") {
   CHECK(player.Played().Setup().machine == 6);
   CHECK(player.Race().MachineOf(0) == 6);
   player.LeaveRace();
-  // The menu starts anew, with the first machine.
-  CHECK(player.Played().Setup() == ace::game::RaceSetup{});
+  // The race is forgotten, with its machine.
+  CHECK(player.Played().Setup() == RaceSetup{});
   player.Bring(ace::tests::DrivenOn(ace::tests::StraightCourse(), 1));
   // The same course is not loaded again.
   player.StartRace(Choice::REPLAY, 2);
@@ -501,4 +504,62 @@ TEST_CASE("the fingerprint tells apart what will go another way") {
   const Game with(1, CourseSet{}.set());
   CHECK(without.StateFingerprint() != with.StateFingerprint());
   CHECK(without.StateFingerprint() == Game(1).StateFingerprint());
+  // The last pick decides where the menu opens.
+  const Game picked(1, {}, {}, RaceSetup{.machine = 1});
+  CHECK(without.StateFingerprint() != picked.StateFingerprint());
+}
+
+TEST_CASE("the menu opens on the player's last race, not the attract mode's") {
+  Player player;
+  CHECK(player.Played().Picked() == RaceSetup{});
+  player.StartRace(Choice::PRACTICE, 3);
+  player.LeaveRace();
+  const RaceSetup practice{
+      .mode = RaceMode::PRACTICE,
+      .course = {.course = 3},
+  };
+  CHECK(player.Played().Picked() == practice);
+  const auto chosen = [&player] {
+    return std::get<MenuScreen>(player.Played().CurrentScreen()).Chosen();
+  };
+  CHECK(chosen() == Choice::PRACTICE);
+  // Left alone: a course demo, then a replay.
+  player.WaitFor<CourseDemoScreen>();
+  player.WaitFor<MenuScreen>();
+  player.WaitFor<RaceScreen>();
+  REQUIRE(player.Played().Setup().mode == RaceMode::REPLAY);
+  player.WaitFor<MenuScreen>();
+  CHECK(player.Played().Picked() == practice);
+  CHECK(chosen() == Choice::PRACTICE);
+  player.StartRace(Choice::REPLAY, 8);
+  CHECK(player.Played().Setup().course == CourseNumber::At(8));
+  CHECK(player.Played().Picked() ==
+        RaceSetup{.mode = RaceMode::REPLAY, .course = CourseNumber::At(8)});
+}
+
+TEST_CASE("every race picked in the menu is to be saved, the same one too") {
+  Player player;
+  player.WaitFor<MenuScreen>();
+  const int before = player.Played().SaveCount();
+  player.StartRace(Choice::PRACTICE, 3);
+  CHECK(player.Played().SaveCount() == before + 1);
+  player.LeaveRace();
+  player.StartRace(Choice::PRACTICE, 3);
+  CHECK(player.Played().SaveCount() == before + 2);
+}
+
+TEST_CASE("a game started with a pick opens its menu on it") {
+  const RaceSetup picked{
+      .mode = RaceMode::REPLAY,
+      .course = {.stage = 1, .course = 2},
+      .machine = 4,
+  };
+  Player player(CourseSet{}.set(), picked);
+  CHECK(player.Played().Picked() == picked);
+  player.WaitFor<MenuScreen>();
+  CHECK(std::get<MenuScreen>(player.Played().CurrentScreen()).Chosen() ==
+        Choice::REPLAY);
+  player.StartRace(Choice::PRACTICE);
+  CHECK(player.Played().Setup().course == CourseNumber{});
+  CHECK(player.Played().Picked() == RaceSetup{.mode = RaceMode::PRACTICE});
 }

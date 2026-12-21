@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,12 @@ namespace ace::assets {
     std::string_view line;
     int lineNumber = 0;
   };
+
+  // The text without the spaces, tabs and carriage returns around it.
+  std::string_view Trim(std::string_view text);
+
+  // The whole value as a number; none for anything else.
+  std::optional<int> ParseInt(std::string_view value);
 
   // The shortest decimal that reads back as exactly the same number.
   std::string ToText(float value);

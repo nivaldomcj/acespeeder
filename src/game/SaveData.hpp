@@ -24,6 +24,10 @@ namespace ace::game {
 
   // The options, which the menu's settings change.
   struct Options {
+    // How many values graphics and each screen size can take.
+    static constexpr int GRAPHICS_LEVELS = 8;
+    static constexpr int SCREEN_SIZES = 3;
+
     // Which of the sky, the scenery and the lights are drawn: 0 for all
     // three, 7 for none.
     int graphics = 0;
@@ -53,8 +57,9 @@ namespace ace::game {
   // Original: the switch in 0x417e50, and 0x41cc20 for the sky.
   Detail DetailOf(const Options& options);
 
-  // What the game keeps between runs, in savedata.dat (docs/formats.md).
-  // Original: 0x454718 and on, the parts the file holds.
+  // What the game keeps between runs: the progress in savedata.dat
+  // (docs/formats.md), the options in settings.ini beside it. Original:
+  // 0x454718 and on, the parts its savedata.dat holds.
   struct SaveData {
     std::array<CourseRecord, COURSES> records{};
     std::array<Rank, STAGES> bestRanks = NoRanks();

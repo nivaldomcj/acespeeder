@@ -84,6 +84,7 @@ add_library(ace_assets STATIC
   src/assets/ReplayFile.cpp
   src/assets/ReplayFolders.cpp
   src/assets/SaveFile.cpp
+  src/assets/SettingsFile.cpp
   src/assets/TextLines.cpp
   src/assets/TextureFiles.cpp
   src/assets/WaveFile.cpp
@@ -212,7 +213,7 @@ set(appSources
   src/app/ScreenPictures.cpp
   src/app/StartMessage.cpp
   src/app/TouchButtons.cpp
-  src/app/WindowMode.cpp
+  src/app/WindowSize.cpp
 )
 if(ANDROID)
   # Android starts a game through Java, which loads it.
@@ -407,7 +408,7 @@ if(ACE_TESTS)
       tests/app/ScreenPicturesTest.cpp
       tests/app/StartMessageTest.cpp
       tests/app/TouchButtonsTest.cpp
-      tests/app/WindowModeTest.cpp
+      tests/app/WindowSizeTest.cpp
       tests/assets/CourseFileTest.cpp
       tests/assets/DataFolderTest.cpp
       tests/assets/FilesTest.cpp
@@ -418,6 +419,7 @@ if(ACE_TESTS)
       tests/assets/ReplayFileTest.cpp
       tests/assets/ReplayFoldersTest.cpp
       tests/assets/SaveFileTest.cpp
+      tests/assets/SettingsFileTest.cpp
       tests/assets/TextureFilesTest.cpp
       tests/assets/WaveFileTest.cpp
       tests/assets/extractor/CabinetTest.cpp
@@ -455,7 +457,7 @@ if(ACE_TESTS)
       src/app/ScreenPictures.cpp
       src/app/StartMessage.cpp
       src/app/TouchButtons.cpp
-      src/app/WindowMode.cpp
+      src/app/WindowSize.cpp
       src/app/GameFont.cpp
       src/viewer/Options.cpp
     )

@@ -3,10 +3,10 @@
 #include "app/ScreenPictures.hpp"
 #include "app/StartMessage.hpp"
 #include "app/TouchButtons.hpp"
-#include "app/WindowMode.hpp"
 #include "assets/DataFolder.hpp"
 #include "assets/GameText.hpp"
 #include "assets/ReplayFolders.hpp"
+#include "assets/SettingsFile.hpp"
 #include "game/Course.hpp"
 #include "game/Game.hpp"
 #include "game/GameRunner.hpp"
@@ -51,7 +51,7 @@ namespace ace::app {
     // Whether the window can't be seen at all.
     [[nodiscard]] bool IsHidden() const;
     // Into fullscreen or out of it, as the window has just gone.
-    void KeepWindowMode(bool isFullscreen);
+    void KeepWindowMode(bool newFullscreen);
     // Reads a course the game needs and readies its pictures.
     game::Course LoadCourse(const game::CourseNumber& number);
     // Reads a replay the game needs, or says in the log why it can't.
@@ -67,8 +67,10 @@ namespace ace::app {
     void SetSoundPaused(bool isPaused);
     // Starts counting time anew, so what went by is never made up for.
     void RestartClock();
-    // Writes the save when the game has changed it.
+    // Writes the save and the settings when the game has changed them.
     void KeepSave();
+    // Writes the settings as they are now. Whether settings.ini has them.
+    bool KeepSettings();
     // Writes the race the player has just chosen to keep.
     void KeepReplay();
     void Draw(const render::Scene& scene);
@@ -80,9 +82,14 @@ namespace ace::app {
     std::optional<std::filesystem::path> saveFolder;
     // None also when the save in it can't be read.
     std::optional<std::filesystem::path> saveFile;
+    // None also when the settings in it can't be read.
+    std::optional<std::filesystem::path> settingsFile;
     assets::ReplayFolders replays;
-    WindowMode windowMode;
+    // None before there is a settings.ini. From then on the game has the
+    // options and the last race.
+    std::optional<assets::Settings> settingsAtStart;
     game::Game game;
+    bool isFullscreen = false;
 
     // Destroyed in reverse order.
     render::Gpu gpu;

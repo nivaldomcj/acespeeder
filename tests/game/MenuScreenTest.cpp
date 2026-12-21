@@ -34,8 +34,9 @@ namespace {
 
   class OpenMenu {
   public:
-    explicit OpenMenu(const CourseSet& replays = {}, const SaveData& save = {})
-        : replays(replays), save(save) {}
+    explicit OpenMenu(const CourseSet& replays = {}, const SaveData& save = {},
+                      const RaceSetup& picked = {})
+        : menu(picked), replays(replays), save(save) {}
 
     std::optional<Event> Tick(const ControlSet& held = {}) {
       controls.Advance(held);
@@ -62,7 +63,7 @@ namespace {
     void OpenMode(Choice choice) {
       Wait(TITLE);
       Press(Control::BUTTON);
-      for (int i = 0; i < static_cast<int>(choice); ++i) {
+      for (int i = 0; i < MenuScreen::CHOICES && menu.Chosen() != choice; ++i) {
         Press(Control::RIGHT);
       }
       REQUIRE(menu.Chosen() == choice);
@@ -179,6 +180,101 @@ TEST_CASE("Replay goes by the stage and a course with a replay") {
   CHECK(open.Ending() == Event::RACE);
   CHECK(open.Menu().Setup() == RaceSetup{.mode = RaceMode::REPLAY,
                                          .course = {.stage = 1, .course = 1}});
+}
+
+TEST_CASE("the menu opens on the race the player picked last") {
+  const RaceSetup picked{
+      .mode = RaceMode::PRACTICE,
+      .course = {.stage = 1, .course = 4},
+      .machine = 3,
+  };
+  SaveData save;
+  save.bestRanks.at(0) = Rank::C;
+  OpenMenu open({}, save, picked);
+  open.Wait(TITLE);
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Chosen() == Choice::PRACTICE);
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Setup().machine == 3);
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Setup().course.stage == 1);
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Setup().course.course == 4);
+  open.Press(Control::BUTTON);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() == picked);
+}
+
+TEST_CASE("another mode starts on the last pick's machine, stage and course") {
+  const RaceSetup picked{
+      .mode = RaceMode::RACING,
+      .course = {.stage = 2, .course = 5},
+      .machine = 6,
+  };
+  CourseSet replays;
+  replays.set(CourseNumber{.stage = 2, .course = 5}.Index());
+  OpenMenu open(replays, {}, picked);
+  open.OpenMode(Choice::PRACTICE);
+  CHECK(open.Menu().Setup().machine == 6);
+  open.Press(Control::RIGHT);
+  REQUIRE(open.Menu().Setup().machine == 7);
+  // Picking a mode again starts the rest on the last pick again.
+  open.Press(Control::BACK);
+  open.Press(Control::LEFT);
+  REQUIRE(open.Menu().Chosen() == Choice::RACING);
+  open.Press(Control::RIGHT);
+  open.Press(Control::RIGHT);
+  REQUIRE(open.Menu().Chosen() == Choice::REPLAY);
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::STAGES);
+  open.Press(Control::BUTTON);
+  open.Press(Control::BUTTON);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() == RaceSetup{.mode = RaceMode::REPLAY,
+                                         .course = picked.course,
+                                         .machine = 6});
+}
+
+TEST_CASE("a picked stage that is no longer open gives the first") {
+  // As when the save was deleted, but not the settings.
+  const RaceSetup picked{
+      .mode = RaceMode::PRACTICE,
+      .course = {.stage = 2, .course = 4},
+  };
+  const Choice mode = GENERATE(Choice::RACING, Choice::PRACTICE);
+  OpenMenu open({}, {}, picked);
+  open.OpenMode(mode);
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Setup().course.stage == 0);
+  CHECK(open.CanGoOn());
+  // Replay needs no open stage.
+  CourseSet replays;
+  replays.set(picked.course.Index());
+  OpenMenu replay(replays, {}, picked);
+  replay.OpenMode(Choice::REPLAY);
+  CHECK(replay.Menu().Setup().course == picked.course);
+}
+
+TEST_CASE("Racing starts on a stage's first course after any pick") {
+  OpenMenu open({}, {},
+                RaceSetup{.mode = RaceMode::PRACTICE, .course = {.course = 4}});
+  open.OpenMode(Choice::RACING);
+  open.Press(Control::BUTTON);
+  open.Press(Control::BUTTON);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() == RaceSetup{});
+}
+
+TEST_CASE("a menu that opens on a pick shows its mode in front") {
+  OpenMenu open({}, {}, RaceSetup{.mode = RaceMode::REPLAY});
+  open.Wait(TITLE);
+  open.Press(Control::BUTTON);
+  open.Wait(60);
+  const std::vector<Prop> boxes = Models(open.Menu(), PropKind::MODE_BOX);
+  REQUIRE(boxes.size() == 5);
+  CHECK(std::ranges::min_element(boxes, {}, [](const Prop& prop) {
+          return prop.pose.position.z;
+        })->number == static_cast<int>(Choice::REPLAY));
 }
 
 TEST_CASE("Racing and Practice take a stage once the one before has a rank") {

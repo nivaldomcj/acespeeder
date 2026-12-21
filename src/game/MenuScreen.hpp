@@ -19,8 +19,9 @@ namespace ace::game {
   // play. A page comes in while the one before still leaves. Racing goes by
   // the machine and the stage, Practice by the course too, Replay by the
   // stage and the course. Racing and Practice take only the stages that are
-  // open, Replay only the courses with a replay. It starts anew each time:
-  // the last race's choices are forgotten. Original: 0x420510 and 0x422d30.
+  // open, Replay only the courses with a replay. Original: 0x420510 and
+  // 0x422d30, whose menu starts anew each time it opens; ours opens on the
+  // race the player picked last.
   class MenuScreen {
   public:
     // Original: 200 to 1200. Its page 1100, for the password of the edition
@@ -61,6 +62,24 @@ namespace ace::game {
       // The settings page was left: they are to be kept. The menu goes on.
       SETTINGS_KEPT,
     };
+
+    // How many modes there are to choose from.
+    static constexpr int CHOICES = 5;
+
+    // With the mode of the race the player picked last in front, and once a
+    // mode is chosen, its machine, stage and course; Racing starts on the
+    // stage's first course. Nothing picked yet: Racing, the first machine
+    // and course 1-1, as the original's menu always opens.
+    explicit MenuScreen(const RaceSetup& picked = {});
+
+    [[nodiscard]] static Choice ChoiceOf(RaceMode mode);
+
+    // Where a mode's pages start, its machine, stage and course: on the last
+    // pick's, but Racing on the stage's first course, and Racing and
+    // Practice on the first stage if the pick's has closed since.
+    [[nodiscard]] static RaceSetup PagesStart(Choice mode,
+                                              const RaceSetup& picked,
+                                              const SaveData& save);
 
     // replays: the courses that have one; save: which stages are open, and
     // the options, which the settings page changes.
@@ -143,6 +162,8 @@ namespace ace::game {
     // What is chosen on each page with a carousel: the mode, the machine, the
     // stage and the course.
     std::array<int, 4> choices{};
+    // The race picked last, on which the pages start.
+    RaceSetup picked;
     SettingRow row = SettingRow::SOUND;
     // Which way the open page's carousel turns: 1, -1 or 0.
     int turn = 0;

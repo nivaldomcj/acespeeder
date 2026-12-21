@@ -37,9 +37,9 @@ namespace ace::game {
   public:
     // seed: for the random numbers; the same seed and controls give the
     // same game. replays: the courses that have one; save: what earlier
-    // runs left.
+    // runs left; picked: the race picked last in an earlier run.
     explicit Game(std::uint64_t seed, const CourseSet& replays = {},
-                  const SaveData& save = {});
+                  const SaveData& save = {}, const RaceSetup& picked = {});
 
     // Runs one tick. Nothing happens while the game needs a replay or a
     // course.
@@ -66,15 +66,20 @@ namespace ace::game {
     [[nodiscard]] const Course& CurrentCourse() const;
 
     // The race or course demo that is on, or the last one. The menu forgets
-    // it as it opens, and starts anew with Racing on course 1-1.
+    // it as it opens.
     [[nodiscard]] const RaceSetup& Setup() const;
+
+    // The race the player picked last in the menu, or the one given at the
+    // start: the menu opens on it, also in the next run.
+    [[nodiscard]] const RaceSetup& Picked() const;
 
     [[nodiscard]] const SaveData& Saved() const;
     [[nodiscard]] const CourseSet& Replays() const;
 
     // How many times the game has changed what it saves: whoever runs it
-    // writes the save when this goes up. The original writes savedata.dat
-    // at each of these moments.
+    // writes the save and the settings when this goes up. The original
+    // writes savedata.dat at each of these moments but one: when the player
+    // picks a race, which only the menu's next opening needs.
     [[nodiscard]] int SaveCount() const;
 
     // The last race the player chose to keep, the course it was on, and how
@@ -122,6 +127,7 @@ namespace ace::game {
     Screen screen;
     Controls controls;
     RaceSetup setup;
+    RaceSetup picked;
     Random random;
     // Only for what shows and changes nothing else, such as the others'
     // machines in a race.

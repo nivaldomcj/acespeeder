@@ -19,6 +19,8 @@ using ace::game::ControlSet;
 using ace::game::Course;
 using ace::game::CourseNumber;
 using ace::game::PlaceOnRoad;
+using ace::game::RaceMode;
+using ace::game::RaceSetup;
 using ace::game::ROAD_MIDDLE;
 using ace::game::RoadKind;
 using ace::game::TICK_LENGTH;
@@ -120,10 +122,15 @@ namespace {
   }
 
   // Through the menu, and until its doors are closed and the race begins.
-  void Add(Script& script, const Pick& pick) {
+  // last: the race picked before, on which the menu opens.
+  void Add(Script& script, const Pick& pick, const RaceSetup& last = {}) {
     constexpr int DOORS = 60;
-    script.Append(ThroughMenu(pick)).Wait(DOORS);
+    script.Append(ThroughMenu(pick, last)).Wait(DOORS);
   }
+
+  // What the menu opens on after the practice race, and after its replay.
+  constexpr RaceSetup AFTER_PRACTICE{.mode = RaceMode::PRACTICE, .machine = 1};
+  constexpr RaceSetup AFTER_REPLAY{.mode = RaceMode::REPLAY, .machine = 1};
 
   // From the opening to a practice race, with every view.
   Script ToPractice(const CourseNumber& course) {
@@ -155,7 +162,7 @@ namespace {
   // left alone.
   Script Watch() {
     Script script;
-    Add(script, Pick{.mode = Choice::REPLAY});
+    Add(script, Pick{.mode = Choice::REPLAY}, AFTER_PRACTICE);
     script.Wait(80);
     script.Press(Control::BUTTON).Wait(10).Press(Control::BUTTON);
     return script.Wait(1000);
@@ -167,7 +174,10 @@ namespace {
     constexpr int TURN = 11;
     Script script;
     script.Wait(55).Press(Control::BUTTON).Wait(PAGE);
-    for (int i = 0; i < static_cast<int>(Choice::SETTINGS); ++i) {
+    // The menu opens on the replay's mode.
+    const auto from = ace::game::MenuScreen::ChoiceOf(AFTER_REPLAY.mode);
+    for (int i = static_cast<int>(from); i < static_cast<int>(Choice::SETTINGS);
+         ++i) {
       script.Press(Control::RIGHT).Wait(TURN);
     }
     script.Press(Control::BUTTON).Wait(PAGE);
@@ -190,7 +200,7 @@ namespace {
     script.Append(Settings());
     script.Wait(3510);
     // Each machine jumps in a way of its own, and this one falls.
-    Add(script, Pick{.mode = Choice::RACING, .machine = 2});
+    Add(script, Pick{.mode = Choice::RACING, .machine = 2}, AFTER_REPLAY);
     Add(script, Finish(), 507);
     Add(script, FallOff(), 375);
     Add(script, FallOff(), 375);
@@ -210,7 +220,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0xF48E003C206097B4U);
+  CHECK(played.fingerprint == 0xB984417BBFF61E3EU);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==

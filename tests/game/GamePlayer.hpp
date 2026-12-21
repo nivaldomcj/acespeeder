@@ -142,34 +142,41 @@ namespace ace::tests {
   };
 
   // From the tick in which the menu opens through its pages to a race, or as
-  // far as the menu lets one. The doors close after it, for 61 ticks.
-  inline Script ThroughMenu(const Pick& pick) {
+  // far as the menu lets one. The doors close after it, for 61 ticks. last:
+  // the race the player picked before, on which the menu opens; save: the
+  // game's, which decides where some pages start then.
+  inline Script ThroughMenu(const Pick& pick, const game::RaceSetup& last = {},
+                            const game::SaveData& save = {}) {
     using Choice = game::MenuScreen::Choice;
     // Until the title takes the button, and from one page to the next.
     constexpr int TITLE = 55;
     constexpr int PAGE = 43;
     constexpr int TURN = 11;
     Script script;
-    const auto choose = [&script](int steps) {
-      for (int step = 0; step < steps; ++step) {
+    // Turns right from one choice to another, of so many, and takes it.
+    const auto choose = [&script](int from, int to, int count) {
+      for (int step = 0; step < (to - from + count) % count; ++step) {
         script.Press(game::Control::RIGHT).Wait(TURN);
       }
       script.Press(game::Control::BUTTON);
     };
     script.Wait(TITLE).Press(game::Control::BUTTON).Wait(PAGE);
-    choose(static_cast<int>(pick.mode));
+    choose(static_cast<int>(game::MenuScreen::ChoiceOf(last.mode)),
+           static_cast<int>(pick.mode), game::MenuScreen::CHOICES);
     if (pick.mode == Choice::SETTINGS || pick.mode == Choice::EXIT) {
       return script.Wait(PAGE);
     }
+    const game::RaceSetup start =
+        game::MenuScreen::PagesStart(pick.mode, last, save);
     if (pick.mode != Choice::REPLAY) {
       script.Wait(PAGE);
-      choose(pick.machine);
+      choose(start.machine, pick.machine, game::MACHINES);
     }
     script.Wait(PAGE);
-    choose(pick.course.stage);
+    choose(start.course.stage, pick.course.stage, game::STAGES);
     if (pick.mode != Choice::RACING) {
       script.Wait(PAGE);
-      choose(pick.course.course);
+      choose(start.course.course, pick.course.course, game::COURSES_PER_STAGE);
     }
     return script;
   }

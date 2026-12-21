@@ -113,8 +113,8 @@ namespace ace::assets {
   }  // namespace
 
   game::SaveData ReadSave(std::string_view text) {
-    constexpr int LARGEST_SCREEN = 2;
-    constexpr int GRAPHICS = 7;
+    constexpr int LARGEST_SCREEN = game::Options::SCREEN_SIZES - 1;
+    constexpr int GRAPHICS = game::Options::GRAPHICS_LEVELS - 1;
     game::SaveData save;
     Numbers numbers(text);
     for (game::CourseRecord& record : save.records) {
@@ -141,7 +141,7 @@ namespace ace::assets {
     return save;
   }
 
-  std::string WriteSave(const game::SaveData& save) {
+  std::string WriteSave(const game::SaveData& save, SaveLayout layout) {
     std::string text;
     auto out = std::back_inserter(text);
     for (const game::CourseRecord& record : save.records) {
@@ -150,18 +150,19 @@ namespace ace::assets {
     for (const game::Rank rank : save.bestRanks) {
       std::format_to(out, "{}\n", static_cast<int>(rank));
     }
-    const game::Options& options = save.options;
-    for (const int value : {
-             save.attractMachine,
-             save.attractCourse,
-             options.graphics,
-             static_cast<int>(options.music),
-             static_cast<int>(options.soundEffects),
-             options.unused,
-             options.screenSize,
-             options.chosenScreenSize,
-         }) {
-      std::format_to(out, "{}\n", value);
+    std::format_to(out, "{}\n{}\n", save.attractMachine, save.attractCourse);
+    if (layout == SaveLayout::WHOLE) {
+      const game::Options& options = save.options;
+      for (const int value : {
+               options.graphics,
+               static_cast<int>(options.music),
+               static_cast<int>(options.soundEffects),
+               options.unused,
+               options.screenSize,
+               options.chosenScreenSize,
+           }) {
+        std::format_to(out, "{}\n", value);
+      }
     }
     return text;
   }
@@ -174,9 +175,9 @@ namespace ace::assets {
     return ReadSave(ReadTextFile(file));
   }
 
-  void StoreSave(const std::filesystem::path& file,
-                 const game::SaveData& save) {
-    ReplaceFile(file, WriteSave(save));
+  void StoreSave(const std::filesystem::path& file, const game::SaveData& save,
+                 SaveLayout layout) {
+    ReplaceFile(file, WriteSave(save, layout));
   }
 
 }  // namespace ace::assets

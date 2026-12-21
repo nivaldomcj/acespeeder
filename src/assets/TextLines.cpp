@@ -18,14 +18,6 @@ namespace ace::assets {
 
     constexpr std::string_view SPACES = " \t\r";
 
-    std::string_view Trim(std::string_view text) {
-      const std::size_t first = text.find_first_not_of(SPACES);
-      if (first == std::string_view::npos) {
-        return {};
-      }
-      return text.substr(first, text.find_last_not_of(SPACES) - first + 1);
-    }
-
     // Takes only what ToText writes: no "nan", "inf", hex or spaces, which
     // the C library would take too.
     //
@@ -97,14 +89,11 @@ namespace ace::assets {
   }
 
   int TextLines::ToInt(std::string_view value) const {
-    int number = 0;
-    const char* const end = std::to_address(value.end());
-    const auto result =
-        std::from_chars(std::to_address(value.begin()), end, number);
-    if (result.ec != std::errc{} || result.ptr != end) {
+    const std::optional<int> number = ParseInt(value);
+    if (!number) {
       Fail(std::format("\"{}\" is not a whole number", value));
     }
-    return number;
+    return *number;
   }
 
   float TextLines::ToFloat(std::string_view value) const {
@@ -125,6 +114,25 @@ namespace ace::assets {
 
   void TextLines::Fail(std::string_view why) const {
     throw DataError(std::format("{}, line {}: {}", fileName, lineNumber, why));
+  }
+
+  std::string_view Trim(std::string_view text) {
+    const std::size_t first = text.find_first_not_of(SPACES);
+    if (first == std::string_view::npos) {
+      return {};
+    }
+    return text.substr(first, text.find_last_not_of(SPACES) - first + 1);
+  }
+
+  std::optional<int> ParseInt(std::string_view value) {
+    int number = 0;
+    const char* const end = std::to_address(value.end());
+    const auto result =
+        std::from_chars(std::to_address(value.begin()), end, number);
+    if (result.ec != std::errc{} || result.ptr != end) {
+      return std::nullopt;
+    }
+    return number;
   }
 
   std::string ToText(float value) {

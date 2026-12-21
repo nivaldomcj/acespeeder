@@ -8,8 +8,13 @@
 
 namespace ace::game {
 
-  Game::Game(std::uint64_t seed, const CourseSet& replays, const SaveData& save)
-      : random(seed), looks(~seed), replays(replays), save(save) {
+  Game::Game(std::uint64_t seed, const CourseSet& replays, const SaveData& save,
+             const RaceSetup& picked)
+      : picked(picked),
+        random(seed),
+        looks(~seed),
+        replays(replays),
+        save(save) {
     // A new size counts from the next start on. Original: 0x41d340.
     this->save.options.screenSize = save.options.chosenScreenSize;
   }
@@ -75,6 +80,10 @@ namespace ace::game {
     return setup;
   }
 
+  const RaceSetup& Game::Picked() const {
+    return picked;
+  }
+
   const SaveData& Game::Saved() const {
     return save;
   }
@@ -131,6 +140,8 @@ namespace ace::game {
     switch (*event) {
       case MenuScreen::Event::RACE:
         setup = menu.Setup();
+        picked = setup;
+        ++saveCount;
         GoTo(Destination::RACE);
         break;
       case MenuScreen::Event::ATTRACT:
@@ -197,7 +208,7 @@ namespace ace::game {
   // Original: 0x419600, in Menu_Init.
   void Game::OpenMenu() {
     setup = {};
-    screen = MenuScreen();
+    screen = MenuScreen(picked);
     PlayTune(Tune::MENU);
   }
 
@@ -304,6 +315,7 @@ namespace ace::game {
         screen);
     controls.AddTo(fingerprint);
     setup.AddTo(fingerprint);
+    picked.AddTo(fingerprint);
     random.AddTo(fingerprint);
     looks.AddTo(fingerprint);
     save.AddTo(fingerprint);
