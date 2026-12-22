@@ -7,9 +7,9 @@ namespace ace::game {
 
   namespace {
 
-    // Original: 0x419b1a to 0x419b46.
-    constexpr std::array<float, STAGES> PARS{
-        464.0f, 483.0f, 492.0f, 537.0f, 552.0f, 564.0f,
+    // Original: 0x419b1a to 0x419b46, and 0x418fda to 0x418fee in the remix.
+    constexpr std::array<float, ALL_STAGES> PARS{
+        464.0f, 483.0f, 492.0f, 537.0f, 552.0f, 564.0f, 647.0f, 694.0f, 723.0f,
     };
 
     std::size_t IndexOf(CourseNumber course) {
@@ -29,8 +29,11 @@ namespace ace::game {
   }
 
   bool SaveData::IsOpen(int stage) const {
-    return stage == 0 ||
-           bestRanks.at(static_cast<std::size_t>(stage - 1)) != Rank::NONE;
+    const auto hasRank = [this](int number) {
+      return bestRanks.at(static_cast<std::size_t>(number)) != Rank::NONE;
+    };
+    return stage == 0 || hasRank(stage - 1) ||
+           (IsRemix(stage) && hasRank(stage));
   }
 
   const CourseRecord& SaveData::RecordOf(CourseNumber course) const {
@@ -57,6 +60,7 @@ namespace ace::game {
       fingerprint.Add(static_cast<int>(rank));
     }
     fingerprint.Add(attractCourse);
+    fingerprint.Add(attractRemixCourse);
     fingerprint.Add(attractMachine);
     fingerprint.Add(options.graphics);
     fingerprint.Add(options.music);
@@ -75,8 +79,8 @@ namespace ace::game {
     constexpr double PER_RETRY = 100.0;
     // Summed in double, which holds six floats exactly.
     double sum = 0.0;
-    for (const float time : courseTimes) {
-      sum += time;
+    for (int course = 0; course < CoursesIn(stage); ++course) {
+      sum += courseTimes.at(static_cast<std::size_t>(course));
     }
     const auto ratio = static_cast<float>(sum / ParOf(stage));
     // Past every mark the original keeps the last run's rank, a slip: here

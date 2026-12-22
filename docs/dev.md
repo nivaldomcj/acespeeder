@@ -2,7 +2,7 @@
 
 ## Your copy of the game
 
-Put your copy of the installer at `originals/acespeeder.exe`. The folder is git-ignored; nothing in it is ever committed.
+Put your copy of the installer at `originals/acespeeder.exe`, and the remix's, if you have it, at `originals/acespeederremix.exe`. The folder is git-ignored; nothing in it is ever committed.
 
 ## Looking at the game's files
 
@@ -16,7 +16,7 @@ It prints `can't find package.cab`, which is harmless (see `docs/formats.md`). T
 
 ## The player's build
 
-`./build.sh` makes the whole game on a Mac: it compiles the release build and runs the extractor on `originals/acespeeder.exe` (or the installer you name), which leaves the game's data in `build/data` and its icon in `build/AppIcon.icon`. Next it adds the sound bank that plays the music, which CMake has downloaded. Last it puts the program, the data and the icon into an app, `build/AceSpeeder.app`, and signs it, so nothing in the app may change after that.
+`./build.sh` makes the whole game on a Mac: it compiles the release build and runs the extractor on `originals/acespeeder.exe` (or the installer you name) and on an `acespeederremix.exe` in the same folder, which leaves the game's data in `build/data` and its icon in `build/AppIcon.icon`. Next it adds the sound bank that plays the music, which CMake has downloaded. Last it puts the program, the data and the icon into an app, `build/AceSpeeder.app`, and signs it, so nothing in the app may change after that.
 
 The icon is the original's own, read from the program in the installer and written as shapes in a light and a dark look. `scripts/fill-app.sh` puts data and icon into an app, the Mac's and the iPhone's alike.
 
@@ -30,7 +30,7 @@ On Linux `build.sh` uses the system's own Clang. `scripts/linux-packages.sh` nam
 
 ## The game's data
 
-`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently or the build adds something else.
+`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently or the build adds something else.
 
 For a development build, make the folder once:
 
@@ -44,7 +44,7 @@ cmake --build --preset dev --target data
 
 ```sh
 build/dev/ace_viewer                  # the models, one at a time
-build/dev/ace_viewer 1-1              # a course
+build/dev/ace_viewer 1-1              # a course; the remix's are 7-1 to 9-4
 build/dev/ace_viewer 1-1 --along 2.5 --picture view.png
 ```
 
@@ -191,13 +191,13 @@ The procedures that agents follow come from a skill kit, the private repository 
 - `Game::StateFingerprint()` stands for everything that decides how the game goes on. Each class with state has an `AddTo(Fingerprint&)`.
 - `game::GameRunner` turns real time into ticks, controls and loaded courses. The app and the tests share it.
 - `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
-- `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy.
+- `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy; `RemixCourses()` does so with the remix's 12.
 - `tests/game/Scout.hpp` drives the real courses, looking a little ahead; `StageTest.cpp` finishes every stage with it, from the menu to the closing.
 - `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel, in one for the iPhone simulator, with Wine in the one for Windows, with Docker in the one for Linux and on a virtual phone in the one for Android, and compares them. `scripts/check.sh` runs it.
 - A test tagged `[.fingerprints]` prints what `compare-builds.sh` compares. Pictures between two ticks come from `Motion::At`; every tick calls `MoveTo` or `JumpTo` on everything that moves.
 - The allowed math functions are listed in `AGENTS.md`, "Code".
 
-Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how.
+Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how. `analysis/remix/reference.py` runs those scripts on the remix's program, for its courses and replays (`analysis/remix/courses/`, `analysis/remix/car/`).
 
 - `recorded.bin`: pairs of ticks from recordings of the running game. `emulated.bin`: the same from the original's code in an emulator, with the car thrown about on all 36 courses, for what no recording shows (falls, gaps, odd hits). Each pair is a test of one tick, so a difference can't grow: the first pair that differs says where to look.
 - `races.bin`: whole races with the inputs of the shipped replays, the player's car alone. `fleet.bin`: the same with all eight cars. `port.bin`: the same for 36 races driven in the port; after a change to what a race records, write them anew with `ace_game_tests "[.replays]"`, then run `car.py port`.
@@ -228,7 +228,7 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - The tests that read references made from the original, local files in `analysis/` that they skip without: the `*ReferenceTest.cpp` files, `GlowingWordsTest`, `CourseMeshTest`, `EffectsTest`, `SceneryTest`, `RoadTest`, `FeelTest`, `ReplayTest`, and the extractor's `CourseReaderTest` and `InstallerTest`. A reviewer can't run them: you do. A changed expectation or tolerance in them needs the task's reason.
 - The recorded fingerprint in `tests/game/PlayedGameTest.cpp` changes whenever the game's logic, its state or the script does, and is then recorded again; a change without such a reason is a bug (the `simulation-tests` skill).
 - The test programs are Catch2 v3, which shuffles its tests with a new seed in each process: a run split into parts gives each part the same `--rng-seed` (the `verification-before-completion` skill).
-- The player's own files, which a finding about data loss concerns, are `savedata.dat`, `settings.ini` and the replays `replay_<stage>_<course>.dat`, all in the folder `SavePlace()` gives.
+- The player's own files, which a finding about data loss concerns, are `savedata.dat`, `savedata_remix.dat`, `settings.ini` and the replays `replay_<stage>_<course>.dat` and `replay_remix_<stage>_<course>.dat`, all in the folder `SavePlace()` gives.
 
 ## What we change in SDL
 

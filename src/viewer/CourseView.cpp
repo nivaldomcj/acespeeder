@@ -15,8 +15,6 @@ namespace ace::viewer {
 
   namespace {
 
-    constexpr int COURSES = game::STAGES * game::COURSES_PER_STAGE;
-
     bool IsDigitUpTo(char c, int most) {
       return c >= '1' && c < '1' + most;
     }
@@ -51,9 +49,9 @@ namespace ace::viewer {
   }  // namespace
 
   bool CourseView::IsCourse(std::string_view name) {
-    return name.size() == 3 && IsDigitUpTo(name.front(), game::STAGES) &&
+    return name.size() == 3 && IsDigitUpTo(name.front(), game::ALL_STAGES) &&
            name.at(1) == '-' &&
-           IsDigitUpTo(name.back(), game::COURSES_PER_STAGE);
+           IsDigitUpTo(name.back(), game::CoursesIn(name.front() - '1'));
   }
 
   CourseView::CourseView(const render::Gpu& gpu, const Options& options,
@@ -61,8 +59,7 @@ namespace ace::viewer {
       : gpu(&gpu),
         data(options.data),
         models(gpu, options.data),
-        number((name.front() - '1') * game::COURSES_PER_STAGE +
-               (name.back() - '1')),
+        number{.stage = name.front() - '1', .course = name.back() - '1'},
         ticks(options.time),
         machine(options.machine),
         machinePlacement(options.machinePlacement) {
@@ -75,8 +72,8 @@ namespace ace::viewer {
   }
 
   void CourseView::Load(float start) {
-    const std::string name = assets::CourseFileName(
-        number / game::COURSES_PER_STAGE, number % game::COURSES_PER_STAGE);
+    const std::string name =
+        assets::CourseFileName(number.stage, number.course);
     course = assets::ReadCourse(assets::ReadTextFile(data / name), name);
     drawn = std::make_unique<render::DrawnCourse>(*gpu, course, models,
                                                   SomeSearchlights(course));
@@ -86,12 +83,19 @@ namespace ace::viewer {
   }
 
   std::string CourseView::Title() const {
-    return std::format("Course {}-{}", number / game::COURSES_PER_STAGE + 1,
-                       number % game::COURSES_PER_STAGE + 1);
+    return std::format("Course {}-{}", number.stage + 1, number.course + 1);
   }
 
   void CourseView::Step(int by) {
-    number = (number + by + COURSES) % COURSES;
+    // The remix's stages leave some places free, and may not be there.
+    for (int place = 1; place <= game::COURSE_PLACES; ++place) {
+      number = game::CourseNumber::At(
+          (number.Index() + by + game::COURSE_PLACES) % game::COURSE_PLACES);
+      if (assets::Exists(data /
+                         assets::CourseFileName(number.stage, number.course))) {
+        break;
+      }
+    }
     ticks = 0.0f;
     machine = 0;
     Load(0.0f);

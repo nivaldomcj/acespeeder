@@ -1,25 +1,29 @@
 // ace_extract: turns the player's copy of the game into the data folder the
 // game reads. The build scripts run it.
 #include "assets/Files.hpp"
+#include "assets/extractor/Edition.hpp"
 #include "assets/extractor/Installer.hpp"
 
 #include <cstddef>
 #include <exception>
 #include <format>
 #include <iostream>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
 
 using ace::assets::ReadFile;
 using ace::assets::extractor::Cabinet;
+using ace::assets::extractor::Edition;
 using ace::assets::extractor::Installer;
 
 namespace {
 
   constexpr std::string_view USAGE =
-      "usage: ace_extract <acespeeder.exe> <folder>\n"
-      "         makes the game's data folder from its installer\n"
+      "usage: ace_extract <acespeeder.exe> [<acespeederremix.exe>] <folder>\n"
+      "         makes the game's data folder from its installer, with the\n"
+      "         remix's courses from the remix's\n"
       "       ace_extract --icon <acespeeder.exe> <.icon, .ico, .png or res>\n"
       "         makes the app's icon, for Apple's Icon Composer, Windows,\n"
       "         Linux or Android\n"
@@ -39,9 +43,16 @@ namespace {
       Installer(ReadFile(arguments.at(1))).WriteIcon(arguments.at(2));
       return 0;
     }
-    if (arguments.size() == 2 && !arguments.at(0).starts_with('-')) {
-      Installer(ReadFile(arguments.at(0))).WriteData(arguments.at(1));
-      std::cout << "The game's data is in " << arguments.at(1) << '\n';
+    if ((arguments.size() == 2 || arguments.size() == 3) &&
+        !arguments.at(0).starts_with('-')) {
+      const Installer installer(ReadFile(arguments.at(0)));
+      std::optional<Installer> remix;
+      if (arguments.size() == 3) {
+        remix.emplace(ReadFile(arguments.at(1)), Edition::REMIX);
+      }
+      installer.WriteData(arguments.back(), remix);
+      std::cout << "The game's data is in " << arguments.back()
+                << (remix ? ", with the remix's courses\n" : "\n");
       return 0;
     }
     std::cerr << USAGE;

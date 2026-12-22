@@ -1,5 +1,6 @@
 #include "render/PropModels.hpp"
 
+#include "game/Course.hpp"
 #include "game/RaceSetup.hpp"
 
 #include <algorithm>
@@ -55,14 +56,20 @@ namespace ace::render {
       };
     }
 
-    // The stages' boards go from red to green, the courses' to blue.
+    // The stages' boards go from red to green, the courses' to blue. The
+    // remix's stages, which are ours, go from blue to a lighter one.
     Color BoardColor(PropKind kind, int number) {
       constexpr float STEP = 0.1f;
       constexpr float LOW = 0.3f;
       constexpr float FROM = 0.4f;
-      const float along = STEP * static_cast<float>(number);
-      const float rising = FROM + along;
       const bool isStage = kind == PropKind::STAGE_BOARD;
+      const float along =
+          STEP *
+          static_cast<float>(isStage ? game::StageInItsGame(number) : number);
+      const float rising = FROM + along;
+      if (isStage && game::IsRemix(number)) {
+        return {.red = LOW, .green = rising, .blue = 1.0f};
+      }
       return {
           .red = 1.0f - along,
           .green = isStage ? rising : LOW,
@@ -96,6 +103,12 @@ namespace ace::render {
               .gloss = MENU_GLOSS,
           };
         case PropKind::STAGE_BOARD:
+          return {
+              .file = std::format("board{}.x",
+                                  game::StageInItsGame(prop.number) + 1),
+              .scale = Evenly(18.0f),
+              .tint = BoardColor(prop.kind, prop.number),
+          };
         case PropKind::COURSE_BOARD:
           return {
               .file = std::format("board{}.x", prop.number + 1),

@@ -9,8 +9,30 @@
 
 namespace ace::game {
 
+  // The original's stages.
   constexpr int STAGES = 6;
+  // The most courses a stage has: the original's have them all.
   constexpr int COURSES_PER_STAGE = 6;
+  // The remix's, which follow on from the original's for a player who has
+  // both games.
+  constexpr int REMIX_STAGES = 3;
+  constexpr int REMIX_COURSES_PER_STAGE = 4;
+  constexpr int ALL_STAGES = STAGES + REMIX_STAGES;
+
+  // Whether a stage, counted from 0, is one of the remix's.
+  constexpr bool IsRemix(int stage) {
+    return stage >= STAGES;
+  }
+
+  // Which of its own game's stages it is, counted from 0: the remix's count
+  // from there again.
+  constexpr int StageInItsGame(int stage) {
+    return IsRemix(stage) ? stage - STAGES : stage;
+  }
+
+  constexpr int CoursesIn(int stage) {
+    return IsRemix(stage) ? REMIX_COURSES_PER_STAGE : COURSES_PER_STAGE;
+  }
 
   enum class RoadKind : std::uint8_t {
     LOW_WALLS,

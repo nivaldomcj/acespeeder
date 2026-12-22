@@ -28,7 +28,7 @@ Static, from the 205 files extracted by cabextract (2026-12-15). Each format get
 Static, from `AceSpeeder_window.exe` (the code that reads, writes, records and plays replays, read with REA and Ghidra 12.2 and checked in the disassembly) and a script that decodes all 36 shipped replays by those rules; 2026-12-15.
 
 - Besides the machine and the race time, a replay holds only the player's inputs, one entry per race tick: no positions, no opponents, no random seed. Playing one back runs the race again with those inputs in place of the player's, so it shows the same race only if the simulation does exactly what the original did.
-- The name is `replay_<stage>_<course>.dat`, both counted from 1. Saving a replay after a race writes the same name, so it replaces the replay that shipped for that course.
+- The name is `replay_<stage>_<course>.dat`, both counted from 1. Saving a replay after a race writes the same name, so it replaces the replay that shipped for that course. The remix's are `replay_remix_<stage>_<course>.dat`, in the same format, and so are ours of its courses.
 - The file is text, one whole number per line, except the second line, which is a decimal with six places. The program writes it in binary mode, so lines end in LF; all 36 shipped files do. The lines are:
   1. the machine, 0 to 7; playback uses it instead of the player's choice;
   2. the race time in seconds;
@@ -50,7 +50,8 @@ Static, from `AceSpeeder_window.exe` (the code that sets the defaults, reads and
 - Without a file the game uses its defaults (no times, no ranks, all options on, 640 × 480) and writes them out. The reader doesn't check what it reads. At start-up the game loads the file once before setting the defaults and then writes it back, so the fields a short file lacks end up as 0 (no best time can be beaten, missing stage ranks become rank A, sound and music off, 320 × 240), and are saved that way.
 - Each whole number is read into a field of two bytes with a store of four, so each store spills into the next field. Because the attract mode's course is read after its machine and right before it in memory, the machine always loads as 0. Nothing else is lost.
 - The full-game flag and the password of the shareware edition are not saved; the reader always sets the flag.
-- The port writes only the first 80 lines, the progress. The options, with the port's own settings, are in `settings.ini` beside it, an INI file of the port's: `[sound]` (music, effects), `[screen]` (graphics, size, fullscreen) and `[menu]` (the race picked last), one `name = value` line each. When there is no `settings.ini` yet, the options come from the six last lines of a save that has them, the original's or an older port's.
+- The port writes only the first 80 lines, the progress. The options, with the port's own settings, are in `settings.ini` beside it, an INI file of the port's: `[sound]` (music, effects), `[screen]` (graphics, size, fullscreen) and `[menu]` (the race picked last), one `name = value` line each. When there is no `settings.ini` yet, the options come from the six last lines of a save that has them, the original's or an older port's. A picked stage of the remix is written as the menu names it, `stage = remix 2`.
+- The remix keeps a file of its own, `savedata_remix.dat`, with the same 86 lines. Of the 36 pairs it uses the first four of each six in the first 18, and of the ranks the first three; the attract mode's course is 0 to 11, stage × 4 + course (static, from its windowed program, 2026-12-22). The port keeps the remix's progress in the same file and layout, the first 80 lines, and only touches it when its data has the remix.
 
 ## Courses
 

@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdlib>
@@ -144,6 +145,23 @@ namespace {
   };
 
 }  // namespace
+
+TEST_CASE("the remix's stages have its name and count from 1 again") {
+  std::array<std::string, ace::assets::TEXT_COUNT> words =
+      ace::tests::MadeTexts();
+  words.at(static_cast<std::size_t>(Text::MENU_STAGE_NUMBER)) = "Stage %d";
+  words.at(static_cast<std::size_t>(Text::MENU_STAGE_NEEDED)) =
+      "First : Stage%d done";
+  words.at(static_cast<std::size_t>(Text::RACE_STAGE)) = "Stage %d-%d";
+  const GameText texts(words);
+  using ace::app::StageText;
+  CHECK(StageText(texts, Text::MENU_STAGE_NUMBER, 5) == "Stage 6");
+  CHECK(StageText(texts, Text::MENU_STAGE_NUMBER, 6) == "Remix 1");
+  CHECK(StageText(texts, Text::MENU_STAGE_NEEDED, 5) == "First : Stage6 done");
+  CHECK(StageText(texts, Text::MENU_STAGE_NEEDED, 7) == "First : Remix2 done");
+  CHECK(StageText(texts, Text::RACE_STAGE, 0, 3) == "Stage 1-4");
+  CHECK(StageText(texts, Text::RACE_STAGE, 8, 3) == "Remix 3-4");
+}
 
 TEST_CASE("the fly-by shows the course and its best times") {
   Shown shown(ace::tests::StraightCourse(),

@@ -144,9 +144,11 @@ namespace ace::tests {
   // From the tick in which the menu opens through its pages to a race, or as
   // far as the menu lets one. The doors close after it, for 61 ticks. last:
   // the race the player picked before, on which the menu opens; save: the
-  // game's, which decides where some pages start then.
+  // game's, which decides where some pages start then; stages: how many
+  // there are.
   inline Script ThroughMenu(const Pick& pick, const game::RaceSetup& last = {},
-                            const game::SaveData& save = {}) {
+                            const game::SaveData& save = {},
+                            int stages = game::STAGES) {
     using Choice = game::MenuScreen::Choice;
     // Until the title takes the button, and from one page to the next.
     constexpr int TITLE = 55;
@@ -173,10 +175,12 @@ namespace ace::tests {
       choose(start.machine, pick.machine, game::MACHINES);
     }
     script.Wait(PAGE);
-    choose(start.course.stage, pick.course.stage, game::STAGES);
+    choose(start.course.stage, pick.course.stage, stages);
     if (pick.mode != Choice::RACING) {
       script.Wait(PAGE);
-      choose(start.course.course, pick.course.course, game::COURSES_PER_STAGE);
+      const int courses = game::CoursesIn(pick.course.stage);
+      choose(start.course.course < courses ? start.course.course : 0,
+             pick.course.course, courses);
     }
     return script;
   }
@@ -210,9 +214,10 @@ namespace ace::tests {
   // after each, through the same runner as the app.
   inline Played Play(const Script& script, const Courses& courses,
                      std::chrono::nanoseconds frame, std::uint64_t seed = 1,
-                     const game::SaveData& save = {}) {
+                     const game::SaveData& save = {},
+                     int stages = game::STAGES) {
     constexpr int OTHER_MACHINE = 2;
-    game::Game game(seed, game::CourseSet{}.set(), save);
+    game::Game game(seed, game::CourseSet{}.set(), save, {}, stages);
     game::GameRunner runner;
     game::Fingerprint all;
     Played played;

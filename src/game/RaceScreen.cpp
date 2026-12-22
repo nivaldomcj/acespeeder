@@ -60,7 +60,7 @@ namespace ace::game {
   RaceScreen::RaceScreen(const Course& course, const RaceSetup& setup,
                          std::uint64_t seed, Replay played)
       : mode(setup.mode),
-        isLastCourse(setup.course.course == COURSES_PER_STAGE - 1),
+        isLastCourse(setup.course.course == CoursesIn(setup.course.stage) - 1),
         retries(setup.retries),
         replay(std::move(played)),
         cars(LineUp(course, setup.power)),

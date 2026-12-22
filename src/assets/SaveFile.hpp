@@ -29,6 +29,13 @@ namespace ace::assets {
   std::string WriteSave(const game::SaveData& save,
                         SaveLayout layout = SaveLayout::PROGRESS);
 
+  // The remix keeps its progress in a file of its own beside that one,
+  // savedata_remix.dat, in the same layout, and so do we: these take and give
+  // the remix's part of the save. The attract mode's machine is the other
+  // file's.
+  void ReadRemixSave(std::string_view text, game::SaveData& save);
+  std::string WriteRemixSave(const game::SaveData& save);
+
   // The save in this file, or a new one when there is no file yet. Throws a
   // DataError when it can't be read.
   game::SaveData LoadSave(const std::filesystem::path& file);
@@ -37,5 +44,10 @@ namespace ace::assets {
   // when it can't.
   void StoreSave(const std::filesystem::path& file, const game::SaveData& save,
                  SaveLayout layout = SaveLayout::PROGRESS);
+
+  // The same for the remix's file. Without one the save keeps what it has.
+  void LoadRemixSave(const std::filesystem::path& file, game::SaveData& save);
+  void StoreRemixSave(const std::filesystem::path& file,
+                      const game::SaveData& save);
 
 }  // namespace ace::assets

@@ -84,6 +84,7 @@ add_library(ace_assets STATIC
   src/assets/ReplayFile.cpp
   src/assets/ReplayFolders.cpp
   src/assets/SaveFile.cpp
+  src/assets/SaveFiles.cpp
   src/assets/SettingsFile.cpp
   src/assets/TextLines.cpp
   src/assets/TextureFiles.cpp
@@ -182,10 +183,13 @@ if(NOT ACE_PHONE)
   endif()
 
   # cmake --build --preset dev --target data: the data folder next to the
-  # game, from the player's copy in originals/.
+  # game, from the player's copy in originals/, with the remix's stages when
+  # its installer is there too.
+  file(GLOB remixInstaller CONFIGURE_DEPENDS
+    ${CMAKE_SOURCE_DIR}/originals/acespeederremix.exe)
   add_custom_target(data
     COMMAND ace_extract ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe
-      $<TARGET_FILE_DIR:acespeeder>/data
+      ${remixInstaller} $<TARGET_FILE_DIR:acespeeder>/data
     COMMAND ${CMAKE_COMMAND} -E copy ${ACE_BANK}
       $<TARGET_FILE_DIR:acespeeder>/data/bank.sf2
     VERBATIM
@@ -410,6 +414,7 @@ if(ACE_TESTS)
       tests/assets/ReplayFileTest.cpp
       tests/assets/ReplayFoldersTest.cpp
       tests/assets/SaveFileTest.cpp
+      tests/assets/SaveFilesTest.cpp
       tests/assets/SettingsFileTest.cpp
       tests/assets/TextureFilesTest.cpp
       tests/assets/WaveFileTest.cpp

@@ -36,13 +36,15 @@ namespace ace::tests {
   }
 
   constexpr std::string_view INSTALLER = "originals/acespeeder.exe";
+  // Of the remix, which not every player has.
+  constexpr std::string_view REMIX_INSTALLER = "originals/acespeederremix.exe";
 
   // The game's files with this ending, by name. The test is skipped without
   // the player's copy.
   inline std::map<std::string, std::vector<std::uint8_t>> GameFiles(
-      std::string_view ending) {
+      std::string_view ending, std::string_view installerFile = INSTALLER) {
     using assets::extractor::Cabinet;
-    const std::vector<std::uint8_t> installer = LocalFile(INSTALLER);
+    const std::vector<std::uint8_t> installer = LocalFile(installerFile);
     const Cabinet cabinet = Cabinet::FindIn(installer);
     const std::vector<std::uint8_t> unpacked = cabinet.Unpack();
     std::map<std::string, std::vector<std::uint8_t>> files;

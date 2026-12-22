@@ -19,9 +19,10 @@ namespace ace::game {
   // play. A page comes in while the one before still leaves. Racing goes by
   // the machine and the stage, Practice by the course too, Replay by the
   // stage and the course. Racing and Practice take only the stages that are
-  // open, Replay only the courses with a replay. Original: 0x420510 and
-  // 0x422d30, whose menu starts anew each time it opens; ours opens on the
-  // race the player picked last.
+  // open, Replay only the courses with a replay. The remix's stages, where
+  // they are there, stand in the same circle after the original's. Original:
+  // 0x420510 and 0x422d30, whose menu starts anew each time it opens; ours
+  // opens on the race the player picked last.
   class MenuScreen {
   public:
     // Original: 200 to 1200. Its page 1100, for the password of the edition
@@ -69,8 +70,9 @@ namespace ace::game {
     // With the mode of the race the player picked last in front, and once a
     // mode is chosen, its machine, stage and course; Racing starts on the
     // stage's first course. Nothing picked yet: Racing, the first machine
-    // and course 1-1, as the original's menu always opens.
-    explicit MenuScreen(const RaceSetup& picked = {});
+    // and course 1-1, as the original's menu always opens. stages: how many
+    // there are; the picked one is one of them.
+    explicit MenuScreen(const RaceSetup& picked = {}, int stages = STAGES);
 
     [[nodiscard]] static Choice ChoiceOf(RaceMode mode);
 
@@ -121,6 +123,9 @@ namespace ace::game {
       Step step = Step::OPEN;
       // Since the step began.
       int ticks = 0;
+      // How many models its carousel has. A page of courses keeps its own
+      // while it leaves, whatever stage the player turns to by then.
+      int count = 0;
     };
 
     // Whether a page that was leaving has left.
@@ -146,6 +151,8 @@ namespace ace::game {
                                      Options& options);
     void ChangeSetting(int step, Options& options);
 
+    // How many there are to choose from on a page with a carousel.
+    [[nodiscard]] int CountOn(Page page) const;
     [[nodiscard]] int ChosenOn(Page page) const;
     void Choose(Page page, int number);
     // Where the button and back lead from a page with a carousel; nowhere if
@@ -164,6 +171,7 @@ namespace ace::game {
     std::array<int, 4> choices{};
     // The race picked last, on which the pages start.
     RaceSetup picked;
+    int stages = STAGES;
     SettingRow row = SettingRow::SOUND;
     // Which way the open page's carousel turns: 1, -1 or 0.
     int turn = 0;

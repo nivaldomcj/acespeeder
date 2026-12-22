@@ -75,6 +75,25 @@ namespace ace::assets {
       return number ? std::optional(*number - 1) : std::nullopt;
     }
 
+    // Before the number of a stage of the remix.
+    constexpr std::string_view REMIX = "remix";
+
+    // A stage as the menu names it: 1 to 6, or remix 1 to 3.
+    std::optional<int> ReadStage(std::string_view value) {
+      if (!value.starts_with(REMIX)) {
+        return FromOne(value, game::STAGES);
+      }
+      const std::optional<int> number =
+          FromOne(Trim(value.substr(REMIX.size())), game::REMIX_STAGES);
+      return number ? std::optional(game::STAGES + *number) : std::nullopt;
+    }
+
+    std::string StageText(int stage) {
+      return std::format("{}{}{}", game::IsRemix(stage) ? REMIX : "",
+                         game::IsRemix(stage) ? " " : "",
+                         game::StageInItsGame(stage) + 1);
+    }
+
     std::string_view OnOrOffText(bool value) {
       return value ? "on" : "off";
     }
@@ -114,7 +133,7 @@ namespace ace::assets {
             FromOne(value, game::MACHINES).value_or(first.lastRace.machine);
       } else if (section == "menu" && name == "stage") {
         race.course.stage =
-            FromOne(value, game::STAGES).value_or(first.lastRace.course.stage);
+            ReadStage(value).value_or(first.lastRace.course.stage);
       } else if (section == "menu" && name == "course") {
         race.course.course = FromOne(value, game::COURSES_PER_STAGE)
                                  .value_or(first.lastRace.course.course);
@@ -140,6 +159,10 @@ namespace ace::assets {
       Take(section, Lower(Trim(line.substr(0, equals))),
            Lower(Trim(line.substr(equals + 1))), settings);
     }
+    game::CourseNumber& course = settings.lastRace.course;
+    if (course.course >= game::CoursesIn(course.stage)) {
+      course.course = Settings{}.lastRace.course.course;
+    }
     return settings;
   }
 
@@ -156,7 +179,7 @@ namespace ace::assets {
         SIZES.at(static_cast<std::size_t>(options.chosenScreenSize)),
         OnOrOffText(settings.isFullscreen),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
-        race.course.stage + 1, race.course.course + 1);
+        StageText(race.course.stage), race.course.course + 1);
   }
 
   game::SaveData WithSettings(game::SaveData save,

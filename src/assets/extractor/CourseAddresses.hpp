@@ -1,26 +1,60 @@
 #pragma once
 
+#include "assets/extractor/Edition.hpp"
+
 #include <cstdint>
 
-// Where the courses' code and data are in AceSpeeder_window.exe. Addresses
-// are allowed in the extractor's code, which runs that one program
-// (AGENTS.md).
+// Where the courses' code and data are in AceSpeeder_window.exe, the
+// original's and the remix's. Addresses are allowed in the extractor's code,
+// which runs those two programs (AGENTS.md).
 namespace ace::assets::extractor::course_addresses {
+
+  struct Code {
+    // Calls the track function of the stage and course.
+    std::uint32_t buildTrack = 0;
+    // The part of the race's set-up that calls the scenery function of the
+    // stage and course, from its switch to the code after it.
+    std::uint32_t placeScenery = 0;
+    std::uint32_t sceneryPlaced = 0;
+    // These load models, so ours run instead.
+    std::uint32_t addGate = 0;
+    std::uint32_t addBuilding = 0;
+    // The C runtime's floor, and its conversion to a whole number.
+    std::uint32_t floor = 0;
+    std::uint32_t toInteger = 0;
+  };
+
+  constexpr Code CodeOf(Edition edition) {
+    if (edition == Edition::REMIX) {
+      return {
+          .buildTrack = 0x418910,
+          .placeScenery = 0x418534,
+          .sceneryPlaced = 0x4185D4,
+          .addGate = 0x40E650,
+          .addBuilding = 0x40E230,
+          .floor = 0x42FBA3,
+          .toInteger = 0x42FB54,
+      };
+    }
+    return {
+        .buildTrack = 0x419310,
+        .placeScenery = 0x418C44,
+        .sceneryPlaced = 0x418E19,
+        .addGate = 0x40E510,
+        .addBuilding = 0x40E0F0,
+        .floor = 0x440DD3,
+        .toInteger = 0x440D84,
+    };
+  }
+
+  // The addresses below are the original's. The remix's program is shorter,
+  // and all its data lies this much lower.
+  constexpr std::uint32_t DataLower(Edition edition) {
+    return edition == Edition::REMIX ? 0x11000 : 0;
+  }
 
   constexpr std::uint32_t STAGE = 0x45471C;
   constexpr std::uint32_t COURSE = 0x45471E;
-  // Calls the track function of the stage and course.
-  constexpr std::uint32_t BUILD_TRACK = 0x419310;
-  // The part of the race's set-up that calls the scenery function of the
-  // stage and course, from its switch to the code after it.
-  constexpr std::uint32_t PLACE_SCENERY = 0x418C44;
-  constexpr std::uint32_t SCENERY_PLACED = 0x418E19;
-  // These load models, so ours run instead.
-  constexpr std::uint32_t ADD_GATE = 0x40E510;
-  constexpr std::uint32_t ADD_BUILDING = 0x40E0F0;
-  // The C runtime's floor, and its conversion to a whole number.
-  constexpr std::uint32_t FLOOR = 0x440DD3;
-  constexpr std::uint32_t TO_INTEGER = 0x440D84;
 
   // What the track function fills: arrays with one entry per segment.
   constexpr std::uint32_t LAST_SEGMENT = 0x44F510;

@@ -249,15 +249,16 @@ namespace {
 }  // namespace
 
 TEST_CASE("the menu goes as the original's, whatever is pressed") {
-  OriginalFile file("menu.bin", "screens");
+  OriginalFile file("menu.bin", "phase2/screens");
   std::set<MenuScreen::Event> ends;
   int walks = 0;
   for (; !file.IsAtEnd(); ++walks) {
     CourseSet replays(static_cast<std::uint64_t>(file.Int()));
     replays |= CourseSet(static_cast<std::uint64_t>(file.Int())) << 18U;
     SaveData save;
-    for (Rank& rank : save.bestRanks) {
-      rank = static_cast<Rank>(file.Int());
+    for (int stage = 0; stage < ace::game::STAGES; ++stage) {
+      save.bestRanks.at(static_cast<std::size_t>(stage)) =
+          static_cast<Rank>(file.Int());
     }
     save.options.graphics = file.Int();
     save.options.music = file.Int() != 0;
@@ -303,7 +304,7 @@ TEST_CASE("the opening goes as the original's") {
   // Where the original's camera is for one tick, between two parts, is a
   // slip.
   constexpr int SLIP = 1170;
-  OriginalFile file("opening.bin", "screens");
+  OriginalFile file("opening.bin", "phase2/screens");
   const int ticks = file.Int();
   OpeningScreen opening;
   Controls controls;
@@ -329,7 +330,7 @@ TEST_CASE("the opening goes as the original's") {
 }
 
 TEST_CASE("the closing goes as the original's") {
-  OriginalFile file("closing.bin", "screens");
+  OriginalFile file("closing.bin", "phase2/screens");
   const int ticks = file.Int();
   ClosingScreen closing(Rank::C);
   for (int tick = 0; tick < ticks; ++tick) {
@@ -350,7 +351,7 @@ TEST_CASE("the closing goes as the original's") {
 }
 
 TEST_CASE("the course demo goes as the original's") {
-  OriginalFile file("demo.bin", "screens");
+  OriginalFile file("demo.bin", "phase2/screens");
   const std::vector<Course> courses = ace::tests::PlayerCourses();
   const std::map<int, CourseDemoScreen::Part> parts{
       {10, CourseDemoScreen::Part::FLIGHT},

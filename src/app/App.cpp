@@ -5,7 +5,6 @@
 #include "assets/CourseFile.hpp"
 #include "assets/DataError.hpp"
 #include "assets/Files.hpp"
-#include "assets/SaveFile.hpp"
 #include "assets/SettingsFile.hpp"
 #include "platform/DataPlace.hpp"
 #include "platform/Device.hpp"
@@ -112,23 +111,14 @@ namespace ace::app {
       return *folder / name;
     }
 
-    // What the player's earlier runs left, or a new save. A save that is
-    // there but can't be read is left alone: file goes, and this run keeps
-    // no times or ranks. Replays are files of their own.
-    game::SaveData LoadPlayersSave(std::optional<std::filesystem::path>& file) {
-      if (!file) {
-        return {};
-      }
-      try {
-        return assets::LoadSave(*file);
-      } catch (const assets::DataError& error) {
+    // Replays are files of their own.
+    game::SaveData LoadPlayersSave(assets::SaveFiles& files) {
+      return files.Load([](const assets::DataError& error) {
         SDL_Log(
-            "The save can't be read, so this run starts afresh and "
-            "keeps no times or ranks: %s",
+            "A save can't be read, so this run starts afresh there and keeps "
+            "no times or ranks of that game: %s",
             error.what());
-        file.reset();
-        return {};
-      }
+      });
     }
 
     // What the player last set; none before there is a settings.ini.
@@ -207,13 +197,14 @@ namespace ace::app {
         texts(assets::GameText::Read(
             assets::ReadTextFile(data.Path() / "texts.txt"), "texts.txt")),
         saveFolder(PlayersFolder()),
-        saveFile(FileIn(saveFolder, "savedata.dat")),
+        saveFiles(saveFolder, data.HasRemix()),
         settingsFile(FileIn(saveFolder, "settings.ini")),
         replays(data.Path() / "replays", saveFolder),
         settingsAtStart(LoadPlayersSettings(settingsFile)),
         game(MakeSeed(), replays.Find(),
-             assets::WithSettings(LoadPlayersSave(saveFile), settingsAtStart),
-             settingsAtStart.value_or(assets::Settings{}).lastRace),
+             assets::WithSettings(LoadPlayersSave(saveFiles), settingsAtStart),
+             settingsAtStart.value_or(assets::Settings{}).lastRace,
+             data.HasRemix() ? game::ALL_STAGES : game::STAGES),
         isFullscreen(settingsAtStart.value_or(assets::Settings{}).isFullscreen),
         gpu(StartVideo()),
         window(OpenWindow(gpu, game.Saved().options, isFullscreen)),
@@ -464,17 +455,13 @@ namespace ace::app {
     // Until settings.ini keeps the options, the save keeps them too, as the
     // original's and older versions' did.
     const bool hasSettings = KeepSettings();
-    if (!saveFile) {
-      return;
-    }
-    try {
-      assets::StoreSave(*saveFile, game.Saved(),
-                        hasSettings ? assets::SaveLayout::PROGRESS
-                                    : assets::SaveLayout::WHOLE);
-    } catch (const assets::DataError& error) {
-      // The game goes on; the next change tries again.
-      SDL_Log("%s", error.what());
-    }
+    saveFiles.Store(
+        game.Saved(),
+        hasSettings ? assets::SaveLayout::PROGRESS : assets::SaveLayout::WHOLE,
+        [](const assets::DataError& error) {
+          // The game goes on; the next change tries again.
+          SDL_Log("%s", error.what());
+        });
   }
 
   bool App::KeepSettings() {

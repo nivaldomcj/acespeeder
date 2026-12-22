@@ -2,6 +2,8 @@
 #include "game/SaveData.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <array>
 #include <cstddef>
@@ -78,12 +80,73 @@ TEST_CASE("each stage's par is the sum of its courses' base times") {
   }
 }
 
+TEST_CASE("the remix's pars are its courses' whole time limits") {
+  // Half as much again as the base times, as each race allows: who finishes a
+  // stage there is under its par.
+  const std::vector<ace::game::Course> courses = ace::tests::AllCourses();
+  for (int stage = STAGES; stage < ace::game::ALL_STAGES; ++stage) {
+    double sum = 0.0;
+    for (int course = 0; course < 4; ++course) {
+      sum += courses
+                 .at(static_cast<std::size_t>(
+                     CourseNumber{.stage = stage, .course = course}.Index()))
+                 .baseTime;
+    }
+    CHECK_THAT(sum * 1.5, Catch::Matchers::WithinAbs(ParOf(stage), 0.001));
+  }
+}
+
+TEST_CASE("a stage of the remix is ranked by its four courses") {
+  std::array<float, COURSES_PER_STAGE> times{};
+  // The two it doesn't have keep what a new stage starts with.
+  times.fill(static_cast<float>(NO_TIME));
+  const auto rankOf = [&times](double seconds) {
+    for (std::size_t course = 0; course < 4; ++course) {
+      times.at(course) = static_cast<float>(seconds / 4);
+    }
+    return RankStage(6, times, 2, 100.0f);
+  };
+  CHECK(rankOf(646.0) == Rank::A);
+  CHECK(rankOf(648.0) == Rank::B);
+}
+
+TEST_CASE("the remix's stages open one by one, after the original's last") {
+  SaveData save;
+  for (int stage = 0; stage < STAGES - 1; ++stage) {
+    save.Keep(stage, Rank::A);
+  }
+  CHECK(!save.IsOpen(6));
+  save.Keep(5, Rank::F);
+  CHECK(save.IsOpen(6));
+  CHECK(!save.IsOpen(7));
+  save.Keep(6, Rank::B);
+  CHECK(save.IsOpen(7));
+  CHECK(!save.IsOpen(8));
+  // Its courses have records of their own.
+  save.Keep({.stage = 6, .course = 3}, 100.0, 30.0);
+  CHECK(save.RecordOf({.stage = 6, .course = 3}).lap == 30.0);
+  CHECK(save.RecordOf({.stage = 7}).lap == NO_TIME);
+}
+
+TEST_CASE("a finished stage of the remix stays open without the original's") {
+  // As when savedata.dat is lost, or the remix's own save is brought along.
+  SaveData save;
+  save.Keep(6, Rank::B);
+  save.Keep(7, Rank::B);
+  CHECK(save.IsOpen(6));
+  CHECK(save.IsOpen(7));
+  CHECK(save.IsOpen(8));
+  // The original's go by the stage before alone.
+  save.Keep(3, Rank::A);
+  CHECK(!save.IsOpen(3));
+}
+
 TEST_CASE("a new save has no times and no ranks, and only stage 1 open") {
   const SaveData save;
   CHECK(save.RecordOf({.stage = 5, .course = 5}).raceTime == NO_TIME);
   CHECK(save.RecordOf({}).lap == NO_TIME);
   CHECK(save.IsOpen(0));
-  for (int stage = 1; stage < STAGES; ++stage) {
+  for (int stage = 1; stage < ace::game::ALL_STAGES; ++stage) {
     CHECK(!save.IsOpen(stage));
   }
 }

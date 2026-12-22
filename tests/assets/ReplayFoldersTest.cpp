@@ -6,6 +6,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <filesystem>
 #include <iterator>
 #include <optional>
@@ -112,4 +113,27 @@ TEST_CASE("without a folder of the player's the shipped ones still play") {
   CHECK(replays.Find() == CourseSet{}.set(1));
   CHECK(replays.Load(SECOND, [](const DataError&) {}) == Made(1));
   CHECK_THROWS_AS(replays.Store(SECOND, Made(2)), DataError);
+}
+
+TEST_CASE("the remix's replays have the names it gives them") {
+  Folders folders;
+  CHECK(ReplayFolders::NameOf({.stage = 6}) == "replay_remix_1_1.dat");
+  CHECK(ReplayFolders::NameOf({.stage = 8, .course = 3}) ==
+        "replay_remix_3_4.dat");
+  // No course of the original's: seventh stages are the remix's.
+  WriteFile(folders.shipped.Path() / "replay_7_1.dat", WriteReplay(Made(1)));
+  // Nor one of its: its stages have four.
+  WriteFile(folders.shipped.Path() / "replay_remix_1_5.dat",
+            WriteReplay(Made(1)));
+  CHECK(folders.replays.Find().none());
+  WriteFile(folders.shipped.Path() / "replay_remix_2_1.dat",
+            WriteReplay(Made(5)));
+  const CourseNumber course{.stage = 7};
+  CHECK(folders.replays.Find() ==
+        CourseSet{}.set(static_cast<std::size_t>(course.Index())));
+  CHECK(folders.Load(course) == Made(5));
+  folders.replays.Store(course, Made(6));
+  CHECK(folders.Load(course) == Made(6));
+  CHECK(
+      std::filesystem::exists(folders.players.Path() / "replay_remix_2_1.dat"));
 }

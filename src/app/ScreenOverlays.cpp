@@ -4,7 +4,9 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
+#include <string_view>
 
 // The words over the screens around the races. Original: 0x423c30 (menu),
 // 0x417270 (course demo) and 0x40f820 (closing).
@@ -200,6 +202,20 @@ namespace ace::app {
     };
   }
 
+  std::string StageText(const GameText& texts, Text key, int stage,
+                        std::optional<int> course) {
+    constexpr std::string_view ORIGINALS = "Stage";
+    constexpr std::string_view REMIX = "Remix";
+    const int number = game::StageInItsGame(stage) + 1;
+    std::string text = course ? texts.Get(key, std::array{number, *course + 1})
+                              : texts.Get(key, std::array{number});
+    const std::size_t word = text.find(ORIGINALS);
+    if (game::IsRemix(stage) && word != std::string::npos) {
+      text.replace(word, ORIGINALS.size(), REMIX);
+    }
+    return text;
+  }
+
   Overlay MenuOverlay(const MenuScreen& menu, const game::CourseSet& replays,
                       const game::SaveData& save, const GameText& texts,
                       float part) {
@@ -230,11 +246,12 @@ namespace ace::app {
         const int stage = setup.course.stage;
         overlay.pictures.push_back(PageTitle(2));
         overlay.lines.push_back(Help(texts.Get(Text::MENU_STAGE_HELP)));
-        overlay.lines.push_back(ChosenName(
-            texts.Get(Text::MENU_STAGE_NUMBER, std::array{stage + 1})));
+        overlay.lines.push_back(
+            ChosenName(StageText(texts, Text::MENU_STAGE_NUMBER, stage)));
         if (isStuck) {
+          // The one before it.
           overlay.lines.push_back(
-              Hindrance(texts.Get(Text::MENU_STAGE_NEEDED, std::array{stage})));
+              Hindrance(StageText(texts, Text::MENU_STAGE_NEEDED, stage - 1)));
         }
         if (setup.mode == game::RaceMode::RACING) {
           constexpr Color GREEN{.red = 0.5f, .green = 1.0f};
@@ -248,9 +265,8 @@ namespace ace::app {
       case Page::COURSES:
         overlay.pictures.push_back(PageTitle(2));
         overlay.lines.push_back(Help(texts.Get(Text::MENU_STAGE_HELP)));
-        overlay.lines.push_back(ChosenName(texts.Get(
-            Text::RACE_STAGE,
-            std::array{setup.course.stage + 1, setup.course.course + 1})));
+        overlay.lines.push_back(ChosenName(StageText(
+            texts, Text::RACE_STAGE, setup.course.stage, setup.course.course)));
         if (isStuck) {
           overlay.lines.push_back(Hindrance(texts.Get(Text::MENU_NO_REPLAY)));
         }
@@ -332,8 +348,8 @@ namespace ace::app {
           .color = {.red = 1.0f, .green = 0.3f, .blue = 0.3f},
       });
       overlay.lines.push_back({
-          .text = texts.Get(Text::RACE_STAGE,
-                            std::array{number.stage + 1, number.course + 1}),
+          .text =
+              StageText(texts, Text::RACE_STAGE, number.stage, number.course),
           .x = 610.0f,
           .y = 425.0f,
           .size = SIZE,

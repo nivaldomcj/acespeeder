@@ -21,7 +21,8 @@ namespace ace::assets {
     ReplayFolders(std::filesystem::path shipped,
                   std::optional<std::filesystem::path> players);
 
-    // The name of a course's replay, the same in both folders.
+    // The name of a course's replay, the same in both folders. The remix's
+    // have the names it gives its own, such as replay_remix_1_1.dat.
     static std::string NameOf(const game::CourseNumber& number);
 
     // The courses that have a replay.

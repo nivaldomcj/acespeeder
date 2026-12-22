@@ -56,7 +56,7 @@ namespace {
 // analysis/phase2/tracer/glow.py runs the original's own functions and writes
 // down what they place.
 TEST_CASE("the glowing words move as the original's") {
-  OriginalFile file("glow.bin", "screens");
+  OriginalFile file("glow.bin", "phase2/screens");
   constexpr float SHEET = 256.0f;
   int rows = 0;
   for (; !file.IsAtEnd(); ++rows) {

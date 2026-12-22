@@ -1,11 +1,12 @@
 // Whole stages of the real game, from the menu to the closing, as the app
-// plays them: with its courses, the time limits and a save in a file. Only
+// plays them: with its courses, the time limits and a save in files. Only
 // the player is made up.
 #include "GamePlayer.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
 #include "Scout.hpp"
-#include "assets/SaveFile.hpp"
+#include "assets/DataError.hpp"
+#include "assets/SaveFiles.hpp"
 #include "game/Game.hpp"
 
 #include <catch2/catch_template_test_macros.hpp>
@@ -32,14 +33,42 @@ using Choice = ace::game::MenuScreen::Choice;
 
 namespace {
 
+  // Where the app keeps the save, in this folder. Whatever goes wrong with it
+  // fails the test.
+  class Saves {
+  public:
+    Saves(const std::filesystem::path& folder, int stages)
+        : files(folder, stages > ace::game::STAGES), stages(stages) {}
+
+    [[nodiscard]] SaveData Load() {
+      return files.Load(Fail);
+    }
+
+    void Store(const SaveData& save) const {
+      files.Store(save, ace::assets::SaveLayout::PROGRESS, Fail);
+    }
+
+    [[nodiscard]] int Stages() const {
+      return stages;
+    }
+
+  private:
+    static void Fail(const ace::assets::DataError& error) {
+      FAIL(error.what());
+    }
+
+    ace::assets::SaveFiles files;
+    int stages;
+  };
+
   // A run of the game, from its start, on the real courses. It keeps the save
-  // in a file, as the app does.
+  // in files, as the app does.
   class Sitting {
   public:
-    Sitting(const std::vector<Course>& courses, std::filesystem::path file)
+    Sitting(const std::vector<Course>& courses, Saves saves)
         : courses(&courses),
-          file(std::move(file)),
-          game(1, {}, ace::assets::LoadSave(this->file)) {}
+          saves(std::move(saves)),
+          game(1, {}, this->saves.Load(), {}, this->saves.Stages()) {}
 
     // Through the opening and the menu into Racing. False when the menu
     // doesn't let one.
@@ -49,11 +78,13 @@ namespace {
         REQUIRE(i < LONGEST);
         Tick();
       }
-      const ace::tests::Script script = ace::tests::ThroughMenu({
-          .mode = Choice::RACING,
-          .machine = machine,
-          .course = {.stage = stage},
-      });
+      const ace::tests::Script script = ace::tests::ThroughMenu(
+          {
+              .mode = Choice::RACING,
+              .machine = machine,
+              .course = {.stage = stage},
+          },
+          {}, {}, saves.Stages());
       for (const ControlSet& held : script.Ticks()) {
         Tick(held);
       }
@@ -105,12 +136,12 @@ namespace {
       }
       if (game.SaveCount() != savedCount) {
         savedCount = game.SaveCount();
-        ace::assets::StoreSave(file, game.Saved());
+        saves.Store(game.Saved());
       }
     }
 
     const std::vector<Course>* courses;
-    std::filesystem::path file;
+    Saves saves;
     Game game;
     int savedCount = 0;
   };
@@ -119,42 +150,65 @@ namespace {
 
 // Each starts from a save in which the stages before have a rank, and leaves
 // one with which the next stage can be begun: together they are the whole
-// game.
+// game. The remix's come after the original's.
 TEMPLATE_TEST_CASE_SIG("a stage can be finished, and opens the next", "",
-                       ((int STAGE), STAGE), 0, 1, 2, 3, 4, 5) {
-  const std::vector<Course> courses = ace::tests::PlayerCourses();
+                       ((int STAGE), STAGE), 0, 1, 2, 3, 4, 5, 6, 7, 8) {
+  const bool isRemix = ace::game::IsRemix(STAGE);
+  const std::vector<Course> courses =
+      isRemix ? ace::tests::AllCourses() : ace::tests::PlayerCourses();
   const ace::tests::TemporaryFolder folder("stage");
-  const std::filesystem::path file = folder.Path() / "savedata.dat";
+  Saves saves(folder.Path(),
+              isRemix ? ace::game::ALL_STAGES : ace::game::STAGES);
   if (STAGE > 0) {
     SaveData before;
     for (int stage = 0; stage < STAGE; ++stage) {
       before.Keep(stage, Rank::F);
     }
-    ace::assets::StoreSave(file, before);
+    saves.Store(before);
   }
-  if (STAGE + 1 < ace::game::STAGES) {
-    Sitting early(courses, file);
-    CHECK(!early.Race(STAGE + 1, STAGE));
+  if (STAGE + 1 < saves.Stages()) {
+    Sitting early(courses, saves);
+    CHECK(!early.Race(STAGE + 1, STAGE % ace::game::MACHINES));
   }
-  Sitting sitting(courses, file);
-  REQUIRE(sitting.Race(STAGE, STAGE));
+  Sitting sitting(courses, saves);
+  REQUIRE(sitting.Race(STAGE, STAGE % ace::game::MACHINES));
   sitting.Drive();
   REQUIRE(sitting.IsOn<ClosingScreen>());
 
   // All that the next start knows.
-  const SaveData kept = ace::assets::LoadSave(file);
+  const SaveData kept = saves.Load();
   const Rank rank =
       std::get<ClosingScreen>(sitting.Played().CurrentScreen()).StageRank();
   CHECK(rank != Rank::NONE);
   CHECK(kept.bestRanks.at(static_cast<std::size_t>(STAGE)) == rank);
-  for (int number = 0; number < ace::game::COURSES_PER_STAGE; ++number) {
+  for (int number = 0; number < ace::game::CoursesIn(STAGE); ++number) {
     const CourseNumber course{.stage = STAGE, .course = number};
     CHECK(kept.RecordOf(course).raceTime <
           courses.at(static_cast<std::size_t>(course.Index())).baseTime * 1.5);
   }
-  if (STAGE + 1 < ace::game::STAGES) {
-    Sitting next(courses, file);
+  if (STAGE + 1 < saves.Stages()) {
+    Sitting next(courses, saves);
     REQUIRE(next.Race(STAGE + 1, 0));
     CHECK(next.Played().Setup().course == CourseNumber{.stage = STAGE + 1});
   }
+}
+
+TEST_CASE("the original's last stage opens the remix's first") {
+  const std::vector<Course> courses = ace::tests::AllCourses();
+  const ace::tests::TemporaryFolder folder("remix opens");
+  const Saves saves(folder.Path(), ace::game::ALL_STAGES);
+  SaveData before;
+  for (int stage = 0; stage < ace::game::STAGES - 1; ++stage) {
+    before.Keep(stage, Rank::F);
+  }
+  saves.Store(before);
+  CHECK(!Sitting(courses, saves).Race(ace::game::STAGES, 0));
+  // As a game without the remix leaves it, with the original's file alone.
+  before.Keep(ace::game::STAGES - 1, Rank::F);
+  std::filesystem::remove(folder.Path() / "savedata_remix.dat");
+  Saves(folder.Path(), ace::game::STAGES).Store(before);
+  Sitting sitting(courses, saves);
+  REQUIRE(sitting.Race(ace::game::STAGES, 0));
+  CHECK(sitting.Played().Setup().course ==
+        CourseNumber{.stage = ace::game::STAGES});
 }

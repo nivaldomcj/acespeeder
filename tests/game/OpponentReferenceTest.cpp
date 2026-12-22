@@ -161,6 +161,7 @@ namespace {
 
   // What the races of a file had in them.
   struct Seen {
+    int races = 0;
     int bumps = 0;
     int shortestFlyBy = 1000;
     int longestFlyBy = 0;
@@ -213,16 +214,13 @@ namespace {
     return bumps;
   }
 
-  // Runs the race of every course and compares all eight cars, tick by tick,
+  // Runs each race of a reference and compares all eight cars, tick by tick,
   // with what the original's own code made of the same replay.
-  Seen RaceAll(std::string_view reference,
+  Seen RaceAll(OriginalFile file, const std::vector<Course>& courses,
                const std::map<std::string, std::vector<std::uint8_t>>& replays,
                RaceMode mode) {
-    OriginalFile file(reference);
-    const std::vector<Course> courses = ace::tests::PlayerCourses();
     Seen seen;
-    int races = 0;
-    for (; !file.IsAtEnd(); ++races) {
+    for (; !file.IsAtEnd(); ++seen.races) {
       const CourseNumber number = CourseNumber::At(file.Int());
       const int machine = file.Int();
       const int flyBy = file.Int();
@@ -257,27 +255,30 @@ namespace {
       // The race recorded as it was driven is the same file again.
       CHECK(ace::assets::WriteReplay(screen.RaceReplay()) == text);
     }
-    CHECK(races == ace::game::COURSES);
     return seen;
+  }
+
+  // How many courses' grids there are in a reference, each the same as ours.
+  int CompareGrids(OriginalFile file, const std::vector<Course>& courses) {
+    int count = 0;
+    for (; !file.IsAtEnd(); ++count) {
+      const int index = file.Int();
+      const std::vector<CarState> theirs = Cars(file);
+      const Course& course = courses.at(static_cast<std::size_t>(index));
+      // The emulator puts the player's power at full.
+      const std::vector<Car> cars = ace::game::LineUp(course, FULL_POWER);
+      INFO("course " << index);
+      REQUIRE(cars.size() == CARS);
+      CHECK(AreSame(cars, theirs));
+    }
+    return count;
   }
 
 }  // namespace
 
 TEST_CASE("every course's grid is the original's") {
-  OriginalFile file("grid.bin");
-  const std::vector<Course> courses = ace::tests::PlayerCourses();
-  int count = 0;
-  for (; !file.IsAtEnd(); ++count) {
-    const int index = file.Int();
-    const std::vector<CarState> theirs = Cars(file);
-    const Course& course = courses.at(static_cast<std::size_t>(index));
-    // The emulator puts the player's power at full.
-    const std::vector<Car> cars = ace::game::LineUp(course, FULL_POWER);
-    INFO("course " << index);
-    REQUIRE(cars.size() == CARS);
-    CHECK(AreSame(cars, theirs));
-  }
-  CHECK(count == ace::game::COURSES);
+  CHECK(CompareGrids(OriginalFile("grid.bin"), ace::tests::PlayerCourses()) ==
+        ace::game::COURSES);
 }
 
 TEST_CASE("in the recorded bumps all eight cars go as the original's") {
@@ -311,7 +312,9 @@ TEST_CASE("in the recorded bumps all eight cars go as the original's") {
 
 TEST_CASE("the shipped replays play back as in the original") {
   const Seen seen =
-      RaceAll("fleet.bin", ace::tests::GameFiles(".dat"), RaceMode::REPLAY);
+      RaceAll(OriginalFile("fleet.bin"), ace::tests::PlayerCourses(),
+              ace::tests::GameFiles(".dat"), RaceMode::REPLAY);
+  CHECK(seen.races == ace::game::COURSES);
   // 84 of them.
   CHECK(seen.bumps > 50);
   // How long the fly-by lasts (docs/original.md, Feel: Race start).
@@ -321,10 +324,30 @@ TEST_CASE("the shipped replays play back as in the original") {
 
 TEST_CASE("races driven with the shipped replays' keys go as the original's") {
   const Seen seen =
-      RaceAll("fleet.bin", ace::tests::GameFiles(".dat"), RaceMode::PRACTICE);
+      RaceAll(OriginalFile("fleet.bin"), ace::tests::PlayerCourses(),
+              ace::tests::GameFiles(".dat"), RaceMode::PRACTICE);
+  CHECK(seen.races == ace::game::COURSES);
   CHECK(seen.bumps > 50);
 }
 
 TEST_CASE("our own replays play back as in the original") {
-  RaceAll("port.bin", OurReplays(), RaceMode::REPLAY);
+  const Seen seen =
+      RaceAll(OriginalFile("port.bin"), ace::tests::PlayerCourses(),
+              OurReplays(), RaceMode::REPLAY);
+  CHECK(seen.races == ace::game::COURSES);
+}
+
+TEST_CASE("the remix's grids and races go as in the remix") {
+  const std::vector<Course> courses = ace::tests::AllCourses();
+  const std::string_view folder = "remix/car";
+  CHECK(CompareGrids(OriginalFile("grid.bin", folder), courses) ==
+        ace::game::REMIX_COURSES);
+  const auto replays =
+      ace::tests::GameFiles(".dat", ace::tests::REMIX_INSTALLER);
+  for (const RaceMode mode : {RaceMode::REPLAY, RaceMode::PRACTICE}) {
+    const Seen seen =
+        RaceAll(OriginalFile("fleet.bin", folder), courses, replays, mode);
+    CHECK(seen.races == ace::game::REMIX_COURSES);
+    CHECK(seen.bumps > 10);
+  }
 }

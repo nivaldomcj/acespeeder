@@ -10,11 +10,11 @@ What we port, and what we know about it. Facts here are checked, marked as not y
 | SHA-256 | `691399f076f114b76185c9560719e36db3246f8f3cece33ac168e45226533f73` |
 | Format | PE32 executable, Windows GUI, Intel 80386 |
 
-From this installer we port only `AceSpeeder_window.exe`, the windowed program. The fullscreen program in the same installer is compared with it, not ported on its own. No other version of the game is supported.
+From this installer we port only `AceSpeeder_window.exe`, the windowed program. The fullscreen program in the same installer is compared with it, not ported on its own. No other version of the game is supported, but for the remix's stages (below).
 
 The version number comes from the game's listing on freegame-mugen.jp, a Japanese free-game site (read on 2026-12-16): version 1.00, last updated on 2005-10-10, the date the installer gives its two programs. Neither the programs, the two manuals nor the installer's text file carry a version number. The listing gives no first release date; most of the installer's other files are dated 1999 and 2000 (the replays 2000-06-30), so the game existed by 2000 and the 2005 programs are a later rebuild.
 
-The other installer we know, `acespeederremix.exe` (2,710,580 bytes, SHA-256 `03c992c847712a63a8399ae666cfb3ef507acc4b74b469269200aa4af46f6390`), is a different edition on the same engine: 12 courses (3 stages of 4) instead of 36, three textures redrawn in 2002, and programs built on 2005-09-25 with less code. Of the 169 files both installers hold, 162 are identical, all models included; neither installer is a superset of the other.
+The other installer we know, `acespeederremix.exe` (2,710,580 bytes, SHA-256 `03c992c847712a63a8399ae666cfb3ef507acc4b74b469269200aa4af46f6390`), is a different edition on the same engine: 12 courses (3 stages of 4) instead of 36, three textures redrawn in 2002, and programs built on 2005-09-25 with less code. Of the 169 files both installers hold, 162 are identical, all models included; neither installer is a superset of the other. The port takes the remix's courses and replays from it when the player has both; the section "The remix" below says how it differs.
 
 ## Checked
 
@@ -145,6 +145,16 @@ Static, from `AceSpeeder_window.exe` (the set-up, update and drawing of the menu
 - The opening's clock starts at -20, with the door shut, and goes on by 1 a tick, where the others' go on by 1.65. The maker's initials fly over an endless pattern while the camera goes around them on fixed paths; from 1,150 on they stand still under the word Production. For one tick, at 1,150, the camera is somewhere else altogether, a slip.
 - The course demo has four parts and a close. The flight, over open ground, shows the sky, the ground and the credits, not the course. Then the player's camera follows the car that nobody sees round the course, swaying wider than any camera of a race. Then the camera circles in on the sign over the start line while that turns half around, and goes on around it alone in a tunnel as the door shuts. The button ends the first three parts, but not the last.
 - The closing shows eight cards with the credits and the stage's rank, each 300 on the screen's clock long, before a turning wheel of lines. They fade in and out; the lap sound goes with the rank.
+
+## The remix
+
+Static, from `AceSpeeder_window.exe` of `acespeederremix.exe` (its functions next to the original's, read with REA and Ghidra 12.2 and compared instruction by instruction, and its own code run in an emulator on its courses and replays; 2026-12-22).
+
+- The code that drives the cars is the original's, instruction for instruction, and so are the constants and tables it reads. The functions that differ do so in counts (3 stages of 4 courses), in the menu's spacing and in the sizes of two texts; the rest is moved addresses. Its data lies 0x11000 lower than the original's.
+- Nine of its 12 courses are courses of the original resized (1.0 to 1.27 times), some mirrored, with a few corners moved and with other heights, kinds of road, zones, scenery, laps and times; three match none. Models, sounds and music are the same files.
+- Its pars are 647, 694 and 723 seconds: each stage's base times summed, times 1.5, which is what its races allow in all. A stage that is finished in time so has rank A before the retries and the power left count; the original's pars are the sums themselves.
+- The attract mode goes on by 1 to 3 courses each time, the original's by 1 to 4.
+- Its replays are `replay_remix_<stage>_<course>.dat`, 12 of them, and its save is `savedata_remix.dat` (`docs/formats.md`).
 
 ## Feel
 

@@ -6,7 +6,9 @@
 #
 #   ./build.sh [--ios [--team <Apple team ID>] | --android] [acespeeder.exe]
 #
-# The installer is originals/acespeeder.exe unless you name another place.
+# The installer is originals/acespeeder.exe unless you name another place. If
+# the remix's, acespeederremix.exe, is in the same folder, the game gets its
+# stages too.
 #
 # On Linux it needs some packages of your system and tells you which are
 # missing; it installs nothing itself.
@@ -226,8 +228,15 @@ $ios || $android || targets+=(acespeeder)
 cmake --build --preset "$PRESET" --target "${targets[@]}"
 readonly EXTRACT=build/$PRESET/ace_extract
 
-echo "== Taking the game's files out of your installer"
-"$EXTRACT" "$installer" "$DATA"
+installers=("$installer")
+remix=$(dirname "$installer")/acespeederremix.exe
+if [[ -f $remix ]]; then
+  installers+=("$remix")
+  echo "== Taking the game's files out of your installers, with the remix's stages"
+else
+  echo "== Taking the game's files out of your installer"
+fi
+"$EXTRACT" "${installers[@]}" "$DATA"
 cp "$BANK" "$DATA/bank.sf2"
 if $android; then
   "$EXTRACT" --icon "$installer" build/AndroidIcon/res

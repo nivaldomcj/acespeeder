@@ -51,6 +51,15 @@ TEST_CASE("the game opens only a finished data folder of its own version") {
     Replace(manifest, "installer 6", "installer 7");
     CHECK_THROWS_WITH(DataFolder(folder), ContainsSubstring("installer"));
   }
+  SECTION("another remix") {
+    CHECK_FALSE(DataFolder(folder).HasRemix());
+    Replace(manifest, "remix none", "remix 7");
+    CHECK_THROWS_WITH(DataFolder(folder), ContainsSubstring("remix"));
+  }
+  SECTION("with the remix") {
+    DataFolder::Finish(folder, true);
+    CHECK(DataFolder(folder).HasRemix());
+  }
   SECTION("a damaged manifest") {
     WriteFile(manifest, std::string_view("state finished\n"));
     CHECK_THROWS_AS(DataFolder(folder), DataError);
@@ -84,7 +93,7 @@ TEST_CASE("a file that cannot be read is an error, not an empty file") {
   CHECK_THROWS_AS(ReadTextFile(temporary.Path()), DataError);
 }
 
-TEST_CASE("a data folder made again loses what only earlier builds put in") {
+TEST_CASE("a data folder made again loses what may not be in it any more") {
   const TemporaryFolder temporary("old files");
   const std::filesystem::path folder = temporary.Path() / "data";
   DataFolder::Begin(folder);
@@ -93,9 +102,17 @@ TEST_CASE("a data folder made again loses what only earlier builds put in") {
   WriteFile(folder / "fonts" / "old.ttf", std::string_view("a font"));
   std::filesystem::create_directory(folder / "bank");
   WriteFile(folder / "bank" / "bank.dls", std::string_view("a sound bank"));
+  // The remix's, which this time may not be there.
+  std::filesystem::create_directory(folder / "courses");
+  WriteFile(folder / "courses" / "7-1.txt", std::string_view("a course"));
+  std::filesystem::create_directory(folder / "replays");
+  WriteFile(folder / "replays" / "replay_remix_1_1.dat",
+            std::string_view("a replay"));
   WriteFile(folder / "kept.txt", std::string_view("the game's"));
   DataFolder::Begin(folder);
   CHECK_FALSE(std::filesystem::exists(folder / "fonts"));
   CHECK_FALSE(std::filesystem::exists(folder / "bank"));
+  CHECK_FALSE(std::filesystem::exists(folder / "courses"));
+  CHECK_FALSE(std::filesystem::exists(folder / "replays"));
   CHECK(std::filesystem::exists(folder / "kept.txt"));
 }

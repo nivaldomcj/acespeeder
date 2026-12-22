@@ -5,16 +5,21 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <format>
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <span>
 #include <system_error>
 
 namespace ace::assets {
 
   namespace {
+
+    constexpr auto ORIGINALS_RECORDS = static_cast<std::size_t>(game::COURSES);
+    constexpr auto ORIGINALS_RANKS = static_cast<std::size_t>(game::STAGES);
 
     // The numbers of the file one by one, as the original's fscanf takes
     // them: whatever space is between them. Once one is damaged, none after
@@ -110,6 +115,83 @@ namespace ace::assets {
       }
     }
 
+    // One game's part of the save, as its file has it. Each file has room
+    // for 36 courses and 6 stages: what the remix has fewer of is left at
+    // its first value.
+    template <typename Records, typename Ranks>
+    struct Progress {
+      Records records;
+      Ranks ranks;
+    };
+
+    auto OriginalsPart(auto& save) {
+      return Progress{
+          .records = std::span(save.records).first(ORIGINALS_RECORDS),
+          .ranks = std::span(save.bestRanks).first(ORIGINALS_RANKS),
+      };
+    }
+
+    auto RemixPart(auto& save) {
+      return Progress{
+          .records = std::span(save.records).subspan(ORIGINALS_RECORDS),
+          .ranks = std::span(save.bestRanks).subspan(ORIGINALS_RANKS),
+      };
+    }
+
+    void Read(Numbers& numbers, game::CourseRecord& record) {
+      ReadInto(numbers, record.raceTime);
+      ReadInto(numbers, record.lap);
+    }
+
+    void Read(Numbers& numbers, game::Rank& rank) {
+      auto value = static_cast<int>(rank);
+      ReadInto(numbers, value, 0, game::RANKS);
+      rank = static_cast<game::Rank>(value);
+    }
+
+    template <typename Part>
+    void ReadProgress(Numbers& numbers, const Part& part) {
+      for (game::CourseRecord& record : part.records) {
+        Read(numbers, record);
+      }
+      for (std::size_t i = part.records.size(); i < ORIGINALS_RECORDS; ++i) {
+        game::CourseRecord unused;
+        Read(numbers, unused);
+      }
+      for (game::Rank& rank : part.ranks) {
+        Read(numbers, rank);
+      }
+      for (std::size_t i = part.ranks.size(); i < ORIGINALS_RANKS; ++i) {
+        game::Rank unused = game::Rank::NONE;
+        Read(numbers, unused);
+      }
+    }
+
+    void Write(std::string& text, const game::CourseRecord& record) {
+      std::format_to(std::back_inserter(text), "{:.6f}\n{:.6f}\n",
+                     record.raceTime, record.lap);
+    }
+
+    void Write(std::string& text, game::Rank rank) {
+      std::format_to(std::back_inserter(text), "{}\n", static_cast<int>(rank));
+    }
+
+    template <typename Part>
+    void WriteProgress(std::string& text, const Part& part) {
+      for (const game::CourseRecord& record : part.records) {
+        Write(text, record);
+      }
+      for (std::size_t i = part.records.size(); i < ORIGINALS_RECORDS; ++i) {
+        Write(text, game::CourseRecord{});
+      }
+      for (const game::Rank rank : part.ranks) {
+        Write(text, rank);
+      }
+      for (std::size_t i = part.ranks.size(); i < ORIGINALS_RANKS; ++i) {
+        Write(text, game::Rank::NONE);
+      }
+    }
+
   }  // namespace
 
   game::SaveData ReadSave(std::string_view text) {
@@ -117,15 +199,7 @@ namespace ace::assets {
     constexpr int GRAPHICS = game::Options::GRAPHICS_LEVELS - 1;
     game::SaveData save;
     Numbers numbers(text);
-    for (game::CourseRecord& record : save.records) {
-      ReadInto(numbers, record.raceTime);
-      ReadInto(numbers, record.lap);
-    }
-    for (game::Rank& rank : save.bestRanks) {
-      auto value = static_cast<int>(rank);
-      ReadInto(numbers, value, 0, game::RANKS);
-      rank = static_cast<game::Rank>(value);
-    }
+    ReadProgress(numbers, OriginalsPart(save));
     // The machine first, though it comes after the course in memory.
     ReadInto(numbers, save.attractMachine, 0, game::MACHINES - 1);
     ReadInto(numbers, save.attractCourse, 0, game::COURSES - 1);
@@ -144,12 +218,7 @@ namespace ace::assets {
   std::string WriteSave(const game::SaveData& save, SaveLayout layout) {
     std::string text;
     auto out = std::back_inserter(text);
-    for (const game::CourseRecord& record : save.records) {
-      std::format_to(out, "{:.6f}\n{:.6f}\n", record.raceTime, record.lap);
-    }
-    for (const game::Rank rank : save.bestRanks) {
-      std::format_to(out, "{}\n", static_cast<int>(rank));
-    }
+    WriteProgress(text, OriginalsPart(save));
     std::format_to(out, "{}\n{}\n", save.attractMachine, save.attractCourse);
     if (layout == SaveLayout::WHOLE) {
       const game::Options& options = save.options;
@@ -167,6 +236,22 @@ namespace ace::assets {
     return text;
   }
 
+  void ReadRemixSave(std::string_view text, game::SaveData& save) {
+    Numbers numbers(text);
+    ReadProgress(numbers, RemixPart(save));
+    int machine = 0;
+    ReadInto(numbers, machine, 0, game::MACHINES - 1);
+    ReadInto(numbers, save.attractRemixCourse, 0, game::REMIX_COURSES - 1);
+  }
+
+  std::string WriteRemixSave(const game::SaveData& save) {
+    std::string text;
+    WriteProgress(text, RemixPart(save));
+    std::format_to(std::back_inserter(text), "{}\n{}\n", save.attractMachine,
+                   save.attractRemixCourse);
+    return text;
+  }
+
   game::SaveData LoadSave(const std::filesystem::path& file) {
     std::error_code error;
     if (!std::filesystem::exists(file, error) && !error) {
@@ -178,6 +263,19 @@ namespace ace::assets {
   void StoreSave(const std::filesystem::path& file, const game::SaveData& save,
                  SaveLayout layout) {
     ReplaceFile(file, WriteSave(save, layout));
+  }
+
+  void LoadRemixSave(const std::filesystem::path& file, game::SaveData& save) {
+    std::error_code error;
+    if (!std::filesystem::exists(file, error) && !error) {
+      return;
+    }
+    ReadRemixSave(ReadTextFile(file), save);
+  }
+
+  void StoreRemixSave(const std::filesystem::path& file,
+                      const game::SaveData& save) {
+    ReplaceFile(file, WriteRemixSave(save));
   }
 
 }  // namespace ace::assets

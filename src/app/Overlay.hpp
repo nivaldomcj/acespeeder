@@ -12,6 +12,8 @@
 #include "render/Text.hpp"
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <vector>
 
 // The flat pictures and the words over a screen's scene, as plain lists:
@@ -58,6 +60,12 @@ namespace ace::app {
     std::vector<SheetPart> pictures;
     std::vector<render::TextLine> lines;
   };
+
+  // A text that names a stage, counted from 0, and maybe a course of it. The
+  // remix's stages count from 1 again, with Remix where the original's words
+  // have Stage.
+  std::string StageText(const assets::GameText& texts, assets::Text key,
+                        int stage, std::optional<int> course = std::nullopt);
 
   // Each shows its screen part of the way (0 to 1) from the last tick but one
   // to the last.

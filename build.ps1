@@ -4,7 +4,9 @@
 #
 #   build.cmd [-Android] [acespeeder.exe]
 #
-# The installer is originals\acespeeder.exe unless you name another place.
+# The installer is originals\acespeeder.exe unless you name another place. If
+# the remix's, acespeederremix.exe, is in the same folder, the game gets its
+# stages too.
 # What the build needs (a compiler, CMake, Ninja and the sounds of the music,
 # about 265 MB) it downloads once into .cache here and checks; nothing is
 # installed in Windows.
@@ -132,8 +134,15 @@ Invoke-Tool $cmake @("--preset", "windows-release", "--log-level=WARNING")
 Invoke-Tool $cmake @("--build", "--preset", "windows-release", "--target", "ace_extract")
 $extract = ".\$built\ace_extract.exe"
 
-Write-Host "== Taking the game's files out of your installer"
-Invoke-Tool $extract @($Installer, $data)
+$installers = @($Installer)
+$remix = Join-Path (Split-Path -Parent $Installer) "acespeederremix.exe"
+if (Test-Path -LiteralPath $remix -PathType Leaf) {
+  $installers += $remix
+  Write-Host "== Taking the game's files out of your installers, with the remix's stages"
+} else {
+  Write-Host "== Taking the game's files out of your installer"
+}
+Invoke-Tool $extract ($installers + $data)
 Copy-Item $BANK "$data\bank.sf2" -Force
 Invoke-Tool $extract @("--icon", $Installer, $icon)
 

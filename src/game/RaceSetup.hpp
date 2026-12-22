@@ -10,7 +10,12 @@
 
 namespace ace::game {
 
+  // The original's courses.
   constexpr int COURSES = STAGES * COURSES_PER_STAGE;
+  constexpr int REMIX_COURSES = REMIX_STAGES * REMIX_COURSES_PER_STAGE;
+  // Both games', with as many places for each stage as any has courses: the
+  // remix's stages leave two free.
+  constexpr int COURSE_PLACES = ALL_STAGES * COURSES_PER_STAGE;
   constexpr int MACHINES = 8;
 
   // Which course; both count from 0.
@@ -18,7 +23,8 @@ namespace ace::game {
     int stage = 0;
     int course = 0;
 
-    // From 0 to 35, stage by stage, and back.
+    // From 0 to 35, stage by stage, and on through the places of the
+    // remix's, and back.
     [[nodiscard]] constexpr int Index() const {
       return stage * COURSES_PER_STAGE + course;
     }
@@ -33,10 +39,10 @@ namespace ace::game {
   };
 
   // Some of the courses, by their index.
-  using CourseSet = std::bitset<static_cast<std::size_t>(COURSES)>;
+  using CourseSet = std::bitset<static_cast<std::size_t>(COURSE_PLACES)>;
 
   enum class RaceMode : std::uint8_t {
-    // The six courses of a stage in a row.
+    // The courses of a stage in a row.
     RACING,
     PRACTICE,
     // Plays back a race from its file.

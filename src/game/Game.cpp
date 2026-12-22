@@ -9,8 +9,9 @@
 namespace ace::game {
 
   Game::Game(std::uint64_t seed, const CourseSet& replays, const SaveData& save,
-             const RaceSetup& picked)
-      : picked(picked),
+             const RaceSetup& picked, int stages)
+      : stages(stages),
+        picked(picked),
         random(seed),
         looks(~seed),
         replays(replays),
@@ -208,12 +209,19 @@ namespace ace::game {
   // Original: 0x419600, in Menu_Init.
   void Game::OpenMenu() {
     setup = {};
-    screen = MenuScreen(picked);
+    RaceSetup start = picked;
+    if (start.course.stage >= stages) {
+      // On the remix, which this time isn't there. The pick stays for when it
+      // is again.
+      start.course = {};
+    }
+    screen = MenuScreen(start, stages);
     PlayTune(Tune::MENU);
   }
 
   void Game::ShowAttractMode() {
-    const AttractMode::Turn turn = attractMode.Next(random, replays, save);
+    const AttractMode::Turn turn =
+        attractMode.Next(random, replays, save, stages);
     ++saveCount;
     setup.course = turn.course;
     setup.machine = turn.machine;
@@ -235,7 +243,7 @@ namespace ace::game {
     setup.courseTimes.at(static_cast<std::size_t>(setup.course.course)) =
         static_cast<float>(time);
     ++setup.course.course;
-    if (setup.course.course == COURSES_PER_STAGE) {
+    if (setup.course.course == CoursesIn(setup.course.stage)) {
       const Rank rank = RankStage(setup.course.stage, setup.courseTimes,
                                   setup.retries, setup.power);
       save.Keep(setup.course.stage, rank);
@@ -309,6 +317,7 @@ namespace ace::game {
 
   std::uint64_t Game::StateFingerprint() const {
     Fingerprint fingerprint;
+    fingerprint.Add(stages);
     fingerprint.Add(screen.index());
     std::visit(
         [&fingerprint](const auto& current) { current.AddTo(fingerprint); },

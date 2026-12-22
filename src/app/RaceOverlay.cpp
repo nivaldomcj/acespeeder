@@ -99,9 +99,9 @@ namespace ace::app {
                   const game::CourseRecord& record, const GameText& texts) {
       constexpr float RIGHT = 590.0f;
       constexpr float SIZE = 12.0f;
-      const std::array stage{setup.course.stage + 1, setup.course.course + 1};
       overlay.lines.push_back({
-          .text = texts.Get(Text::RACE_STAGE, stage),
+          .text = StageText(texts, Text::RACE_STAGE, setup.course.stage,
+                            setup.course.course),
           .x = 50.0f,
           .y = 50.0f,
           .size = 50.0f,

@@ -123,9 +123,11 @@ namespace {
 
   // Through the menu, and until its doors are closed and the race begins.
   // last: the race picked before, on which the menu opens.
-  void Add(Script& script, const Pick& pick, const RaceSetup& last = {}) {
+  // stages: how many there are to pick from.
+  void Add(Script& script, const Pick& pick, const RaceSetup& last = {},
+           int stages = ace::game::STAGES) {
     constexpr int DOORS = 60;
-    script.Append(ThroughMenu(pick, last)).Wait(DOORS);
+    script.Append(ThroughMenu(pick, last, {}, stages)).Wait(DOORS);
   }
 
   // What the menu opens on after the practice race, and after its replay.
@@ -133,10 +135,12 @@ namespace {
   constexpr RaceSetup AFTER_REPLAY{.mode = RaceMode::REPLAY, .machine = 1};
 
   // From the opening to a practice race, with every view.
-  Script ToPractice(const CourseNumber& course) {
+  Script ToPractice(const CourseNumber& course,
+                    int stages = ace::game::STAGES) {
     Script script;
     script.Wait(90).Press(Control::BUTTON).Wait(210);
-    Add(script, Pick{.mode = Choice::PRACTICE, .machine = 1, .course = course});
+    Add(script, Pick{.mode = Choice::PRACTICE, .machine = 1, .course = course},
+        {}, stages);
     script.Wait(10);
     script.Press(Control::VIEW_1).Wait(10);
     script.Press(Control::VIEW_3).Wait(10);
@@ -213,6 +217,26 @@ namespace {
     return script.Wait(1700);
   }
 
+  // Plays each course of some stages, counted from 0, and prints its
+  // fingerprint. courses: each at its number's index; the opening shows one
+  // of its own first.
+  void PrintAll(const std::vector<Course>& courses, int from, int to) {
+    const auto bring = [&courses](const CourseNumber& number) {
+      return courses.at(static_cast<std::size_t>(number.Index()));
+    };
+    for (int stage = from; stage < to; ++stage) {
+      for (int course = 0; course < ace::game::CoursesIn(stage); ++course) {
+        // Most courses soon throw a car off that is driven like this.
+        Script script = ToPractice({.stage = stage, .course = course}, to);
+        script.DriveAround(2000);
+        std::cout
+            << "course " << stage + 1 << '-' << course + 1 << ": " << std::hex
+            << Play(script, bring, TICK_LENGTH, 1, AllOpen(), to).fingerprint
+            << std::dec << '\n';
+      }
+    }
+  }
+
 }  // namespace
 
 // Recorded from our own game. It changes whenever the game's logic does, and
@@ -220,7 +244,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0xB984417BBFF61E3EU);
+  CHECK(played.fingerprint == 0xC235B1136C795F20U);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==
@@ -264,7 +288,7 @@ TEST_CASE("another input or another seed gives another fingerprint") {
   CHECK(Play(other, Straight, TICK_LENGTH).fingerprint != one);
 }
 
-// The next two are for scripts/compare-builds.sh, which compares what two
+// The next three are for scripts/compare-builds.sh, which compares what two
 // builds print.
 TEST_CASE("print the fingerprint of every screen", "[.fingerprints]") {
   std::cout << "every screen, on a made-up course: " << std::hex
@@ -272,18 +296,9 @@ TEST_CASE("print the fingerprint of every screen", "[.fingerprints]") {
 }
 
 TEST_CASE("print the fingerprints of the real courses", "[.fingerprints]") {
-  const std::vector<Course> courses = ace::tests::PlayerCourses();
-  for (int i = 0; i < ace::game::COURSES; ++i) {
-    // Most courses soon throw a car off that is driven like this.
-    Script script = ToPractice(CourseNumber::At(i));
-    script.DriveAround(2000);
-    const auto bring = [&](const CourseNumber& number) {
-      return courses.at(static_cast<std::size_t>(number.Index()));
-    };
-    const CourseNumber number = CourseNumber::At(i);
-    std::cout << "course " << number.stage + 1 << '-' << number.course + 1
-              << ": " << std::hex
-              << Play(script, bring, TICK_LENGTH, 1, AllOpen()).fingerprint
-              << std::dec << '\n';
-  }
+  PrintAll(ace::tests::PlayerCourses(), 0, ace::game::STAGES);
+}
+
+TEST_CASE("print the fingerprints of the remix's courses", "[.fingerprints]") {
+  PrintAll(ace::tests::AllCourses(), ace::game::STAGES, ace::game::ALL_STAGES);
 }

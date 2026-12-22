@@ -5,16 +5,22 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <format>
 #include <iterator>
 #include <string>
+#include <string_view>
 
+using ace::assets::LoadRemixSave;
 using ace::assets::LoadSave;
+using ace::assets::ReadRemixSave;
 using ace::assets::ReadSave;
 using ace::assets::SaveLayout;
+using ace::assets::StoreRemixSave;
 using ace::assets::StoreSave;
+using ace::assets::WriteRemixSave;
 using ace::assets::WriteSave;
 using ace::game::CourseNumber;
 using ace::game::NO_TIME;
@@ -195,5 +201,100 @@ TEST_CASE("a save is kept in its file, and a new one starts without it") {
                       std::filesystem::directory_iterator{}) == 1);
   // Where it can't be written.
   CHECK_THROWS_AS(StoreSave(folder.Path() / "missing" / "savedata.dat", {}),
+                  ace::assets::DataError);
+}
+
+namespace {
+
+  // The remix's own file, in its layout: 36 pairs and 6 ranks, of which it
+  // uses the first four pairs of each six and three ranks.
+  std::string WrittenByTheRemix() {
+    constexpr std::string_view NONE = "999.990000\r\n999.990000\r\n";
+    std::string text;
+    for (int course = 0; course < 36; ++course) {
+      if (course == 1) {
+        // Its 1-2.
+        text += "117.282000\r\n38.500000\r\n";
+      } else if (course == 15) {
+        // Its 3-4.
+        text += "142.989000\r\n34.100000\r\n";
+      } else {
+        text += NONE;
+      }
+    }
+    // The ranks, the attract mode's machine and course, and the options.
+    for (const int value : {0, 1, 6, 6, 6, 6, 3, 11, 0, 1, 1, 1, 1, 1}) {
+      text += std::format("{}\r\n", value);
+    }
+    return text;
+  }
+
+}  // namespace
+
+TEST_CASE("the remix's own save is read into the stages after the original's") {
+  SaveData save = Played();
+  ReadRemixSave(WrittenByTheRemix(), save);
+  CHECK(save.RecordOf({.stage = 6, .course = 1}).raceTime == 117.282);
+  CHECK(save.RecordOf({.stage = 6, .course = 1}).lap == 38.5);
+  CHECK(save.RecordOf({.stage = 8, .course = 3}).raceTime == 142.989);
+  CHECK(save.RecordOf({.stage = 6}).raceTime == NO_TIME);
+  CHECK(save.bestRanks.at(6) == Rank::A);
+  CHECK(save.bestRanks.at(7) == Rank::B);
+  CHECK(save.bestRanks.at(8) == Rank::NONE);
+  CHECK(save.attractRemixCourse == 11);
+  // The original's part stays, and the options.
+  SaveData before = Played();
+  CHECK(save.RecordOf({}) == before.RecordOf({}));
+  CHECK(save.bestRanks.at(0) == before.bestRanks.at(0));
+  CHECK(save.attractCourse == before.attractCourse);
+  CHECK(save.attractMachine == before.attractMachine);
+  CHECK(save.options == before.options);
+}
+
+TEST_CASE("the two games' saves are written apart and read back") {
+  SaveData save = Played();
+  save.options = {};
+  save.Keep({.stage = 6}, 100.5, 20.25);
+  save.Keep({.stage = 8, .course = 3}, 130.0, 30.0);
+  save.Keep(7, Rank::B);
+  save.attractRemixCourse = 9;
+  const std::string remix = WriteRemixSave(save);
+  CHECK(std::ranges::count(remix, '\n') == 80);
+  CHECK(remix.starts_with("100.500000\n20.250000\n999.990000\n"));
+  // The ranks of its three stages, then the attract mode's.
+  CHECK(remix.ends_with("\n6\n1\n6\n6\n6\n6\n6\n9\n"));
+  SaveData read = ReadSave(WriteSave(save));
+  CHECK(read.RecordOf({.stage = 6}).raceTime == NO_TIME);
+  CHECK(read.bestRanks.at(7) == Rank::NONE);
+  ReadRemixSave(remix, read);
+  CHECK(read == save);
+}
+
+TEST_CASE("a damaged save of the remix keeps the new save's values") {
+  SaveData save;
+  ReadRemixSave("100.5\n-1\nx\n70.0\n", save);
+  CHECK(save.RecordOf({.stage = 6}).raceTime == 100.5);
+  CHECK(save.RecordOf({.stage = 6}).lap == NO_TIME);
+  CHECK(save.RecordOf({.stage = 6, .course = 1}).lap == NO_TIME);
+  // Past the remix's twelve.
+  std::string text = WrittenByTheRemix();
+  text.replace(text.find("\r\n11\r\n"), 6, "\r\n12\r\n");
+  ReadRemixSave(text, save);
+  CHECK(save.attractRemixCourse == 0);
+}
+
+TEST_CASE("the remix's save is kept in a file of its own") {
+  const ace::tests::TemporaryFolder folder("remix save");
+  const std::filesystem::path file = folder.Path() / "savedata_remix.dat";
+  SaveData save;
+  LoadRemixSave(file, save);
+  CHECK(save == SaveData{});
+  save.Keep({.stage = 7, .course = 2}, 125.0, 40.0);
+  StoreRemixSave(file, save);
+  SaveData read;
+  LoadRemixSave(file, read);
+  CHECK(read == save);
+  CHECK_THROWS_AS(LoadRemixSave(folder.Path(), read), ace::assets::DataError);
+  CHECK_THROWS_AS(StoreRemixSave(folder.Path() / "missing" / "a.dat", save),
                   ace::assets::DataError);
 }

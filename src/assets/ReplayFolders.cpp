@@ -14,13 +14,19 @@ namespace ace::assets {
       : shipped(std::move(shipped)), players(std::move(players)) {}
 
   std::string ReplayFolders::NameOf(const game::CourseNumber& number) {
-    return std::format("replay_{}_{}.dat", number.stage + 1, number.course + 1);
+    return std::format(
+        "replay_{}{}_{}.dat", game::IsRemix(number.stage) ? "remix_" : "",
+        game::StageInItsGame(number.stage) + 1, number.course + 1);
   }
 
   game::CourseSet ReplayFolders::Find() const {
     game::CourseSet found;
-    for (int i = 0; i < game::COURSES; ++i) {
-      const std::string name = NameOf(game::CourseNumber::At(i));
+    for (int i = 0; i < game::COURSE_PLACES; ++i) {
+      const game::CourseNumber number = game::CourseNumber::At(i);
+      if (number.course >= game::CoursesIn(number.stage)) {
+        continue;
+      }
+      const std::string name = NameOf(number);
       found.set(static_cast<std::size_t>(i),
                 Exists(shipped / name) || (players && Exists(*players / name)));
     }

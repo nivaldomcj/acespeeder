@@ -98,6 +98,7 @@ END
 packFiles() {
   local file files=()
   for file in originals analysis/phase2 analysis/text-calls.tsv \
+    analysis/remix/car analysis/remix/courses \
     .cache/downloads/GeneralUser-GS-2.0.3.sf2; do
     [[ ! -e $root/$file ]] || files+=("$file")
   done

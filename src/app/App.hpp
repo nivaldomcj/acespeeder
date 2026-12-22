@@ -6,6 +6,7 @@
 #include "assets/DataFolder.hpp"
 #include "assets/GameText.hpp"
 #include "assets/ReplayFolders.hpp"
+#include "assets/SaveFiles.hpp"
 #include "assets/SettingsFile.hpp"
 #include "game/Course.hpp"
 #include "game/Game.hpp"
@@ -80,8 +81,7 @@ namespace ace::app {
     // The player's own folder. None when the system has none: the game goes
     // on without keeping anything.
     std::optional<std::filesystem::path> saveFolder;
-    // None also when the save in it can't be read.
-    std::optional<std::filesystem::path> saveFile;
+    assets::SaveFiles saveFiles;
     // None also when the settings in it can't be read.
     std::optional<std::filesystem::path> settingsFile;
     assets::ReplayFolders replays;

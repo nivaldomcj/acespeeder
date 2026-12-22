@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Course.hpp"
+#include "game/RaceSetup.hpp"
 #include "render/DrawnCourse.hpp"
 #include "render/Gpu.hpp"
 #include "viewer/Options.hpp"
@@ -16,7 +17,8 @@ namespace ace::viewer {
   // Flies over the game's courses.
   class CourseView : public View {
   public:
-    // Whether this names a course: its stage and number, as in 1-1.
+    // Whether this names a course: its stage and number, as in 1-1. The remix's
+    // are 7-1 to 9-4.
     static bool IsCourse(std::string_view name);
 
     CourseView(const render::Gpu& gpu, const Options& options,
@@ -38,8 +40,7 @@ namespace ace::viewer {
     const render::Gpu* gpu;
     std::filesystem::path data;
     render::ModelCache models;
-    // From 0 to 35.
-    int number = 0;
+    game::CourseNumber number;
     game::Course course;
     std::unique_ptr<render::DrawnCourse> drawn;
 

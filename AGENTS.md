@@ -33,7 +33,7 @@ The repository is private and stays free of copyrighted material anyway.
 - Files are named after their main class (`CarPhysics.hpp`, `CarPhysics.cpp`); folders are lowercase.
 - When a name collides with a system macro (Windows `ERROR`, X11 `None`), rename it to something more specific; a trailing underscore only if no better name exists.
 - The simulation gives the same results on every platform, so game logic uses only what is exact everywhere: `float`, `double` and integers (no `long double`); `+ - * /`, `sqrt`, and the exact functions `floor`, `ceil`, `trunc`, `round`, `fmod`, `abs`, `fmin`, `fmax`. Everything else (trigonometry, `pow`, `exp`, `log`, `hypot`...) comes from our own `ace::math`, written or taken from a portable library when first needed, because each platform's C library rounds it differently. Random numbers come from our own generator and distributions, never `<random>`'s distributions, which differ between standard libraries. The build keeps `-ffp-contract=off` and no fast-math flags, and game logic uses no explicit fused multiply-add (`std::fma`, FMA intrinsics).
-- Addresses in the original go in comments only: `// Original: 0x4197c0, save write`. The one exception is the extractor (`src/assets/extractor`), which reads the courses and texts out of that program by address.
+- Addresses in the original go in comments only: `// Original: 0x4197c0, save write`. The one exception is the extractor (`src/assets/extractor`), which reads the courses and texts out of that program, and the remix's courses out of its own, by address.
 - No copyright or license header lines in files: `LICENSE` and `AUTHORS` cover them.
 
 ## Skills

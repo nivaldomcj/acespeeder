@@ -3,6 +3,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -22,6 +24,7 @@ using ace::game::RaceMode;
 using ace::game::RaceSetup;
 using ace::game::Rank;
 using ace::game::SaveData;
+using ace::game::STAGES;
 using Choice = ace::game::MenuScreen::Choice;
 using Event = ace::game::MenuScreen::Event;
 using Page = ace::game::MenuScreen::Page;
@@ -35,8 +38,8 @@ namespace {
   class OpenMenu {
   public:
     explicit OpenMenu(const CourseSet& replays = {}, const SaveData& save = {},
-                      const RaceSetup& picked = {})
-        : menu(picked), replays(replays), save(save) {}
+                      const RaceSetup& picked = {}, int stages = STAGES)
+        : menu(picked, stages), replays(replays), save(save) {}
 
     std::optional<Event> Tick(const ControlSet& held = {}) {
       controls.Advance(held);
@@ -99,6 +102,13 @@ namespace {
     SaveData save;
     Controls controls;
   };
+
+  // A menu for a player who has the remix, and a rank on every stage.
+  OpenMenu WithRemix(const RaceSetup& picked = {}) {
+    SaveData save;
+    save.bestRanks.fill(Rank::F);
+    return OpenMenu({}, save, picked, ace::game::ALL_STAGES);
+  }
 
   // The models of a kind, in the order of their numbers.
   std::vector<Prop> Models(const MenuScreen& menu, PropKind kind) {
@@ -294,6 +304,100 @@ TEST_CASE("Racing and Practice take a stage once the one before has a rank") {
   CHECK(open.CanGoOn());
   open.Press(Control::BUTTON);
   CHECK(open.CurrentPage() != Page::STAGES);
+}
+
+TEST_CASE("the remix's stages stand after the original's, evenly") {
+  OpenMenu open = WithRemix();
+  open.OpenMode(Choice::RACING);
+  open.Press(Control::BUTTON);
+  open.Wait(60);
+  const std::vector<Prop> boards = Models(open.Menu(), PropKind::STAGE_BOARD);
+  REQUIRE(boards.size() == 9);
+  // As far from each to the next as from the last to the first.
+  const auto apart = [&boards](std::size_t from, std::size_t to) {
+    return Length(boards.at(to).pose.position - boards.at(from).pose.position);
+  };
+  for (std::size_t i = 0; i < boards.size(); ++i) {
+    CHECK_THAT(apart(i, (i + 1) % boards.size()),
+               Catch::Matchers::WithinAbs(68.4, 0.5));
+  }
+  // To the left of the first is the last.
+  open.Press(Control::LEFT);
+  CHECK(open.Menu().Setup().course.stage == 8);
+  open.Press(Control::LEFT);
+  open.Press(Control::LEFT);
+  open.Press(Control::BUTTON);
+  CHECK(open.Ending() == Event::RACE);
+  CHECK(open.Menu().Setup() == RaceSetup{.course = {.stage = 6}});
+}
+
+TEST_CASE("without the remix there are the original's six stages") {
+  OpenMenu open;
+  open.OpenMode(Choice::RACING);
+  open.Press(Control::BUTTON);
+  open.Wait(60);
+  CHECK(Models(open.Menu(), PropKind::STAGE_BOARD).size() == 6);
+  open.Press(Control::LEFT);
+  CHECK(open.Menu().Setup().course.stage == 5);
+}
+
+TEST_CASE("the remix's first stage takes a rank on the original's last") {
+  SaveData save;
+  for (int stage = 0; stage < STAGES - 1; ++stage) {
+    save.Keep(stage, Rank::A);
+  }
+  OpenMenu open({}, save, {}, ace::game::ALL_STAGES);
+  open.OpenMode(Choice::PRACTICE);
+  open.Press(Control::BUTTON);
+  for (int i = 0; i < 6; ++i) {
+    open.Press(Control::RIGHT);
+  }
+  REQUIRE(open.Menu().Setup().course.stage == 6);
+  CHECK(!open.CanGoOn());
+}
+
+TEST_CASE("a stage of the remix has four courses") {
+  OpenMenu open = WithRemix(
+      {.mode = RaceMode::PRACTICE, .course = {.stage = 5, .course = 5}});
+  open.OpenMode(Choice::PRACTICE);
+  open.Press(Control::BUTTON);
+  open.Press(Control::RIGHT);
+  open.Press(Control::BUTTON);
+  REQUIRE(open.CurrentPage() == Page::COURSES);
+  // The last pick's sixth course isn't there.
+  CHECK(open.Menu().Setup().course == CourseNumber{.stage = 6});
+  open.Wait(60);
+  CHECK(Models(open.Menu(), PropKind::COURSE_BOARD).size() == 4);
+  open.Press(Control::LEFT);
+  CHECK(open.Menu().Setup().course.course == 3);
+  open.Press(Control::RIGHT);
+  CHECK(open.Menu().Setup().course.course == 0);
+}
+
+TEST_CASE("the courses that leave stay as many as they were") {
+  OpenMenu open = WithRemix(
+      {.mode = RaceMode::PRACTICE, .course = {.stage = 5, .course = 5}});
+  open.OpenMode(Choice::PRACTICE);
+  open.Press(Control::BUTTON);
+  open.Press(Control::BUTTON);
+  REQUIRE(open.CurrentPage() == Page::COURSES);
+  open.Wait(60);
+  // Back, and on to the next stage as soon as the menu listens.
+  open.Tick({Control::BACK});
+  std::optional<std::size_t> last;
+  while (!Models(open.Menu(), PropKind::COURSE_BOARD).empty()) {
+    last = Models(open.Menu(), PropKind::COURSE_BOARD).size();
+    CHECK(last == 6);
+    open.Tick({Control::RIGHT});
+  }
+  CHECK(last == 6);
+  // The menu opens on a pick there, too.
+  OpenMenu again = WithRemix(
+      {.mode = RaceMode::PRACTICE, .course = {.stage = 7, .course = 3}});
+  again.OpenMode(Choice::PRACTICE);
+  again.Press(Control::BUTTON);
+  again.Press(Control::BUTTON);
+  CHECK(again.Menu().Setup().course == CourseNumber{.stage = 7, .course = 3});
 }
 
 TEST_CASE("back leads through the pages to the title") {

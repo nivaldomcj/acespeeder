@@ -5,6 +5,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <vector>
 
 using ace::game::Doors;
@@ -56,6 +57,25 @@ TEST_CASE("a model stands where it is put, in the screen's size and colors") {
   REQUIRE(items.size() == 6);
   CHECK(items.at(4).mesh == items.at(5).mesh);
   CHECK(items.at(5).placement.scale.x > items.at(4).placement.scale.x);
+}
+
+TEST_CASE("the remix's stages have the first boards again, in blue") {
+  const TestGpu gpu;
+  const MadeData data({"board1.x", "board3.x"});
+  ModelCache models(gpu.Get(), data.Path());
+  std::vector<SceneItem> items;
+  for (const int stage : {0, 6, 2, 8}) {
+    AddProp(items, models, {.kind = PropKind::STAGE_BOARD, .number = stage});
+  }
+  REQUIRE(items.size() == 4);
+  CHECK(items.at(0).mesh == items.at(1).mesh);
+  CHECK(items.at(2).mesh == items.at(3).mesh);
+  CHECK(items.at(0).look.tint.red == 1.0f);
+  CHECK(items.at(0).look.tint.blue == Approx(0.3f));
+  for (const std::size_t remix : {1U, 3U}) {
+    CHECK(items.at(remix).look.tint.red == Approx(0.3f));
+    CHECK(items.at(remix).look.tint.blue == 1.0f);
+  }
 }
 
 TEST_CASE("the doors are drawn while they are shown") {

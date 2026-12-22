@@ -57,20 +57,25 @@ namespace ace::game {
   // Original: the switch in 0x417e50, and 0x41cc20 for the sky.
   Detail DetailOf(const Options& options);
 
-  // What the game keeps between runs: the progress in savedata.dat
-  // (docs/formats.md), the options in settings.ini beside it. Original:
-  // 0x454718 and on, the parts its savedata.dat holds.
+  // What the game keeps between runs: the progress in savedata.dat, the
+  // remix's in savedata_remix.dat (docs/formats.md), the options in
+  // settings.ini beside them. Original: 0x454718 and on, the parts its
+  // savedata.dat holds.
   struct SaveData {
-    std::array<CourseRecord, COURSES> records{};
-    std::array<Rank, STAGES> bestRanks = NoRanks();
-    // Where the attract mode goes next.
+    std::array<CourseRecord, COURSE_PLACES> records{};
+    std::array<Rank, ALL_STAGES> bestRanks = NoRanks();
+    // Where the attract mode goes next: among the original's courses, and
+    // among the remix's twelve, each counted from 0.
     int attractCourse = 0;
+    int attractRemixCourse = 0;
     int attractMachine = 0;
     Options options;
 
     // Whether Racing and Practice can be run on a stage: the first, and
-    // each whose stage before has a rank. Replay needs only the replays.
-    // Original: 0x420510, in Menu_Update.
+    // each whose stage before has a rank, the remix's after the original's
+    // last. One of the remix's with a rank of its own stays open: the two
+    // games' ranks are in two files, and one can be there without the other.
+    // Replay needs only the replays. Original: 0x420510, in Menu_Update.
     [[nodiscard]] bool IsOpen(int stage) const;
 
     [[nodiscard]] const CourseRecord& RecordOf(CourseNumber course) const;
@@ -86,15 +91,15 @@ namespace ace::game {
     bool operator==(const SaveData&) const = default;
 
   private:
-    static constexpr std::array<Rank, STAGES> NoRanks() {
-      std::array<Rank, STAGES> ranks{};
+    static constexpr std::array<Rank, ALL_STAGES> NoRanks() {
+      std::array<Rank, ALL_STAGES> ranks{};
       ranks.fill(Rank::NONE);
       return ranks;
     }
   };
 
-  // The rank of a stage run in Racing, from the times of its six courses
-  // and the retries and power left at its end: the times' sum over the
+  // The rank of a stage run in Racing, from the times of its courses and
+  // the retries and power left at its end: the times' sum over the
   // stage's par gives A to F; then retries x 100 + power over 400 gives one
   // better and under 200 one worse. As the power is at most 100, that is
   // four retries left or more for the better, and for the worse one retry
@@ -104,6 +109,8 @@ namespace ace::game {
                  int retries, float power);
 
   // The par of each stage, in seconds: the sum of its courses' base times.
+  // The remix's is the sum of their time limits, half as much again: who
+  // finishes a stage there is always under it.
   float ParOf(int stage);
 
 }  // namespace ace::game

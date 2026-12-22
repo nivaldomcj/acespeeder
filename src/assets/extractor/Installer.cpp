@@ -24,61 +24,86 @@ namespace ace::assets::extractor {
       std::string_view folder;
     };
 
+    // Each game names its own.
+    constexpr Kind REPLAYS{.ending = ".dat", .folder = "replays"};
+
     // The files the game reads. The programs, their libraries and the
     // manuals are left out.
     constexpr std::array<Kind, 5> KINDS{
         {
             {.ending = ".x", .folder = "models"},
             {.ending = ".bmp", .folder = "textures"},
-            {.ending = ".dat", .folder = "replays"},
+            REPLAYS,
             {.ending = ".wav", .folder = "sounds"},
             {.ending = ".mid", .folder = "music"},
         },
     };
 
-    std::vector<std::uint8_t> Checked(std::vector<std::uint8_t> content) {
-      if (Sha256(content) != DataFolder::INSTALLER_SHA256) {
+    std::vector<std::uint8_t> Checked(std::vector<std::uint8_t> content,
+                                      Edition edition) {
+      const bool isRemix = edition == Edition::REMIX;
+      if (Sha256(content) !=
+          (isRemix ? DataFolder::REMIX_SHA256 : DataFolder::INSTALLER_SHA256)) {
         throw DataError(
-            "this is not the installer we support: acespeeder.exe, version "
-            "1.00, 2,616,058 bytes");
+            isRemix ? "this is not the remix's installer we support: "
+                      "acespeederremix.exe, 2,710,580 bytes. Without that file "
+                      "the game is made with the original's stages only"
+                    : "this is not the installer we support: acespeeder.exe, "
+                      "version 1.00, 2,616,058 bytes");
       }
       return content;
     }
 
   }  // namespace
 
-  Installer::Installer(std::vector<std::uint8_t> content)
-      : content(Checked(std::move(content))),
+  Installer::Installer(std::vector<std::uint8_t> content, Edition edition)
+      : edition(edition),
+        content(Checked(std::move(content), edition)),
         cabinet(Cabinet::FindIn(this->content)) {}
 
   const std::vector<Cabinet::File>& Installer::Files() const {
     return cabinet.Files();
   }
 
-  void Installer::WriteData(const std::filesystem::path& folder) const {
+  void Installer::WriteData(const std::filesystem::path& folder,
+                            const std::optional<Installer>& remix) const {
     const std::vector<std::uint8_t> unpacked = cabinet.Unpack();
 
     DataFolder::Begin(folder);
     for (const Kind& kind : KINDS) {
-      std::filesystem::create_directories(folder / kind.folder);
-      for (const Cabinet::File& file : Files()) {
-        if (file.name.ends_with(kind.ending)) {
-          WriteFile(folder / kind.folder / file.name, file.In(unpacked));
-        }
+      WriteFiles(folder / kind.folder, unpacked, kind.ending);
+    }
+    WriteCourses(folder, unpacked, 0);
+    if (remix) {
+      const std::vector<std::uint8_t> others = remix->cabinet.Unpack();
+      remix->WriteFiles(folder / REPLAYS.folder, others, REPLAYS.ending);
+      remix->WriteCourses(folder, others, game::STAGES);
+    }
+    const Bytes program = cabinet.Find(PROGRAM).In(unpacked);
+    WriteFile(folder / "texts.txt", ReadTexts(ProgramMemory(program)).Write());
+    DataFolder::Finish(folder, remix.has_value());
+  }
+
+  void Installer::WriteFiles(const std::filesystem::path& folder,
+                             Bytes unpacked, std::string_view ending) const {
+    std::filesystem::create_directories(folder);
+    for (const Cabinet::File& file : Files()) {
+      if (file.name.ends_with(ending)) {
+        WriteFile(folder / file.name, file.In(unpacked));
       }
     }
+  }
 
-    const Bytes program = cabinet.Find(PROGRAM).In(unpacked);
-    const CourseReader courses(program);
+  void Installer::WriteCourses(const std::filesystem::path& folder,
+                               Bytes unpacked, int firstStage) const {
+    const CourseReader courses(cabinet.Find(PROGRAM).In(unpacked), edition);
     std::filesystem::create_directories(folder / "courses");
-    for (int stage = 0; stage < game::STAGES; ++stage) {
-      for (int course = 0; course < game::COURSES_PER_STAGE; ++course) {
-        WriteFile(folder / CourseFileName(stage, course),
+    for (int stage = 0; stage < courses.Stages(); ++stage) {
+      for (int course = 0; course < courses.CoursesPerStage(); ++course) {
+        WriteFile(folder / CourseFileName(firstStage + stage, course),
                   WriteCourse(courses.Read(stage, course)));
       }
     }
-    WriteFile(folder / "texts.txt", ReadTexts(ProgramMemory(program)).Write());
-    DataFolder::Finish(folder);
   }
 
   void Installer::WriteIcon(const std::filesystem::path& path) const {

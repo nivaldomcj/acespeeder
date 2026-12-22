@@ -10,7 +10,7 @@ This repository holds only our own code and notes. It contains no part of the or
 
 ## Building
 
-Put your copy of the installer into the folder `originals` (make it if it isn't there), so that it is `originals/acespeeder.exe`. Then build the game on your computer:
+Put your copy of the installer into the folder `originals` (make it if it isn't there), so that it is `originals/acespeeder.exe`. If you also have the installer of AceSpeeder! Remix, put it beside it as `originals/acespeederremix.exe`: the game then has its three stages too, whichever device you build it for. Then build the game on your computer:
 
 ### On a Mac
 
@@ -92,7 +92,7 @@ A gamepad works too, plugged in or switched on at any time: the left stick or th
 
 Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. The picture always has the original's shape, with black beside it where the window is wider or higher. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
 
-Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac, in `%APPDATA%\nivaldomcj\AceSpeeder` on Windows and in `~/.local/share/nivaldomcj/AceSpeeder/` on Linux (on a phone or tablet it goes with the app), in the original's layout without its options. Beside it `settings.ini` keeps the settings, fullscreen and the race picked last, a `name = value` line each. Delete the save to start afresh, and the settings to have the first ones again. The replays you save are beside it, as `replay_1_1.dat` and so on: delete one to see the shipped one again.
+Racing runs the six courses of a stage in a row; finish them all and the next stage opens, in Practice too. The remix's stages, Remix 1 to 3 with four courses each, follow Stage 6: the first opens when you have finished that one. The save that keeps them, with the best times, is `savedata.dat` in `~/Library/Application Support/nivaldomcj/AceSpeeder/` on a Mac, in `%APPDATA%\nivaldomcj\AceSpeeder` on Windows and in `~/.local/share/nivaldomcj/AceSpeeder/` on Linux (on a phone or tablet it goes with the app), in the original's layout without its options. Beside it `settings.ini` keeps the settings, fullscreen and the race picked last, a `name = value` line each. The remix's times and ranks have a save of their own there, `savedata_remix.dat`. Delete the saves to start afresh, and the settings to have the first ones again. The replays you save are beside them, as `replay_1_1.dat` or `replay_remix_1_1.dat` and so on: delete one to see the shipped one again.
 
 ## License
 

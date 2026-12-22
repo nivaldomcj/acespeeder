@@ -120,6 +120,9 @@ TEST_CASE("the game's courses have a pad for every zone") {
   for (const Course& course : ace::tests::PlayerCourses()) {
     CHECK(BuildPads(course).size() == 6 * course.zones.size());
   }
+  for (const Course& course : ace::tests::RemixCourses()) {
+    CHECK(BuildPads(course).size() == 6 * course.zones.size());
+  }
 }
 
 TEST_CASE("road pieces are in sight up to 5,000 units past their ends") {

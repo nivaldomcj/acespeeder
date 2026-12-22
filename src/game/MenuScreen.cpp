@@ -28,9 +28,6 @@ namespace ace::game {
     // Models that stand in a circle; the chosen one is in front.
     struct Carousel {
       PropKind kind = PropKind::MODE_BOX;
-      int count = 0;
-      // The angle from one to the next. All but a whole circle in the end.
-      double spacing = 0.0;
       // How long it takes to turn by one.
       double turnTime = 0.0;
     };
@@ -38,33 +35,29 @@ namespace ace::game {
     constexpr Carousel CarouselOf(Page page) {
       switch (page) {
         case Page::MACHINES:
-          return {
-              .kind = PropKind::MACHINE,
-              .count = MACHINES,
-              .spacing = 0.785,
-              .turnTime = 16.0,
-          };
+          return {.kind = PropKind::MACHINE, .turnTime = 16.0};
         case Page::STAGES:
-          return {
-              .kind = PropKind::STAGE_BOARD,
-              .count = STAGES,
-              .spacing = 1.0466666,
-              .turnTime = 15.0,
-          };
+          return {.kind = PropKind::STAGE_BOARD, .turnTime = 15.0};
         case Page::COURSES:
-          return {
-              .kind = PropKind::COURSE_BOARD,
-              .count = COURSES_PER_STAGE,
-              .spacing = 1.0466666,
-              .turnTime = 15.0,
-          };
+          return {.kind = PropKind::COURSE_BOARD, .turnTime = 15.0};
         default:
-          return {
-              .kind = PropKind::MODE_BOX,
-              .count = MenuScreen::CHOICES,
-              .spacing = 1.256,
-              .turnTime = 18.0,
-          };
+          return {.kind = PropKind::MODE_BOX, .turnTime = 18.0};
+      }
+    }
+
+    // The angle from one model to the next. All but a whole circle in the
+    // end, by the original's own numbers for five, six and eight.
+    constexpr double SpacingOf(int count) {
+      constexpr double CIRCLE = 6.28;
+      switch (count) {
+        case 5:
+          return 1.256;
+        case 6:
+          return 1.0466666;
+        case 8:
+          return 0.785;
+        default:
+          return CIRCLE / count;
       }
     }
 
@@ -153,8 +146,7 @@ namespace ace::game {
       }
       if (shown->step == Step::OPEN && HasCarousel(shown->page) &&
           ScreenTimeAt(turnTicks) > CarouselOf(shown->page).turnTime) {
-        Choose(shown->page, Around(ChosenOn(shown->page), turn,
-                                   CarouselOf(shown->page).count));
+        Choose(shown->page, Around(ChosenOn(shown->page), turn, shown->count));
         turn = 0;
       }
       Place(*shown);
@@ -181,7 +173,10 @@ namespace ace::game {
   void MenuScreen::Open(Page page) {
     for (std::optional<ShownPage>& place : pages) {
       if (!place) {
-        place = {.page = page};
+        place = {
+            .page = page,
+            .count = HasCarousel(page) ? CountOn(page) : 0,
+        };
         return;
       }
     }
@@ -258,9 +253,9 @@ namespace ace::game {
     const bool isOpen = shown.step == Step::OPEN;
     const double turned =
         isOpen ? turn * ScreenTimeAt(turnTicks) / carousel.turnTime : 0.0;
-    for (int number = 0; number < carousel.count; ++number) {
+    for (int number = 0; number < shown.count; ++number) {
       const double angle =
-          (number - chosen - turned) * carousel.spacing + FRONT;
+          (number - chosen - turned) * SpacingOf(shown.count) + FRONT;
       math::Vector3 place;
       if (isOpen) {
         const double since = time - number * APART;
@@ -389,6 +384,11 @@ namespace ace::game {
         return;
       }
       const bool isMode = shown.page == Page::MODES;
+      if (*next == Page::COURSES &&
+          ChosenOn(Page::COURSES) >= CountOn(Page::COURSES)) {
+        // From a stage with more courses.
+        Choose(Page::COURSES, 0);
+      }
       Leave(shown, Step::CONFIRMED, *next);
       if (isMode) {
         const RaceSetup start = PagesStart(Chosen(), picked, save);
@@ -458,18 +458,19 @@ namespace ace::game {
     }
   }
 
-  MenuScreen::MenuScreen(const RaceSetup& picked)
+  MenuScreen::MenuScreen(const RaceSetup& picked, int stages)
       : choices{
             static_cast<int>(ChoiceOf(picked.mode)),
             picked.machine,
             picked.course.stage,
             picked.course.course,
         },
-        picked(picked) {
+        picked(picked),
+        stages(stages) {
     assert(picked.machine >= 0 && picked.machine < MACHINES);
-    assert(picked.course.stage >= 0 && picked.course.stage < STAGES);
+    assert(picked.course.stage >= 0 && picked.course.stage < stages);
     assert(picked.course.course >= 0 &&
-           picked.course.course < COURSES_PER_STAGE);
+           picked.course.course < CoursesIn(picked.course.stage));
   }
 
   RaceSetup MenuScreen::PagesStart(Choice mode, const RaceSetup& picked,
@@ -497,6 +498,19 @@ namespace ace::game {
         return Choice::REPLAY;
     }
     return Choice::RACING;
+  }
+
+  int MenuScreen::CountOn(Page page) const {
+    switch (page) {
+      case Page::MACHINES:
+        return MACHINES;
+      case Page::STAGES:
+        return stages;
+      case Page::COURSES:
+        return CoursesIn(ChosenOn(Page::STAGES));
+      default:
+        return CHOICES;
+    }
   }
 
   int MenuScreen::ChosenOn(Page page) const {
@@ -622,6 +636,7 @@ namespace ace::game {
       fingerprint.Add(static_cast<int>(page.page));
       fingerprint.Add(static_cast<int>(page.step));
       fingerprint.Add(page.ticks);
+      fingerprint.Add(page.count);
     }
     for (const int choice : choices) {
       fingerprint.Add(choice);

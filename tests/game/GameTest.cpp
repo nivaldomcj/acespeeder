@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <optional>
 #include <utility>
@@ -26,6 +27,7 @@ using ace::game::RaceScreen;
 using ace::game::RaceSetup;
 using ace::game::Rank;
 using ace::game::Replay;
+using ace::game::SaveData;
 using ace::game::Sound;
 using ace::game::Tune;
 using ace::tests::Script;
@@ -39,8 +41,9 @@ namespace {
   class Player {
   public:
     explicit Player(const CourseSet& replays = CourseSet{}.set(),
-                    const RaceSetup& picked = {})
-        : game(7, replays, {}, picked) {}
+                    const RaceSetup& picked = {}, const SaveData& save = {},
+                    int stages = ace::game::STAGES)
+        : stages(stages), game(7, replays, save, picked, stages) {}
 
     void Tick(const ControlSet& held = {}) {
       game.Advance(held);
@@ -81,7 +84,7 @@ namespace {
       WaitFor<MenuScreen>();
       const Script script =
           ThroughMenu({.mode = mode, .course = CourseNumber::At(course)},
-                      game.Picked(), game.Saved());
+                      game.Picked(), game.Saved(), stages);
       for (const ControlSet& held : script.Ticks()) {
         Tick(held);
       }
@@ -162,6 +165,7 @@ namespace {
     }
 
   private:
+    int stages;
     Game game;
     std::vector<CourseNumber> asked;
     std::vector<CourseNumber> askedReplays;
@@ -278,6 +282,65 @@ TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
   CHECK(sounds == 1);
   REQUIRE(player.IsOn<OpeningScreen>());
   CHECK(!player.Played().Music().has_value());
+}
+
+TEST_CASE("a stage of the remix has four courses, then the closing") {
+  Player player(CourseSet{}.set(), {}, ace::tests::AllOpen(),
+                ace::game::ALL_STAGES);
+  const CourseNumber first{.stage = 7};
+  player.StartRace(Choice::RACING, first.Index());
+  const int before = player.Played().SaveCount();
+  for (int course = 0; course < 4; ++course) {
+    REQUIRE(player.IsOn<RaceScreen>());
+    const CourseNumber number{.stage = 7, .course = course};
+    CHECK(player.Played().Setup().course == number);
+    player.FinishRace();
+    CHECK(player.Played().Saved().RecordOf(number).raceTime < 30.0);
+  }
+  REQUIRE(player.IsOn<ClosingScreen>());
+  CHECK(player.Played().SaveCount() == before + 9);
+  // All in time: the best, with every retry left.
+  CHECK(player.Played().Saved().bestRanks.at(7) == Rank::A);
+  // No other stage's rank.
+  CHECK(player.Played().Saved().bestRanks.at(1) == Rank::F);
+  CHECK(player.Played().Saved().bestRanks.at(8) == Rank::F);
+}
+
+TEST_CASE("a last pick on the remix waits while the remix isn't there") {
+  const RaceSetup picked{
+      .mode = RaceMode::PRACTICE,
+      .course = {.stage = 7, .course = 2},
+      .machine = 5,
+  };
+  const auto opensOn = [](const Player& player) {
+    return std::get<MenuScreen>(player.Played().CurrentScreen()).Setup();
+  };
+  Player without(CourseSet{}.set(), picked, ace::tests::AllOpen());
+  without.WaitFor<MenuScreen>();
+  CHECK(opensOn(without) ==
+        RaceSetup{.mode = RaceMode::PRACTICE, .machine = 5});
+  // What settings.ini keeps, though nobody picked anything.
+  CHECK(without.Played().Picked() == picked);
+  Player with(CourseSet{}.set(), picked, ace::tests::AllOpen(),
+              ace::game::ALL_STAGES);
+  with.WaitFor<MenuScreen>();
+  CHECK(opensOn(with) == picked);
+}
+
+TEST_CASE("the attract mode comes to the remix's courses, too") {
+  const auto comes = [](int stages) {
+    Player player({}, {}, {}, stages);
+    constexpr int TURNS = 12;
+    while (player.Asked().size() < TURNS) {
+      player.WaitFor<ace::game::CourseDemoScreen>();
+      player.WaitFor<MenuScreen>();
+    }
+    return std::ranges::any_of(player.Asked(), [](const CourseNumber& number) {
+      return ace::game::IsRemix(number.stage);
+    });
+  };
+  CHECK(comes(ace::game::ALL_STAGES));
+  CHECK(!comes(ace::game::STAGES));
 }
 
 TEST_CASE("a stage that is not open can't be started") {
@@ -427,7 +490,8 @@ TEST_CASE("a replay that can't be read leads back to the menu") {
   CHECK(player.Asked().empty());
   // The course counts as having none, so it can't be chosen again.
   CHECK(!player.Played().Replays().test(2));
-  CHECK(player.Played().Replays().count() == ace::game::COURSES - 1);
+  CHECK(player.Played().Replays().count() ==
+        static_cast<std::size_t>(ace::game::COURSE_PLACES) - 1);
   player.Choose(Choice::REPLAY, 2);
   for (int i = 0; i < 200; ++i) {
     player.Tick();

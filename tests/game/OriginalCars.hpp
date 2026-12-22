@@ -15,7 +15,8 @@
 
 // Cars of the original game, from our local notes: its own code, run in an
 // emulator, and recordings of it (analysis/phase2/tracer/car.py writes the
-// files and says how). Tests that use them are skipped without them.
+// files and says how; analysis/remix/reference.py does it with the remix's).
+// Tests that use them are skipped without them.
 namespace ace::tests {
 
   // A car, and how the original draws it when its random numbers are 0.
@@ -30,8 +31,8 @@ namespace ace::tests {
   class OriginalFile {
   public:
     explicit OriginalFile(std::string_view name,
-                          std::string_view folder = "car")
-        : bytes(LocalFile("analysis/phase2/" + std::string(folder) + "/" +
+                          std::string_view folder = "phase2/car")
+        : bytes(LocalFile("analysis/" + std::string(folder) + "/" +
                           std::string(name))) {}
 
     [[nodiscard]] bool IsAtEnd() const {

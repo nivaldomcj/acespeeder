@@ -132,3 +132,24 @@ TEST_CASE("the settings are kept in their file, and none at first") {
   CHECK_THROWS_AS(StoreSettings(folder.Path() / "missing" / "settings.ini", {}),
                   ace::assets::DataError);
 }
+
+TEST_CASE("a last pick on the remix is written as the menu names it") {
+  Settings settings;
+  settings.lastRace.course = {.stage = 7, .course = 3};
+  const std::string text = WriteSettings(settings);
+  CHECK(text.ends_with("stage = remix 2\ncourse = 4\n"));
+  CHECK(ReadSettings(text) == settings);
+  const auto pick = [](std::string_view lines) {
+    return ReadSettings(std::format("[menu]\n{}", lines)).lastRace.course;
+  };
+  using ace::game::CourseNumber;
+  CHECK(pick("stage = Remix3\n") == CourseNumber{.stage = 8});
+  for (const std::string_view wrong : {"remix", "remix 4", "remix 0", "7"}) {
+    CAPTURE(wrong);
+    CHECK(pick(std::format("stage = {}\n", wrong)) == CourseNumber{});
+  }
+  // The remix's stages have four courses, wherever the line stands.
+  CHECK(pick("course = 5\nstage = remix 1\n") == CourseNumber{.stage = 6});
+  CHECK(pick("course = 5\nstage = 6\n") ==
+        CourseNumber{.stage = 5, .course = 4});
+}

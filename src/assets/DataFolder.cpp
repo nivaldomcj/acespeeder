@@ -14,6 +14,7 @@ namespace ace::assets {
   namespace {
 
     constexpr std::string_view MANIFEST = "manifest.txt";
+    constexpr std::string_view NO_REMIX = "none";
     constexpr std::string_view HEADER =
         "# The files of AceSpeeder!, made from the player's copy of the game\n"
         "# by ace_extract.\n";
@@ -40,6 +41,11 @@ namespace ace::assets {
     if (installer.front() != INSTALLER_SHA256) {
       throw DataError("the game's data comes from another installer");
     }
+    const auto remix = lines.Expect("remix", 1);
+    hasRemix = remix.front() == REMIX_SHA256;
+    if (!hasRemix && remix.front() != NO_REMIX) {
+      throw DataError("the game's data comes from another remix");
+    }
   }
 
   void DataFolder::Begin(const std::filesystem::path& path) {
@@ -58,8 +64,9 @@ namespace ace::assets {
     WriteFile(manifest, std::format("{}state unfinished\n", HEADER));
     // Earlier builds put here a font of Microsoft's and the sound bank of the
     // player's own system. The game has others now, and neither may be passed
-    // on, so they must not reach the apps made from this folder.
-    for (const char* const old : {"fonts", "bank"}) {
+    // on, so they must not reach the apps made from this folder. The remix's
+    // courses and replays must not stay when it isn't given again.
+    for (const char* const old : {"fonts", "bank", "courses", "replays"}) {
       std::filesystem::remove_all(path / old, error);
       if (error) {
         throw DataError("cannot remove " + (path / old).string());
@@ -67,14 +74,20 @@ namespace ace::assets {
     }
   }
 
-  void DataFolder::Finish(const std::filesystem::path& path) {
-    WriteFile(path / MANIFEST,
-              std::format("{}state finished\nversion {}\ninstaller {}\n",
-                          HEADER, VERSION, INSTALLER_SHA256));
+  void DataFolder::Finish(const std::filesystem::path& path, bool hasRemix) {
+    WriteFile(
+        path / MANIFEST,
+        std::format("{}state finished\nversion {}\ninstaller {}\nremix {}\n",
+                    HEADER, VERSION, INSTALLER_SHA256,
+                    hasRemix ? REMIX_SHA256 : NO_REMIX));
   }
 
   const std::filesystem::path& DataFolder::Path() const {
     return path;
+  }
+
+  bool DataFolder::HasRemix() const {
+    return hasRemix;
   }
 
 }  // namespace ace::assets

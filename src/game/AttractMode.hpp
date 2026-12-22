@@ -8,8 +8,9 @@
 namespace ace::game {
 
   // What the game shows while the menu is left alone: another course and
-  // machine each time, every other time as a replay. Where it goes next is
-  // kept in the save. Original: 0x422b11.
+  // machine each time, every other time as a replay. The remix's courses take
+  // their turns too, where it is there. Where each game's courses go on is
+  // kept in the save. Original: 0x422b11, and 0x422135 in the remix.
   class AttractMode {
   public:
     struct Turn {
@@ -19,8 +20,9 @@ namespace ace::game {
       int machine = 0;
     };
 
-    // replays: the courses that have one.
-    Turn Next(Random& random, const CourseSet& replays, SaveData& save);
+    // replays: the courses that have one; stages: how many there are.
+    Turn Next(Random& random, const CourseSet& replays, SaveData& save,
+              int stages);
 
     void AddTo(Fingerprint& fingerprint) const;
 
