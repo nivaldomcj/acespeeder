@@ -93,11 +93,12 @@ END
   fail "$phone doesn't start; $ANDROID_HOME/$phone.log says more"
 }
 
-# The files that the tests compare with, the player's copy and our notes
-# from it, as far as they are there: in an archive, without a Mac's own.
+# The files that the tests read, the player's copy, our notes from it and the
+# music's sounds, as far as they are there: in an archive, without a Mac's own.
 packFiles() {
   local file files=()
-  for file in originals analysis/phase2 analysis/text-calls.tsv; do
+  for file in originals analysis/phase2 analysis/text-calls.tsv \
+    .cache/downloads/GeneralUser-GS-2.0.3.sf2; do
     [[ ! -e $root/$file ]] || files+=("$file")
   done
   # Without any it is an empty archive.

@@ -4,13 +4,9 @@
 # both in an app, build/AceSpeeder.app, or on Linux in a folder,
 # build/AceSpeeder.
 #
-#   ./build.sh [--bank <file.dls or file.sf2>]
-#     [--ios [--team <Apple team ID>] | --android] [acespeeder.exe]
+#   ./build.sh [--ios [--team <Apple team ID>] | --android] [acespeeder.exe]
 #
 # The installer is originals/acespeeder.exe unless you name another place.
-# The music plays with the instruments of your own system's sound bank, as
-# in the original, or with those of the bank you name; without either, as on
-# Linux, the script downloads a free one.
 #
 # On Linux it needs some packages of your system and tells you which are
 # missing; it installs nothing itself.
@@ -27,8 +23,7 @@ set -euo pipefail
 readonly START=$PWD
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# The game's files, which go into the app. They stay for the next run, with
-# the sound bank in them.
+# The game's files, which go into the app. They stay for the next run.
 readonly DATA=build/data
 case $(uname) in
   Darwin)
@@ -43,11 +38,8 @@ case $(uname) in
     exit 1
     ;;
 esac
-readonly SYSTEM_BANK=/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls
-# GeneralUser GS 2.0.3, whose license allows its use in software.
-readonly BANK_URL=https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a/GeneralUser-GS.sf2
-readonly BANK_SHA256=9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe
-readonly BANK_CACHE=.cache/downloads/GeneralUser-GS-2.0.3.sf2
+# The sounds of the music, which the build downloads (cmake/Dependencies.cmake).
+readonly BANK=.cache/downloads/GeneralUser-GS-2.0.3.sf2
 # For a Linux whose own is older than CMakeLists.txt asks for.
 readonly CMAKE_NEEDED=3.30
 readonly CMAKE_VERSION=4.5.2
@@ -66,18 +58,11 @@ fromStart() {
 }
 
 installer=$PWD/originals/acespeeder.exe
-bank=""
 ios=false
 android=false
 team=""
 while (($#)); do
   case $1 in
-    --bank)
-      (($# >= 2)) || fail "--bank needs the path of a .dls or .sf2 file"
-      bank=$(fromStart "$2")
-      [[ -f $bank ]] || fail "there is no sound bank at $bank"
-      shift 2
-      ;;
     --ios)
       ios=true
       shift
@@ -91,7 +76,7 @@ while (($#)); do
       team=$2
       shift 2
       ;;
-    -*) fail "usage: ./build.sh [--bank <file>] [--ios [--team <ID>] | --android] [acespeeder.exe]" ;;
+    -*) fail "usage: ./build.sh [--ios [--team <ID>] | --android] [acespeeder.exe]" ;;
     *)
       installer=$(fromStart "$1")
       shift
@@ -103,11 +88,7 @@ done
 
 # Whether a file has this SHA-256.
 hasSum() {
-  if command -v sha256sum >/dev/null; then
-    sha256sum -c - >/dev/null 2>&1 <<<"$2  $1"
-  else
-    shasum -a 256 -c - >/dev/null 2>&1 <<<"$2  $1"
-  fi
+  sha256sum -c - >/dev/null 2>&1 <<<"$2  $1"
 }
 
 checkMac() {
@@ -247,38 +228,12 @@ readonly EXTRACT=build/$PRESET/ace_extract
 
 echo "== Taking the game's files out of your installer"
 "$EXTRACT" "$installer" "$DATA"
+cp "$BANK" "$DATA/bank.sf2"
 if $android; then
   "$EXTRACT" --icon "$installer" build/AndroidIcon/res
 else
   "$EXTRACT" --icon "$installer" "$ICON"
 fi
-
-# Without any the game has no music, so it is worth another run.
-addBank() {
-  if [[ -n $bank ]]; then
-    "$EXTRACT" --bank "$bank" "$DATA"
-    echo "The music plays with the sounds of $bank."
-    return
-  fi
-  if [[ -f $SYSTEM_BANK ]]; then
-    "$EXTRACT" --bank "$SYSTEM_BANK" "$DATA"
-    echo "The music plays with this Mac's own sounds."
-    return
-  fi
-  if ! hasSum "$BANK_CACHE" "$BANK_SHA256"; then
-    mkdir -p "$(dirname "$BANK_CACHE")"
-    if ! curl -fsSL --proto '=https' --connect-timeout 20 -o "$BANK_CACHE" "$BANK_URL" ||
-      ! hasSum "$BANK_CACHE" "$BANK_SHA256"; then
-      rm -f "$BANK_CACHE"
-      echo "build: the free sound bank for the music could not be downloaded; run this again later" >&2
-      return
-    fi
-  fi
-  "$EXTRACT" --bank "$BANK_CACHE" "$DATA"
-  echo "The music plays with a free set of sounds, GeneralUser GS: your system has none of its own."
-}
-echo "== The music's sounds"
-addBank
 
 # A whole new app that then takes the old one's place: macOS can refuse to
 # start a signed program that was changed where it is.

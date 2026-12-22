@@ -11,8 +11,9 @@ namespace ace::assets {
   // for.
   class DataFolder {
   public:
-    // Raise it whenever ace_extract writes something differently.
-    static constexpr int VERSION = 3;
+    // Raise it whenever ace_extract writes something differently, or the
+    // build adds something else.
+    static constexpr int VERSION = 4;
 
     // The one installer we support, acespeeder.exe.
     static constexpr std::string_view INSTALLER_SHA256 =
@@ -25,7 +26,7 @@ namespace ace::assets {
     // For ace_extract: readies a folder for writing and marks it as not
     // finished. It must be new, empty or an earlier data folder: anything
     // else is the player's and is left alone (DataError). An earlier data
-    // folder loses the font earlier builds put in it.
+    // folder loses the font and the sound bank earlier builds put in it.
     static void Begin(const std::filesystem::path& path);
 
     // For ace_extract: marks the folder as finished.

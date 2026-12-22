@@ -145,6 +145,7 @@ target_link_libraries(ace_render
 add_library(ace_sound STATIC
   src/sound/BankSynth.cpp
   src/sound/EffectMixer.cpp
+  src/sound/InstrumentLoudness.cpp
   src/sound/SongPlayer.cpp
   src/sound/SoundOutput.cpp
 )
@@ -168,7 +169,6 @@ if(ACE_TESTS OR NOT ACE_PHONE)
     src/assets/extractor/LzxDecoder.cpp
     src/assets/extractor/ProgramMemory.cpp
     src/assets/extractor/Sha256.cpp
-    src/assets/extractor/SoundBank.cpp
     src/assets/extractor/TextReader.cpp
     src/assets/extractor/X86Interpreter.cpp
   )
@@ -186,19 +186,10 @@ if(NOT ACE_PHONE)
   add_custom_target(data
     COMMAND ace_extract ${CMAKE_SOURCE_DIR}/originals/acespeeder.exe
       $<TARGET_FILE_DIR:acespeeder>/data
+    COMMAND ${CMAKE_COMMAND} -E copy ${ACE_BANK}
+      $<TARGET_FILE_DIR:acespeeder>/data/bank.sf2
     VERBATIM
   )
-  # With the Mac's own sound bank for the music.
-  set(ACE_MAC_BANK
-    /System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls
-  )
-  if(EXISTS ${ACE_MAC_BANK})
-    add_custom_command(TARGET data POST_BUILD
-      COMMAND ace_extract --bank ${ACE_MAC_BANK}
-        $<TARGET_FILE_DIR:acespeeder>/data
-      VERBATIM
-    )
-  endif()
 endif()
 
 # The application: window, GPU, input and the main loop, on SDL3.
@@ -427,7 +418,6 @@ if(ACE_TESTS)
       tests/assets/extractor/IconReaderTest.cpp
       tests/assets/extractor/InstallerTest.cpp
       tests/assets/extractor/Sha256Test.cpp
-      tests/assets/extractor/SoundBankTest.cpp
       tests/assets/extractor/X86InterpreterTest.cpp
       tests/DifferencesTest.cpp
       tests/platform/GamepadsTest.cpp
@@ -449,6 +439,7 @@ if(ACE_TESTS)
       tests/render/VgaFontTest.cpp
       tests/sound/BankSynthTest.cpp
       tests/sound/EffectMixerTest.cpp
+      tests/sound/InstrumentLoudnessTest.cpp
       tests/sound/SongPlayerTest.cpp
       tests/sound/SoundOutputTest.cpp
       tests/viewer/OptionsTest.cpp

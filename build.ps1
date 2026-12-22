@@ -2,22 +2,20 @@
 # program, takes the game's files out of the installer and puts both in
 # build\AceSpeeder. Started by build.cmd:
 #
-#   build.cmd [-Bank <file.dls or file.sf2>] [-Android]
-#     [acespeeder.exe]
+#   build.cmd [-Android] [acespeeder.exe]
 #
 # The installer is originals\acespeeder.exe unless you name another place.
-# What the build needs (a compiler, CMake and Ninja, about 235 MB) it
-# downloads once into .cache here and checks; nothing is installed in
-# Windows. The music plays with Windows' own sounds, as in the original, or
-# with those of the bank you name.
+# What the build needs (a compiler, CMake, Ninja and the sounds of the music,
+# about 265 MB) it downloads once into .cache here and checks; nothing is
+# installed in Windows.
 #
 # With -Android it makes the app for Android phones and tablets instead,
 # build\AceSpeeder.apk, and puts it on those that are connected. Google's
 # tools for that are about 1 GB to download; it shows you their license
 # first.
+[CmdletBinding()]
 param(
   [string]$Installer = "",
-  [string]$Bank = "$env:SystemRoot\System32\drivers\gm.dls",
   [switch]$Android
 )
 $ErrorActionPreference = "Stop"
@@ -30,6 +28,8 @@ $CMAKE_SHA256 = "146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01
 $NINJA_NAME = "ninja-1.13.2"
 $NINJA_URL = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip"
 $NINJA_SHA256 = "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65"
+# The sounds of the music, which the build downloads (cmake/Dependencies.cmake).
+$BANK = ".cache\downloads\GeneralUser-GS-2.0.3.sf2"
 
 
 function Stop-Build([string]$Reason) {
@@ -98,11 +98,6 @@ if ($PSScriptRoot -match "[\[\]]") {
   Stop-Build "the game can't be built in a folder with [ or ] in its name: $PSScriptRoot"
 }
 if ($Installer) { $Installer = Resolve-Typed $Installer }
-$Bank = Resolve-Typed $Bank
-if ($PSBoundParameters.ContainsKey("Bank") -and
-    -not (Test-Path -LiteralPath $Bank -PathType Leaf)) {
-  Stop-Build "there is no sound bank at $Bank"
-}
 Set-Location -LiteralPath $PSScriptRoot
 if (-not $Installer) {
   $Installer = Join-Path $PSScriptRoot "originals\acespeeder.exe"
@@ -139,17 +134,8 @@ $extract = ".\$built\ace_extract.exe"
 
 Write-Host "== Taking the game's files out of your installer"
 Invoke-Tool $extract @($Installer, $data)
+Copy-Item $BANK "$data\bank.sf2" -Force
 Invoke-Tool $extract @("--icon", $Installer, $icon)
-
-Write-Host "== The music's sounds"
-if (Test-Path -LiteralPath $Bank -PathType Leaf) {
-  Invoke-Tool $extract @("--bank", $Bank, $data)
-  Write-Host "The music plays with the sounds of $Bank."
-} elseif (Test-Path "$data\bank\bank.*") {
-  Write-Host "The music plays with the sounds of the bank you named before."
-} else {
-  Write-Host "There is no sound bank at ${Bank}: the game has no music. Name another with -Bank."
-}
 
 if ($Android) {
   Write-Host "== The Android app"

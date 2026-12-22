@@ -2,7 +2,6 @@
 // game reads. The build scripts run it.
 #include "assets/Files.hpp"
 #include "assets/extractor/Installer.hpp"
-#include "assets/extractor/SoundBank.hpp"
 
 #include <cstddef>
 #include <exception>
@@ -15,7 +14,6 @@
 using ace::assets::ReadFile;
 using ace::assets::extractor::Cabinet;
 using ace::assets::extractor::Installer;
-using ace::assets::extractor::SoundBank;
 
 namespace {
 
@@ -26,9 +24,7 @@ namespace {
       "         makes the app's icon, for Apple's Icon Composer, Windows,\n"
       "         Linux or Android\n"
       "       ace_extract --list <acespeeder.exe>\n"
-      "         lists the files in the installer\n"
-      "       ace_extract --bank <file.dls or file.sf2> <folder>\n"
-      "         adds the sound bank that plays the music\n";
+      "         lists the files in the installer\n";
 
   // Returns the program's exit code.
   int Run(const std::vector<std::string_view>& arguments) {
@@ -41,10 +37,6 @@ namespace {
     }
     if (arguments.size() == 3 && arguments.at(0) == "--icon") {
       Installer(ReadFile(arguments.at(1))).WriteIcon(arguments.at(2));
-      return 0;
-    }
-    if (arguments.size() == 3 && arguments.at(0) == "--bank") {
-      SoundBank(ReadFile(arguments.at(1))).WriteTo(arguments.at(2));
       return 0;
     }
     if (arguments.size() == 2 && !arguments.at(0).starts_with('-')) {

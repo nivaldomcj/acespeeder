@@ -7,7 +7,7 @@
 
 namespace ace::sound {
 
-  // Plays songs with the instruments of a sound bank, a DLS or SF2 file. The
+  // Plays songs with the instruments of a sound bank, an SF2 file. The
   // synthesizer itself is FluidSynth.
   class BankSynth final : public Instrument {
   public:

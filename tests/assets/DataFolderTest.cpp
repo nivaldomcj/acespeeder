@@ -84,13 +84,18 @@ TEST_CASE("a file that cannot be read is an error, not an empty file") {
   CHECK_THROWS_AS(ReadTextFile(temporary.Path()), DataError);
 }
 
-TEST_CASE("a data folder made again loses the font earlier builds put in") {
-  const TemporaryFolder temporary("old fonts");
+TEST_CASE("a data folder made again loses what only earlier builds put in") {
+  const TemporaryFolder temporary("old files");
   const std::filesystem::path folder = temporary.Path() / "data";
   DataFolder::Begin(folder);
   DataFolder::Finish(folder);
   std::filesystem::create_directory(folder / "fonts");
   WriteFile(folder / "fonts" / "old.ttf", std::string_view("a font"));
+  std::filesystem::create_directory(folder / "bank");
+  WriteFile(folder / "bank" / "bank.dls", std::string_view("a sound bank"));
+  WriteFile(folder / "kept.txt", std::string_view("the game's"));
   DataFolder::Begin(folder);
   CHECK_FALSE(std::filesystem::exists(folder / "fonts"));
+  CHECK_FALSE(std::filesystem::exists(folder / "bank"));
+  CHECK(std::filesystem::exists(folder / "kept.txt"));
 }

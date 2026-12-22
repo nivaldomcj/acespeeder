@@ -1639,7 +1639,7 @@ Lesser General Public License for more details.
 
 ### GeneralUser GS 2.0.3
 
-The instruments of the music where the computer that builds the game has no sound bank of its own: on Linux, and with a game for Android built there. macOS and Windows have Roland's, which the build copies into the game instead; it stays under the system's terms. `GeneralUser-GS.sf2`, by S. Christian Collins ([schristiancollins.com](https://www.schristiancollins.com/generaluser)), from [his repository](https://github.com/mrbumpy409/GeneralUser-GS) at commit 9704918. Its license, as `documentation/LICENSE.txt` there has it:
+The instruments of the music, as they are in their author's file; the game sets how loud each one plays. `GeneralUser-GS.sf2`, by S. Christian Collins ([schristiancollins.com](https://www.schristiancollins.com/generaluser)), from [his repository](https://github.com/mrbumpy409/GeneralUser-GS) at commit 9704918. Its license, as `documentation/LICENSE.txt` there has it:
 
 ```text
 *** GeneralUser GS v2.0.3 ***

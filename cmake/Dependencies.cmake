@@ -104,6 +104,17 @@ ace_carry_font(${ACE_TEKTUR} TekturFont TEKTUR_FONT)
 add_library(carried_fonts INTERFACE)
 target_include_directories(carried_fonts SYSTEM INTERFACE ${ACE_FONTS})
 
+# The instruments of the music: GeneralUser GS 2.0.3, by S. Christian Collins,
+# whose license allows its use in software, as it is. The build scripts copy
+# it into the game's data. Another version needs its own numbers in
+# src/sound/InstrumentLoudness.cpp (docs/dev.md).
+set(ACE_BANK ${CMAKE_SOURCE_DIR}/.cache/downloads/GeneralUser-GS-2.0.3.sf2)
+file(DOWNLOAD
+  https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a/GeneralUser-GS.sf2
+  ${ACE_BANK}
+  EXPECTED_HASH SHA256=9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe
+)
+
 # Plays the music from a sound bank. Only the synthesizer itself: no sound
 # devices, no files but the bank, and neither its tests nor its manual. gcem
 # is the one thing it is built with.
@@ -124,6 +135,8 @@ ace_declare_archive(fluidsynth fluidsynth-2.6.4.tar.gz
 function(ace_make_fluidsynth)
   set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
   set(BUILD_SHARED_LIBS OFF)
+  # The other kind of bank, which the game doesn't use.
+  set(enable-native-dls OFF)
   # Its own program, which we don't build, can't be an iOS app.
   set(CMAKE_MACOSX_BUNDLE OFF)
   foreach(part alsa aufile coreaudio coremidi dbus dsound framework ipv6 jack

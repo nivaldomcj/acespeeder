@@ -72,20 +72,13 @@ namespace ace::sound {
       return songs;
     }
 
-    std::unique_ptr<BankSynth> LoadBank(const std::filesystem::path& folder) {
-      for (const char* const name : {"bank.dls", "bank.sf2"}) {
-        if (!assets::Exists(folder / name)) {
-          continue;
-        }
-        try {
-          return std::make_unique<BankSynth>(folder / name, RATE);
-        } catch (const assets::DataError& error) {
-          SDL_Log("No music: %s", error.what());
-          return nullptr;
-        }
+    std::unique_ptr<BankSynth> LoadBank(const std::filesystem::path& bank) {
+      try {
+        return std::make_unique<BankSynth>(bank, RATE);
+      } catch (const assets::DataError& error) {
+        SDL_Log("No music: %s", error.what());
+        return nullptr;
       }
-      SDL_Log("No music: the game's data has no sound bank");
-      return nullptr;
     }
 
   }  // namespace
@@ -93,7 +86,7 @@ namespace ace::sound {
   SoundOutput::SoundOutput(const std::filesystem::path& data)
       : songs(ReadSongs(data / "music")),
         effects(ReadRecordings(data / "sounds"), RATE),
-        synth(LoadBank(data / "bank")) {
+        synth(LoadBank(data / "bank.sf2")) {
     if (synth) {
       music.emplace(*synth, RATE);
     }
