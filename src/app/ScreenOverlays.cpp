@@ -147,39 +147,50 @@ namespace ace::app {
       // The board has come down by then.
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
-      constexpr float TOP = 220.0f;
-      constexpr float ROW = 50.0f;
+      constexpr float TOP = 205.0f;
+      constexpr float ROW = 35.0f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
+      using SettingRow = MenuScreen::SettingRow;
+      const auto placeOf = [](SettingRow row) {
+        return TOP + static_cast<float>(row) * ROW;
+      };
       overlay.lines.push_back(
           Centered(texts.Get(Text::OPTION_TITLE), 140.0f, 14.0f));
       overlay.lines.push_back({
           .text = texts.Get(Text::OPTION_CURSOR),
           .x = 120.0f,
-          .y = TOP + static_cast<float>(menu.ChosenRow()) * ROW,
+          .y = placeOf(menu.ChosenRow()),
           .size = SIZE,
       });
-      const auto add = [&](int row, Text label, Text value) {
-        const float y = TOP + static_cast<float>(row) * ROW;
+      const auto add = [&](SettingRow row, std::string_view label,
+                           std::string_view value) {
+        const float y = placeOf(row);
         overlay.lines.push_back({
-            .text = texts.Get(label),
+            .text = std::string(label),
             .x = 150.0f,
             .y = y,
             .size = SIZE,
         });
         overlay.lines.push_back({
-            .text = texts.Get(value),
+            .text = std::string(value),
             .x = 500.0f,
             .y = y,
             .size = SIZE,
             .align = Align::RIGHT,
         });
       };
-      add(0, Text::OPTION_SOUND, SoundText(options));
-      add(1, Text::OPTION_GRAPHICS, GraphicsText(options));
-      add(2, Text::OPTION_SCREEN,
-          Following(Text::OPTION_SCREEN_320, options.chosenScreenSize));
+      add(SettingRow::SOUND, texts.Get(Text::OPTION_SOUND),
+          texts.Get(SoundText(options)));
+      add(SettingRow::GRAPHICS, texts.Get(Text::OPTION_GRAPHICS),
+          texts.Get(GraphicsText(options)));
+      add(SettingRow::SCREEN_SIZE, texts.Get(Text::OPTION_SCREEN),
+          texts.Get(
+              Following(Text::OPTION_SCREEN_320, options.chosenScreenSize)));
+      // Our own words, but for its OFF.
+      add(SettingRow::VIBRATION, "Vibration",
+          options.vibration ? "ON" : texts.Get(Text::OPTION_OFF));
       if (options.chosenScreenSize != options.screenSize) {
         overlay.lines.push_back(
             Centered(texts.Get(Text::OPTION_RESTART), 355.0f, 10.0f, RED));

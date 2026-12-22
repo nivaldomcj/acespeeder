@@ -212,4 +212,33 @@ namespace ace::platform {
     return controls;
   }
 
+  void Gamepads::Vibrate(const game::Motors& motors) {
+    if (vibrating && vibrating != inUse) {
+      Run(*vibrating, {});
+      vibrating.reset();
+    }
+    if (!inUse) {
+      return;
+    }
+    const bool isStill = motors == game::Motors{};
+    if (!isStill || vibrating) {
+      Run(*inUse, motors);
+    }
+    vibrating = isStill ? std::nullopt : inUse;
+  }
+
+  void Gamepads::Run(SDL_JoystickID id, const game::Motors& motors) {
+    // Three ticks: it holds from one to the next also when they come late.
+    constexpr Uint32 LONGEST_MS = 100;
+    const auto speedOf = [](float part) {
+      return static_cast<Uint16>(std::clamp(part, 0.0f, 1.0f) * SDL_MAX_UINT16);
+    };
+    const auto found = pads.find(id);
+    if (found != pads.end()) {
+      // One without motors says so, and that is all.
+      SDL_RumbleGamepad(found->second.gamepad.get(), speedOf(motors.strong),
+                        speedOf(motors.light), LONGEST_MS);
+    }
+  }
+
 }  // namespace ace::platform

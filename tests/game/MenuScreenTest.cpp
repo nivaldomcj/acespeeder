@@ -494,10 +494,21 @@ TEST_CASE("the settings are changed, and kept when the page is left") {
   CHECK(open.Settings().chosenScreenSize == 0);
   // It counts from the next start on.
   CHECK(open.Settings().screenSize == 1);
+
+  // Ours: the original has no such row.
+  open.Press(Control::DOWN);
+  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::VIBRATION);
+  CHECK(open.Settings().vibration);
+  open.Press(Control::RIGHT);
+  CHECK(!open.Settings().vibration);
+  open.Press(Control::LEFT);
+  CHECK(open.Settings().vibration);
+  open.Press(Control::LEFT);
+  CHECK(!open.Settings().vibration);
   open.Press(Control::DOWN);
   CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SOUND);
   open.Press(Control::UP);
-  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SCREEN_SIZE);
+  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::VIBRATION);
 
   CHECK(open.Press(leave) == Event::SETTINGS_KEPT);
   CHECK(open.CurrentPage() == Page::MODES);

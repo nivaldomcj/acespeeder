@@ -1,13 +1,16 @@
 #include "app/DrivenGame.hpp"
 #include "app/InputUse.hpp"
+#include "platform/MadeGamepad.hpp"
 
 #include <SDL3/SDL.h>
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <variant>
 
+using ace::app::Feel;
 using ace::app::GamepadUseOf;
 using ace::app::HasWayBack;
 using ace::app::TouchUseOf;
@@ -15,47 +18,17 @@ using ace::game::Control;
 using ace::game::ControlSet;
 using ace::game::Game;
 using ace::game::MenuScreen;
+using ace::game::Motors;
 using ace::game::RaceMode;
 using ace::game::RaceScreen;
+using ace::game::SaveData;
+using ace::game::Sound;
+using ace::game::Vibration;
 using ace::platform::Gamepads;
 using ace::platform::Touches;
+using ace::tests::MadeGamepad;
 
 namespace {
-
-  // A gamepad that SDL makes up: it comes and goes as a real one does.
-  class MadeGamepad {
-  public:
-    MadeGamepad() {
-      SDL_VirtualJoystickDesc about;
-      SDL_INIT_INTERFACE(&about);
-      about.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-      about.naxes = SDL_GAMEPAD_AXIS_COUNT;
-      about.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-      id = SDL_AttachVirtualJoystick(&about);
-      joystick = SDL_OpenJoystick(id);
-      REQUIRE(joystick != nullptr);
-    }
-    ~MadeGamepad() {
-      SDL_CloseJoystick(joystick);
-      SDL_DetachVirtualJoystick(id);
-    }
-    MadeGamepad(const MadeGamepad&) = delete;
-    MadeGamepad& operator=(const MadeGamepad&) = delete;
-    MadeGamepad(MadeGamepad&&) = delete;
-    MadeGamepad& operator=(MadeGamepad&&) = delete;
-
-    [[nodiscard]] SDL_JoystickID Id() const {
-      return id;
-    }
-
-    void Set(SDL_GamepadButton button, bool isDown) const {
-      SDL_SetJoystickVirtualButton(joystick, button, isDown);
-    }
-
-  private:
-    SDL_JoystickID id = 0;
-    SDL_Joystick* joystick = nullptr;
-  };
 
   // A game that only made gamepads play.
   class PaddedGame : public ace::tests::DrivenGame {
@@ -106,6 +79,18 @@ namespace {
       made = pad->Id();
     }
 
+    void Hold(SDL_GamepadButton button, bool isDown) const {
+      pad->Set(button, isDown);
+    }
+
+    void Vibrate(const Motors& motors) {
+      gamepads.Vibrate(motors);
+    }
+
+    [[nodiscard]] const MadeGamepad& Pad() const {
+      return *pad;
+    }
+
     void GoToPractice() {
       GoToRace(
           MenuScreen::Choice::PRACTICE,
@@ -122,13 +107,18 @@ namespace {
   // A game played with a keyboard's controls, every course with a replay.
   class KeyedGame : public ace::tests::DrivenGame {
   public:
-    KeyedGame()
+    explicit KeyedGame(const SaveData& save = {})
         : DrivenGame(
               [this](const Game& /*game*/) { return std::exchange(held, {}); },
-              ace::game::CourseSet{}.set()) {}
+              ace::game::CourseSet{}.set(), save) {}
 
     void Press(Control control) {
-      held = {control};
+      Hold({control});
+    }
+
+    // For one tick.
+    void Hold(const ControlSet& controls) {
+      held = controls;
       Tick();
     }
 
@@ -242,4 +232,138 @@ TEST_CASE("a race is driven, looked at and paused by a gamepad alone") {
     CHECK(played.Race().CurrentPhase() == RaceScreen::Phase::FLY_BY);
     played.WaitFor(RaceScreen::Phase::PAUSE);
   }
+}
+
+namespace {
+
+  constexpr Motors STILL;
+
+  // Drives into the left wall until it is hit, and returns what is felt.
+  std::optional<Motors> HitWall(KeyedGame& played, Vibration& vibration) {
+    for (int tick = 0; tick < 400; ++tick) {
+      played.Hold({Control::BUTTON, Control::LEFT});
+      const std::optional<Motors> felt = Feel(played.game, vibration);
+      // What happens in the race, also when nobody hears it.
+      if (played.Race().Sounds().Starts(Sound::CRASH)) {
+        return felt;
+      }
+    }
+    FAIL("the wall was never hit");
+    return std::nullopt;
+  }
+
+}  // namespace
+
+TEST_CASE("the player's own race is felt until its pause") {
+  KeyedGame played;
+  Vibration vibration;
+  played.GoTo(MenuScreen::Choice::PRACTICE);
+  played.WaitFor(RaceScreen::Phase::RACE);
+  CHECK(HitWall(played, vibration).value_or(STILL) != STILL);
+  played.Press(Control::BACK);
+  REQUIRE(played.Race().CurrentPhase() == RaceScreen::Phase::PAUSE);
+  CHECK(!Feel(played.game, vibration));
+  // What the pause cut off does not come back.
+  played.Tick();
+  played.Press(Control::BACK);
+  REQUIRE(played.Race().CurrentPhase() == RaceScreen::Phase::RACE);
+  REQUIRE(!played.game.Sounds().Starts(Sound::CRASH));
+  CHECK(Feel(played.game, vibration) == STILL);
+}
+
+TEST_CASE("the menu, the fly-by and what follows the goal are not felt") {
+  KeyedGame played;
+  const auto isFelt = [&] {
+    // Whatever still ran would be cut off.
+    ace::game::TickSounds explosion;
+    explosion.Start(Sound::EXPLOSION);
+    Vibration vibration;
+    vibration.Follow(explosion);
+    return Feel(played.game, vibration).has_value();
+  };
+  CHECK(!isFelt());
+  played.GoTo(MenuScreen::Choice::PRACTICE);
+  CHECK(!isFelt());
+  played.WaitFor(RaceScreen::Phase::RACE);
+  CHECK(isFelt());
+  while (played.Race().CurrentPhase() == RaceScreen::Phase::RACE) {
+    REQUIRE(played.Race().RaceTicks() < 5000);
+    played.Hold({Control::BUTTON});
+  }
+  REQUIRE(played.Race().CurrentPhase() == RaceScreen::Phase::RESULTS);
+  CHECK(!isFelt());
+}
+
+TEST_CASE("the explosion of the player's machine is felt after the race") {
+  KeyedGame played;
+  Vibration vibration;
+  played.GoTo(MenuScreen::Choice::PRACTICE);
+  played.WaitFor(RaceScreen::Phase::RACE);
+  std::optional<Motors> felt;
+  // Along the wall until its power is gone.
+  while (played.Race().CurrentPhase() == RaceScreen::Phase::RACE) {
+    REQUIRE(played.Race().RaceTicks() < 5000);
+    played.Hold({Control::BUTTON, Control::LEFT});
+    felt = Feel(played.game, vibration);
+  }
+  REQUIRE(played.Race().CurrentPhase() == RaceScreen::Phase::FAILURE);
+  REQUIRE(played.game.Sounds().Starts(Sound::EXPLOSION));
+  CHECK(felt == Motors{.strong = 1.0f, .light = 1.0f});
+}
+
+TEST_CASE("without the vibration of the settings nothing is felt") {
+  SaveData save;
+  save.options.vibration = false;
+  KeyedGame played(save);
+  Vibration vibration;
+  played.GoTo(MenuScreen::Choice::PRACTICE);
+  played.WaitFor(RaceScreen::Phase::RACE);
+  CHECK(!HitWall(played, vibration));
+}
+
+TEST_CASE("without its sound effects the race is still felt") {
+  SaveData save;
+  save.options.soundEffects = false;
+  KeyedGame played(save);
+  Vibration vibration;
+  played.GoTo(MenuScreen::Choice::PRACTICE);
+  played.WaitFor(RaceScreen::Phase::RACE);
+  CHECK(HitWall(played, vibration).value_or(STILL) != STILL);
+  CHECK(!played.game.Sounds().Starts(Sound::CRASH));
+}
+
+TEST_CASE("a replay is seen and heard but not felt") {
+  KeyedGame played;
+  played.replayed = {.button = true, .left = true};
+  Vibration vibration;
+  played.GoTo(MenuScreen::Choice::REPLAY);
+  played.WaitFor(RaceScreen::Phase::RACE);
+  int crashes = 0;
+  for (int tick = 0; tick < 200; ++tick) {
+    played.Tick();
+    CHECK(!Feel(played.game, vibration));
+    crashes += played.game.Sounds().Starts(Sound::CRASH) ? 1 : 0;
+  }
+  CHECK(crashes > 0);
+}
+
+TEST_CASE("the gamepad that plays feels its race, and is still after it") {
+  PaddedGame played;
+  Vibration vibration;
+  const auto tick = [&] {
+    played.Tick();
+    played.Vibrate(Feel(played.game, vibration).value_or(STILL));
+  };
+  played.GoToPractice();
+  played.WaitFor(RaceScreen::Phase::RACE);
+  played.Hold(SDL_GAMEPAD_BUTTON_SOUTH, true);
+  played.Hold(SDL_GAMEPAD_BUTTON_DPAD_LEFT, true);
+  for (int i = 0; i < 400 && played.Pad().IsStill(); ++i) {
+    tick();
+  }
+  CHECK(!played.Pad().IsStill());
+  played.Hold(SDL_GAMEPAD_BUTTON_START, true);
+  tick();
+  REQUIRE(played.Race().CurrentPhase() == RaceScreen::Phase::PAUSE);
+  CHECK(played.Pad().IsStill());
 }

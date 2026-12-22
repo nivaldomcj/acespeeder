@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/Controls.hpp"
+#include "game/Vibration.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -36,6 +37,10 @@ namespace ace::platform {
     // The controls for the next tick, as Keyboard's.
     game::ControlSet TakeControls(const Use& use);
 
+    // Runs the motors of the gamepad in use, if there is one, until the next
+    // tick says otherwise. Without one it ends soon by itself.
+    void Vibrate(const game::Motors& motors);
+
   private:
     struct Close {
       void operator()(SDL_Gamepad* gamepad) const {
@@ -52,6 +57,7 @@ namespace ace::platform {
     void Press(const SDL_GamepadButtonEvent& button);
     void Lean(const SDL_GamepadAxisEvent& axis);
     void Remove(SDL_JoystickID id);
+    void Run(SDL_JoystickID id, const game::Motors& motors);
     // The player plays with this one now, or with none.
     void Take(std::optional<SDL_JoystickID> id);
     // The same gamepad connected in another way, if there is one. Only
@@ -67,6 +73,8 @@ namespace ace::platform {
     std::optional<SDL_JoystickID> inUse;
     // It is gone, and the player hasn't used anything else since.
     bool isLost = false;
+    // The one whose motors run.
+    std::optional<SDL_JoystickID> vibrating;
   };
 
 }  // namespace ace::platform

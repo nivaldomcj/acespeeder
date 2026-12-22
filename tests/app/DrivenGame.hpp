@@ -13,15 +13,16 @@
 namespace ace::tests {
 
   // A game on made-up straights, played with one device: it says what it
-  // holds in each tick. A replay it asks for is one in which the machine
-  // stands still for a minute.
+  // holds in each tick. A replay it asks for is one in which the machine is
+  // driven the same way for a minute: it stands still, unless told so.
   class DrivenGame {
   public:
     using Device = std::function<game::ControlSet(const game::Game&)>;
     using Action = std::function<void()>;
 
-    explicit DrivenGame(Device device, const game::CourseSet& replays = {})
-        : game(1, replays), device(std::move(device)) {}
+    explicit DrivenGame(Device device, const game::CourseSet& replays = {},
+                        const game::SaveData& save = {})
+        : game(1, replays, save), device(std::move(device)) {}
 
     void Tick(int count = 1) {
       constexpr int MINUTE = 1820;
@@ -30,7 +31,7 @@ namespace ace::tests {
         if (game.NeededReplay()) {
           game.GiveReplay(game::Replay{
               .seconds = 60.0,
-              .ticks = std::vector<game::CarInput>(MINUTE),
+              .ticks = std::vector<game::CarInput>(MINUTE, replayed),
           });
         }
         if (game.NeededCourse()) {
@@ -99,6 +100,7 @@ namespace ace::tests {
 
     game::Game game;
     Device device;
+    game::CarInput replayed;
   };
 
 }  // namespace ace::tests

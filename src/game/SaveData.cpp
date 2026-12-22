@@ -68,6 +68,7 @@ namespace ace::game {
     fingerprint.Add(options.unused);
     fingerprint.Add(options.screenSize);
     fingerprint.Add(options.chosenScreenSize);
+    fingerprint.Add(options.vibration);
   }
 
   Rank RankStage(int stage,

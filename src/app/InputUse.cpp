@@ -83,4 +83,19 @@ namespace ace::app {
     return std::holds_alternative<RaceScreen>(game.CurrentScreen());
   }
 
+  std::optional<game::Motors> Feel(const game::Game& game,
+                                   game::Vibration& vibration) {
+    const RaceScreen* const race = OwnRace(game);
+    // The machine explodes when the race has already failed.
+    if (game.Saved().options.vibration && race != nullptr &&
+        (IsRacing(*race) ||
+         race->CurrentPhase() == RaceScreen::Phase::FAILURE)) {
+      // The race's own: the game's are empty when the effects are off.
+      vibration.Follow(race->Sounds());
+      return vibration.Now();
+    }
+    vibration.Stop();
+    return std::nullopt;
+  }
+
 }  // namespace ace::app

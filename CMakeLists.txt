@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.30)
 project(AceSpeeder LANGUAGES C CXX)
+if(IOS)
+  # The iPhone's motor speaks no other language.
+  enable_language(OBJCXX)
+endif()
 
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   message(FATAL_ERROR "AceSpeeder builds with Clang only")
@@ -64,6 +68,7 @@ add_library(ace_game STATIC
   src/game/Road.cpp
   src/game/SaveData.cpp
   src/game/Sounds.cpp
+  src/game/Vibration.cpp
   src/game/Walls.cpp
   src/game/Zones.cpp
 )
@@ -98,6 +103,7 @@ add_library(ace_platform STATIC
   src/platform/Device.cpp
   src/platform/Gamepads.cpp
   src/platform/Keyboard.cpp
+  $<IF:$<PLATFORM_ID:iOS>,src/platform/PhoneMotor.mm,src/platform/PhoneMotor.cpp>
   src/platform/SavePlace.cpp
   src/platform/ScreenGpu.cpp
   src/platform/ScreenWatch.cpp
@@ -109,7 +115,14 @@ target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
   PRIVATE ace_assets ace_options
 )
-if(WIN32)
+if(IOS)
+  set_source_files_properties(src/platform/PhoneMotor.mm PROPERTIES
+    COMPILE_OPTIONS -fobjc-arc
+  )
+  target_link_libraries(ace_platform
+    PRIVATE "-framework CoreHaptics" "-framework Foundation"
+  )
+elseif(WIN32)
   # Says when the screen is locked; and which graphics processor drives it.
   target_link_libraries(ace_platform PRIVATE wtsapi32 dxgi)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -388,6 +401,7 @@ if(ACE_TESTS)
     tests/game/SoundsTest.cpp
     tests/game/SparkReferenceTest.cpp
     tests/game/StageTest.cpp
+    tests/game/VibrationTest.cpp
     tests/game/WallsTest.cpp
     tests/game/ZonesTest.cpp
     tests/math/OrientationTest.cpp

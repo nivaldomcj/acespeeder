@@ -52,8 +52,14 @@ namespace ace::game {
       EXIT,
     };
 
-    // The rows of the settings page.
-    enum class SettingRow : std::uint8_t { SOUND, GRAPHICS, SCREEN_SIZE };
+    // The rows of the settings page. The original has the first three.
+    enum class SettingRow : std::uint8_t {
+      SOUND,
+      GRAPHICS,
+      SCREEN_SIZE,
+      VIBRATION,
+      COUNT,
+    };
 
     enum class Event : std::uint8_t {
       // The menu is over, and leads there.

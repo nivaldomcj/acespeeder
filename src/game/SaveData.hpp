@@ -39,6 +39,9 @@ namespace ace::game {
     // and the one chosen for the next start.
     int screenSize = 1;
     int chosenScreenSize = 1;
+    // Whether a gamepad or a phone vibrates in a race. Ours: only
+    // settings.ini keeps it.
+    bool vibration = true;
 
     bool operator==(const Options&) const = default;
   };

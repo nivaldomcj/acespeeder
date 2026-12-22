@@ -404,7 +404,7 @@ namespace ace::game {
 
   std::optional<MenuScreen::Event> MenuScreen::RunSettings(
       ShownPage& shown, const Controls& controls, Options& options) {
-    constexpr int ROWS = 3;
+    constexpr int ROWS = static_cast<int>(SettingRow::COUNT);
     if (IsLocked()) {
       return std::nullopt;
     }
@@ -454,6 +454,11 @@ namespace ace::game {
       case SettingRow::SCREEN_SIZE:
         options.chosenScreenSize =
             Around(options.chosenScreenSize, step, Options::SCREEN_SIZES);
+        break;
+      case SettingRow::VIBRATION:
+        options.vibration = !options.vibration;
+        break;
+      case SettingRow::COUNT:
         break;
     }
   }

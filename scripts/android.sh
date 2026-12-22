@@ -128,7 +128,9 @@ case $command in
     # With the owner of what arrives, not the number of ours.
     packFiles | "${adb[@]}" shell \
       "mkdir -p $FOLDER && tar -xof - -C $FOLDER"
-    "${adb[@]}" push --sync "$program" "$FOLDER/" >/dev/null
+    # Always, not with --sync: that looks at the file's date alone, and a phone
+    # that was stopped too soon can have kept an empty file with it.
+    "${adb[@]}" push "$program" "$FOLDER/" >/dev/null
     # adb gives what follows to a shell.
     printf -v line ' %q' "./$(basename "$program")" "$@"
     "${adb[@]}" shell "cd $FOLDER && TMPDIR=/data/local/tmp$line"

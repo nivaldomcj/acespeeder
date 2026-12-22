@@ -13,8 +13,10 @@
 #include "game/GameRunner.hpp"
 #include "game/RaceSetup.hpp"
 #include "game/Replay.hpp"
+#include "game/Vibration.hpp"
 #include "platform/Gamepads.hpp"
 #include "platform/Keyboard.hpp"
+#include "platform/PhoneMotor.hpp"
 #include "platform/ScreenWatch.hpp"
 #include "platform/Touches.hpp"
 #include "render/Gpu.hpp"
@@ -64,8 +66,15 @@ namespace ace::app {
     // or watches a replay, and lets it in the menu, in a pause and in the
     // races the game shows by itself.
     void KeepAwake();
-    // While the game waits, its sound does.
-    void SetSoundPaused(bool isPaused);
+    // While the game waits, nothing sounds or vibrates.
+    void SetQuiet(bool isQuiet);
+    // Whether the keys and buttons go to this window: another one's player
+    // hears no effects and feels nothing.
+    [[nodiscard]] bool HasFocus() const;
+    // What the last tick sounds and feels like.
+    void ShowTick();
+    // On the device the player uses. None where nothing is felt.
+    void Vibrate(const std::optional<game::Motors>& felt);
     // Starts counting time anew, so what went by is never made up for.
     void RestartClock();
     // Writes the save and the settings when the game has changed them.
@@ -108,7 +117,9 @@ namespace ace::app {
     platform::Keyboard keyboard;
     platform::Gamepads gamepads;
     platform::Touches touches;
+    platform::PhoneMotor phoneMotor;
     platform::ScreenWatch screenWatch;
+    game::Vibration vibration;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;
     // Set while iOS has the app inactive or in the background: no GPU work

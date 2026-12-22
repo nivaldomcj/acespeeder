@@ -126,6 +126,9 @@ namespace ace::assets {
         options.screenSize = options.chosenScreenSize;
       } else if (section == "screen" && name == "fullscreen") {
         settings.isFullscreen = ReadOnOrOff(value).value_or(first.isFullscreen);
+      } else if (section == "controls" && name == "vibration") {
+        options.vibration =
+            ReadOnOrOff(value).value_or(first.options.vibration);
       } else if (section == "menu" && name == "mode") {
         race.mode = ReadMode(value).value_or(first.lastRace.mode);
       } else if (section == "menu" && name == "machine") {
@@ -173,11 +176,12 @@ namespace ace::assets {
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
         "[screen]\ngraphics = {}\nsize = {}\nfullscreen = {}\n\n"
+        "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
         options.graphics,
         SIZES.at(static_cast<std::size_t>(options.chosenScreenSize)),
-        OnOrOffText(settings.isFullscreen),
+        OnOrOffText(settings.isFullscreen), OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

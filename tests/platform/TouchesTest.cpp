@@ -235,8 +235,10 @@ TEST_CASE("the buttons show while touch is what the player uses") {
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   CHECK(touches.ShownButtons().empty());
+  CHECK(!touches.IsInUse());
   fingers.Tap();
   CHECK(!touches.ShownButtons().empty());
+  CHECK(touches.IsInUse());
 
   SDL_Event event{};
   SECTION("until a key") {
@@ -251,6 +253,7 @@ TEST_CASE("the buttons show while touch is what the player uses") {
   }
   touches.HandleEvent(event);
   CHECK(touches.ShownButtons().empty());
+  CHECK(!touches.IsInUse());
 
   // A phone's own way back is no keyboard.
   fingers.Tap();

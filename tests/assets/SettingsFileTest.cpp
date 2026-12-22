@@ -32,6 +32,7 @@ namespace {
               .soundEffects = false,
               .screenSize = 2,
               .chosenScreenSize = 2,
+              .vibration = false,
           },
       .isFullscreen = true,
       .lastRace =
@@ -55,6 +56,9 @@ TEST_CASE("the settings are written in sections, a line each") {
                                        "size = 800x600\n"
                                        "fullscreen = on\n"
                                        "\n"
+                                       "[controls]\n"
+                                       "vibration = off\n"
+                                       "\n"
                                        "[menu]\n"
                                        "mode = practice\n"
                                        "machine = 4\n"
@@ -65,6 +69,7 @@ TEST_CASE("the settings are written in sections, a line each") {
   CHECK(first.find("music = on\neffects = on\n") != std::string::npos);
   CHECK(first.find("graphics = 0\nsize = 640x480\nfullscreen = off\n") !=
         std::string::npos);
+  CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
   CHECK(first.ends_with("mode = racing\nmachine = 1\nstage = 1\ncourse = 1\n"));
 }
 
@@ -87,6 +92,7 @@ TEST_CASE("a setting that can't be read keeps its first value") {
   CHECK(ReadSettings("[sound]\nmusic = maybe\n"
                      "[screen]\ngraphics = 8\nsize = 1024x768\n"
                      "fullscreen = 1\n"
+                     "[controls]\nvibration = strong\n"
                      "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
                      "course = x\n"
                      "[sound]\ngraphics = 3\n") == Settings{});

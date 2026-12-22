@@ -406,7 +406,7 @@ TEST_CASE("the settings show what is set, and when a start is needed") {
   menu.Press(Control::BUTTON);
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  CHECK(now.lines.size() == 8);
+  CHECK(now.lines.size() == 10);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_GRAPHICS_OBJECTS_LIGHT));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
@@ -415,14 +415,25 @@ TEST_CASE("the settings show what is set, and when a start is needed") {
         .value_or(TextLine{})
         .y;
   };
-  CHECK(cursor() == 220.0f);
+  const auto rowOf = [&](const std::string& label) {
+    return LineOf(menu.Now(), label).value_or(TextLine{}).y;
+  };
+  CHECK(cursor() == rowOf(Texts().Get(Text::OPTION_SOUND)));
   menu.Press(Control::DOWN);
   menu.Press(Control::DOWN);
-  CHECK(cursor() == 320.0f);
+  CHECK(cursor() == rowOf(Texts().Get(Text::OPTION_SCREEN)));
   menu.Press(Control::RIGHT);
   now = menu.Now();
   CHECK(Has(now, Text::OPTION_SCREEN_800));
   CHECK(Has(now, Text::OPTION_RESTART));
+  // The last row, ours, still above the word on the restart.
+  CHECK(LineOf(now, "ON").has_value());
+  menu.Press(Control::DOWN);
+  CHECK(cursor() == rowOf("Vibration"));
+  CHECK(cursor() < rowOf(Texts().Get(Text::OPTION_RESTART)));
+  menu.Press(Control::RIGHT);
+  CHECK(!LineOf(menu.Now(), "ON").has_value());
+  CHECK(Has(menu.Now(), Text::OPTION_OFF));
 }
 
 TEST_CASE("the course demo shows its credits, its name and where it is") {

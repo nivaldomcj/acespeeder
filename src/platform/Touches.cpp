@@ -235,6 +235,10 @@ namespace ace::platform {
     return controls;
   }
 
+  bool Touches::IsInUse() const {
+    return isInUse;
+  }
+
   std::vector<Touches::Shown> Touches::ShownButtons() const {
     std::vector<Shown> shown;
     if (!isInUse) {

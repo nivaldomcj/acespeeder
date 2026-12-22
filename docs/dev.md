@@ -156,6 +156,8 @@ scripts/android.sh install 17 build/android/AceSpeeder.apk
 
 To play there yourself, start it with `ACE_ANDROID_WINDOW=yes scripts/android.sh start 17`.
 
+The virtual Android 17 has a motor that only keeps a list: after a race played by touch, `scripts/android.sh adb 17 shell dumpsys vibrator_manager` shows every vibration the game asked for, with its strength. The virtual Android 10 and the iPhone simulator have none, so an iPhone's motor (`src/platform/PhoneMotor.mm`) can be tried only on a real one.
+
 A plain program can't draw on Android, so `AceSpeederTests.apk` runs the tests that do as an app. `ANDROID_HOME` has to name a folder with Google's `emulator`, `platform-tools` and the two system images, `system-images/android-29/default/arm64-v8a` and `system-images/android-37.2/default/arm64-v8a`; Android Studio's SDK Manager gets them, or unpack them there from [Google's list](https://dl.google.com/android/repository/repository2-3.xml) and [its images](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). On a computer with an Intel or AMD processor they would have to be other images: the game is built for ARM only. The images with 16 KB pages have a license of their own; instead of a phone with such pages, `cmake/MakeAndroidApp.cmake` places the library for them and the linker aligns it.
 
 With the `ios` preset, `cmake --build --preset ios-simulator` and `--preset ios-device` (unsigned) build the Xcode project. Its first setup takes about four minutes, because SDL tries out the system with a small Xcode build for each question.

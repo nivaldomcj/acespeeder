@@ -63,7 +63,10 @@ namespace ace::platform {
       ButtonPlace place;
       bool isHeld = false;
     };
-    // None while the player uses something else than touch.
+    // Whether the player uses touch, or is expected to: not once something
+    // else has been used.
+    [[nodiscard]] bool IsInUse() const;
+    // None while they don't.
     [[nodiscard]] std::vector<Shown> ShownButtons() const;
     [[nodiscard]] const TouchLayout& Layout() const;
 

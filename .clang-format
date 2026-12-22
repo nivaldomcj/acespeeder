@@ -1,7 +1,6 @@
 # Google's style (2 spaces, 80 columns, braces on the same line) with the
 # project's changes. clang-format 23, pinned in pyproject.toml.
 BasedOnStyle: Google
-Language: Cpp
 Standard: c++20
 ColumnLimit: 80
 IndentWidth: 2

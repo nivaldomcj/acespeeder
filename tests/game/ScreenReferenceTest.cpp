@@ -228,20 +228,50 @@ namespace {
     return sound ? 1U << (static_cast<std::uint32_t>(*sound) + 1U) : 0U;
   }
 
-  void CheckChoices(const MenuTick& tick, const MenuScreen& menu,
-                    const SaveData& save) {
+  // Its settings page has three rows and ours one more. From the first time
+  // a walk goes over the edge of its three to when it leaves the page, the
+  // two are on different rows and change different options.
+  class SettingRows {
+  public:
+    void Check(const MenuTick& tick, const MenuScreen& menu, SaveData& save) {
+      isApart =
+          isApart || menu.ChosenRow() == MenuScreen::SettingRow::VIBRATION;
+      if (isApart && menu.CurrentPage() != MenuScreen::Page::SETTINGS) {
+        isApart = false;
+        save.options.graphics = tick.options.at(0);
+        save.options.music = tick.options.at(1) != 0;
+        save.options.soundEffects = tick.options.at(2) != 0;
+        save.options.chosenScreenSize = tick.options.at(3);
+      }
+      if (isApart) {
+        return;
+      }
+      REQUIRE(tick.row == static_cast<int>(menu.ChosenRow()));
+      REQUIRE(tick.options ==
+              std::array{save.options.graphics,
+                         static_cast<int>(save.options.music),
+                         static_cast<int>(save.options.soundEffects),
+                         save.options.chosenScreenSize});
+      ticksTogether += menu.CurrentPage() == MenuScreen::Page::SETTINGS ? 1 : 0;
+    }
+
+    // On the page.
+    [[nodiscard]] int TicksTogether() const {
+      return ticksTogether;
+    }
+
+  private:
+    bool isApart = false;
+    int ticksTogether = 0;
+  };
+
+  void CheckChoices(const MenuTick& tick, const MenuScreen& menu) {
     const RaceSetup setup = menu.Setup();
     REQUIRE(menu.CurrentPage() == PageOf(tick.page));
     REQUIRE(menu.PageTicks() == tick.pageTicks);
     REQUIRE(tick.choices == std::array{static_cast<int>(menu.Chosen()),
                                        setup.machine, setup.course.stage,
                                        setup.course.course});
-    REQUIRE(tick.row == static_cast<int>(menu.ChosenRow()));
-    REQUIRE(tick.options ==
-            std::array{save.options.graphics,
-                       static_cast<int>(save.options.music),
-                       static_cast<int>(save.options.soundEffects),
-                       save.options.chosenScreenSize});
     REQUIRE(SoundBit(menu.SoundStarted()) ==
             static_cast<std::uint32_t>(tick.sounds));
   }
@@ -251,6 +281,7 @@ namespace {
 TEST_CASE("the menu goes as the original's, whatever is pressed") {
   OriginalFile file("menu.bin", "phase2/screens");
   std::set<MenuScreen::Event> ends;
+  SettingRows rows;
   int walks = 0;
   for (; !file.IsAtEnd(); ++walks) {
     CourseSet replays(static_cast<std::uint64_t>(file.Int()));
@@ -287,7 +318,8 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
         }
         break;
       }
-      CheckChoices(tick, menu, save);
+      CheckChoices(tick, menu);
+      rows.Check(tick, menu, save);
       const std::set<int> different =
           Differences(tick.models, menu.Models(), menu.DoorsAhead(), NEAR_SPIN);
       CAPTURE(different, tick.page, tick.pageTicks);
@@ -296,6 +328,8 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
     }
   }
   CHECK(walks == 48);
+  // Of the 1,547 ticks its page is open.
+  CHECK(rows.TicksTogether() == 1279);
   CHECK(ends == std::set{MenuScreen::Event::RACE, MenuScreen::Event::ATTRACT,
                          MenuScreen::Event::EXIT});
 }

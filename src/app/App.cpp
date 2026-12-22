@@ -249,7 +249,7 @@ namespace ace::app {
         break;
       case SDL_EVENT_WILL_ENTER_BACKGROUND:
         inBackground = true;
-        SetSoundPaused(true);
+        SetQuiet(true);
         break;
       case SDL_EVENT_DID_ENTER_FOREGROUND:
         // The time spent in the background is not game time.
@@ -285,7 +285,7 @@ namespace ace::app {
       // would let it race on behind a locked screen.
       constexpr std::uint32_t PAUSE_MS = 20;
       wasHidden = true;
-      SetSoundPaused(true);
+      SetQuiet(true);
       SDL_Delay(PAUSE_MS);
       return SDL_APP_CONTINUE;
     }
@@ -296,9 +296,8 @@ namespace ace::app {
       ShowStart();
       return SDL_APP_CONTINUE;
     }
-    SetSoundPaused(false);
-    sound->SetEffectsHeard(
-        (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_INPUT_FOCUS) != 0);
+    SetQuiet(false);
+    sound->SetEffectsHeard(HasFocus());
     KeepAwake();
     const float scale = SDL_GetWindowDisplayScale(window.Handle());
     touches.SetWindow(ShapeOf(window, scale));
@@ -310,7 +309,7 @@ namespace ace::app {
         game, frameTime, [this] { return TakeControls(); },
         [this](const game::CourseNumber& number) { return LoadCourse(number); },
         [this](const game::CourseNumber& number) { return LoadReplay(number); },
-        [this] { sound->Follow(game.Sounds(), game.Music()); });
+        [this] { ShowTick(); });
     KeepReplay();
     KeepSave();
     // As the original's set-up of every race, the dressing restarts the
@@ -482,10 +481,28 @@ namespace ace::app {
     }
   }
 
-  void App::SetSoundPaused(bool isPaused) {
+  void App::SetQuiet(bool isQuiet) {
     if (sound) {
-      sound->SetPaused(isPaused);
+      sound->SetPaused(isQuiet);
     }
+    if (isQuiet) {
+      Vibrate(std::nullopt);
+    }
+  }
+
+  bool App::HasFocus() const {
+    return (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_INPUT_FOCUS) != 0;
+  }
+
+  void App::ShowTick() {
+    sound->Follow(game.Sounds(), game.Music());
+    const std::optional<game::Motors> felt = Feel(game, vibration);
+    Vibrate(HasFocus() ? felt : std::nullopt);
+  }
+
+  void App::Vibrate(const std::optional<game::Motors>& felt) {
+    gamepads.Vibrate(felt.value_or(game::Motors{}));
+    phoneMotor.Vibrate(touches.IsInUse() ? felt : std::nullopt);
   }
 
   void App::RestartClock() {

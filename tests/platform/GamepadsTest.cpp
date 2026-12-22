@@ -1,11 +1,16 @@
 #include "platform/Gamepads.hpp"
+#include "platform/MadeGamepad.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <memory>
+
 using ace::game::Control;
 using ace::game::ControlSet;
+using ace::game::Motors;
 using ace::platform::Gamepads;
+using ace::tests::MadeGamepad;
 
 namespace {
 
@@ -192,5 +197,92 @@ TEST_CASE("a race pauses when the gamepad in use is gone") {
     remove(ONE);
     gamepads.HandleEvent(PadEvent(SDL_EVENT_GAMEPAD_ADDED, 3));
     CHECK(gamepads.TakeControls(RACING) == ControlSet{Control::BACK});
+  }
+}
+
+namespace {
+
+  // Two gamepads that SDL makes up, both plugged in.
+  class TwoGamepads {
+  public:
+    TwoGamepads() {
+      REQUIRE(SDL_Init(SDL_INIT_GAMEPAD));
+      one = std::make_unique<MadeGamepad>();
+      other = std::make_unique<MadeGamepad>();
+      for (const auto* const pad : {one.get(), other.get()}) {
+        gamepads.HandleEvent(PadEvent(SDL_EVENT_GAMEPAD_ADDED, pad->Id()));
+      }
+    }
+    ~TwoGamepads() {
+      gamepads = {};
+      one.reset();
+      other.reset();
+      SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    }
+    TwoGamepads(const TwoGamepads&) = delete;
+    TwoGamepads& operator=(const TwoGamepads&) = delete;
+    TwoGamepads(TwoGamepads&&) = delete;
+    TwoGamepads& operator=(TwoGamepads&&) = delete;
+
+    void PlayWith(const MadeGamepad& pad) {
+      gamepads.HandleEvent(
+          ButtonEvent(pad.Id(), SDL_GAMEPAD_BUTTON_SOUTH, true));
+    }
+
+    Gamepads gamepads;
+    std::unique_ptr<MadeGamepad> one;
+    std::unique_ptr<MadeGamepad> other;
+  };
+
+}  // namespace
+
+TEST_CASE("only the gamepad in use vibrates") {
+  TwoGamepads pads;
+  constexpr Motors HARD{.strong = 1.0f, .light = 0.5f};
+  // Nobody has touched one yet.
+  pads.gamepads.Vibrate(HARD);
+  CHECK(pads.one->IsStill());
+  CHECK(pads.other->IsStill());
+
+  pads.PlayWith(*pads.one);
+  pads.gamepads.Vibrate(HARD);
+  CHECK(pads.one->Strong() == 0xFFFF);
+  CHECK(pads.one->Light() == 0x7FFF);
+  CHECK(pads.other->IsStill());
+
+  SECTION("another one taken up takes it over") {
+    pads.PlayWith(*pads.other);
+    pads.gamepads.Vibrate(HARD);
+    CHECK(pads.one->IsStill());
+    CHECK(pads.other->Strong() == 0xFFFF);
+  }
+  SECTION("the keyboard ends it") {
+    SDL_Event key{};
+    key.type = SDL_EVENT_KEY_DOWN;
+    key.key.scancode = SDL_SCANCODE_UP;
+    pads.gamepads.HandleEvent(key);
+    pads.gamepads.Vibrate(HARD);
+    CHECK(pads.one->IsStill());
+  }
+  SECTION("nothing more to feel ends it") {
+    pads.gamepads.Vibrate({});
+    CHECK(pads.one->IsStill());
+  }
+  SECTION("unplugged, it is simply gone") {
+    pads.gamepads.HandleEvent(
+        PadEvent(SDL_EVENT_GAMEPAD_REMOVED, pads.one->Id()));
+    pads.one.reset();
+    pads.gamepads.Vibrate(HARD);
+    CHECK(pads.other->IsStill());
+  }
+  SECTION("a game that stops ends it by itself") {
+    // SDL looks at the time whenever it asks the gamepads for news.
+    const Uint64 start = SDL_GetTicks();
+    while (!pads.one->IsStill() && SDL_GetTicks() - start < 2000) {
+      SDL_Delay(5);
+      SDL_UpdateJoysticks();
+    }
+    CHECK(pads.one->IsStill());
+    CHECK(SDL_GetTicks() - start < 300);
   }
 }
