@@ -43,12 +43,12 @@ namespace ace::platform {
       BACK,
     };
 
-    // aspect: how many times wider than high the game's picture is.
     // isFirst: whether the player is expected to use touch.
-    Touches(float aspect, bool isFirst);
+    explicit Touches(bool isFirst);
 
-    // Whenever the window is another.
-    void SetWindow(const WindowShape& newShape);
+    // Whenever the window is another, or the game's picture in it, which is
+    // so many times wider than high.
+    void SetWindow(const WindowShape& newShape, float newAspect);
 
     void HandleEvent(const SDL_Event& event);
 
@@ -103,9 +103,9 @@ namespace ace::platform {
     // Takes the fingers that are down for the thumbs of a race.
     void PlaceThumbs();
 
-    float aspect;
     bool isInUse;
     WindowShape shape;
+    float aspect = 0.0f;
     TouchLayout layout;
     Use use;
     std::map<SDL_FingerID, Finger> fingers;

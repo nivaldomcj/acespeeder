@@ -228,14 +228,14 @@ namespace {
     return sound ? 1U << (static_cast<std::uint32_t>(*sound) + 1U) : 0U;
   }
 
-  // Its settings page has three rows and ours one more. From the first time
+  // Its settings page has three rows and ours some more. From the first time
   // a walk goes over the edge of its three to when it leaves the page, the
   // two are on different rows and change different options.
   class SettingRows {
   public:
     void Check(const MenuTick& tick, const MenuScreen& menu, SaveData& save) {
       isApart =
-          isApart || menu.ChosenRow() == MenuScreen::SettingRow::VIBRATION;
+          isApart || menu.ChosenRow() > MenuScreen::SettingRow::SCREEN_SIZE;
       if (isApart && menu.CurrentPage() != MenuScreen::Page::SETTINGS) {
         isApart = false;
         save.options.graphics = tick.options.at(0);

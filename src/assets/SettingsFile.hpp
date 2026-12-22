@@ -12,9 +12,9 @@ namespace ace::assets {
 
   // Everything the player sets, kept in settings.ini beside the save.
   struct Settings {
-    // The settings page's.
+    // The settings page's. ownSize is here the one the window has out of
+    // fullscreen and not maximized.
     game::Options options;
-    bool isFullscreen = false;
     // The race picked last, on which the menu opens.
     game::RaceSetup lastRace;
 
@@ -26,9 +26,9 @@ namespace ace::assets {
   // or in another section keeps its first value: it never fails.
   Settings ReadSettings(std::string_view text);
 
-  // Of the screen sizes, the one chosen for the next start; of the last
-  // race, its mode, machine and course, counted from 1 as the menu shows
-  // them.
+  // Of the screen sizes, the one picked last, or none for a window with a
+  // size of its own, which has a line for it; of the last race, its mode,
+  // machine and course, counted from 1 as the menu shows them.
   std::string WriteSettings(const Settings& settings);
 
   // The save a game starts with: with the settings' options, or without

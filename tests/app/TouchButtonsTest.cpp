@@ -37,7 +37,7 @@ namespace {
         : DrivenGame([this](const Game& game) {
             return touches.TakeControls(TouchUseOf(game));
           }),
-          touches(PICTURE, true),
+          touches(true),
           fingers(touches) {}
 
     // Goes on from a page of the menu, and waits for the next.
@@ -141,7 +141,7 @@ TEST_CASE("a race is paused and looked at from elsewhere by touch") {
 TEST_CASE("the buttons of each screen are put on top of its scene") {
   const ace::tests::TestGpu gpu;
   TouchButtons buttons(gpu.Get());
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   constexpr float SCALE = 3.0f;
   const auto count = [&](const Touches::Use& use) {

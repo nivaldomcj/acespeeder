@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/PictureFrame.hpp"
 #include "assets/GameText.hpp"
 #include "render/Gpu.hpp"
 #include "render/Scene.hpp"
@@ -23,9 +24,9 @@ namespace ace::app {
     // The Gpu must outlive it.
     StartMessage(const render::Gpu& gpu, const assets::GameText& texts);
 
-    // scale: as ScreenPictures::Draw. shown: how long it has been shown,
+    // frame: as ScreenPictures::Draw. shown: how long it has been shown,
     // in nanoseconds.
-    [[nodiscard]] render::Scene Draw(render::PixelScale scale,
+    [[nodiscard]] render::Scene Draw(const PictureFrame& frame,
                                      std::uint64_t shown);
 
   private:

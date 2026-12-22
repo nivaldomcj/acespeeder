@@ -9,14 +9,15 @@
 namespace ace::game {
 
   Game::Game(std::uint64_t seed, const CourseSet& replays, const SaveData& save,
-             const RaceSetup& picked, int stages)
+             const RaceSetup& picked, int stages, bool hasWindow)
       : stages(stages),
+        hasWindow(hasWindow),
         picked(picked),
         random(seed),
         looks(~seed),
         replays(replays),
         save(save) {
-    // A new size counts from the next start on. Original: 0x41d340.
+    // Original: 0x41d340, where a new size counts only from the next start.
     this->save.options.screenSize = save.options.chosenScreenSize;
   }
 
@@ -67,6 +68,12 @@ namespace ace::game {
     courseNumber = setup.course;
     needsCourse = false;
     Start();
+  }
+
+  void Game::NoteWindow(bool isFullscreen,
+                        const std::optional<WindowSize>& ownSize) {
+    save.options.fullscreen = isFullscreen;
+    save.options.ownSize = ownSize;
   }
 
   const Screen& Game::CurrentScreen() const {
@@ -215,7 +222,7 @@ namespace ace::game {
       // is again.
       start.course = {};
     }
-    screen = MenuScreen(start, stages);
+    screen = MenuScreen(start, stages, hasWindow);
     PlayTune(Tune::MENU);
   }
 
@@ -318,6 +325,7 @@ namespace ace::game {
   std::uint64_t Game::StateFingerprint() const {
     Fingerprint fingerprint;
     fingerprint.Add(stages);
+    fingerprint.Add(hasWindow);
     fingerprint.Add(screen.index());
     std::visit(
         [&fingerprint](const auto& current) { current.AddTo(fingerprint); },

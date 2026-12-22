@@ -7,9 +7,11 @@
 // own. progress: how far along it is.
 namespace ace::app {
 
-  // A race's big word, coming from 0 to 1 and going from 1 to 2.
-  // Original: 0x41e1e0 to 0x41eaa0.
-  SheetPart BigWord(const game::RaceScreen::Message& message);
+  // A race's big word, coming from 0 to 1 and going from 1 to 2. margin: how
+  // many units the picture has beside the original's, from outside of which
+  // one of them comes. Original: 0x41e1e0 to 0x41eaa0.
+  SheetPart BigWord(const game::RaceScreen::Message& message,
+                    float margin = 0.0f);
 
   // The game's name on the title, whole from 1 on. Original: 0x41df60.
   SheetPart TitleName(float progress);

@@ -39,7 +39,7 @@ namespace {
 }  // namespace
 
 TEST_CASE("the left thumb steers and slides over, the right one pushes") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   const TouchLayout layout = touches.Layout();
@@ -69,7 +69,7 @@ TEST_CASE("the left thumb steers and slides over, the right one pushes") {
 }
 
 TEST_CASE("a race is steered from anywhere on the left, pushed on the right") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   fingers.Down(1, 2, 250);
@@ -79,7 +79,7 @@ TEST_CASE("a race is steered from anywhere on the left, pushed on the right") {
 }
 
 TEST_CASE("a touch shorter than a tick counts for one") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   fingers.DownOn(1, touches.Layout().steerRight);
@@ -89,7 +89,7 @@ TEST_CASE("a touch shorter than a tick counts for one") {
 }
 
 TEST_CASE("the corners of a race pause and change the camera, once each") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   fingers.DownOn(1, touches.Layout().cornerRight);
@@ -101,7 +101,7 @@ TEST_CASE("the corners of a race pause and change the camera, once each") {
 }
 
 TEST_CASE("elsewhere a swipe is its direction's key and a tap the button") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   struct Known {
     float x;
@@ -127,7 +127,7 @@ TEST_CASE("elsewhere a swipe is its direction's key and a tap the button") {
 }
 
 TEST_CASE("a swipe whose finger stays is a held key, after a while") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   fingers.Down(1, 400, 200);
   fingers.Move(1, 470, 200);
@@ -146,7 +146,7 @@ TEST_CASE("a swipe whose finger stays is a held key, after a while") {
 }
 
 TEST_CASE("the corner goes back where there is a way back") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(CHOOSING));
   fingers.DownOn(1, touches.Layout().cornerLeft);
@@ -160,7 +160,7 @@ TEST_CASE("the corner goes back where there is a way back") {
 }
 
 TEST_CASE("a thumb still down from the race does nothing after it") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   const TouchLayout layout = touches.Layout();
@@ -176,7 +176,7 @@ TEST_CASE("a thumb still down from the race does nothing after it") {
 }
 
 TEST_CASE("thumbs that wait for the race drive it, but don't pause it") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   const TouchLayout layout = touches.Layout();
   fingers.DownOn(1, layout.push);
@@ -188,7 +188,7 @@ TEST_CASE("thumbs that wait for the race drive it, but don't pause it") {
 }
 
 TEST_CASE("fingers that are taken away leave nothing held") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   fingers.DownOn(1, touches.Layout().push);
@@ -202,13 +202,13 @@ TEST_CASE("fingers that are taken away leave nothing held") {
     touches.HandleEvent(event);
   }
   SECTION("the window becomes another") {
-    touches.SetWindow({.width = 500, .height = 500});
+    touches.SetWindow({.width = 500, .height = 500}, PICTURE);
   }
   CHECK(touches.TakeControls(DRIVING) == ControlSet{});
 }
 
 TEST_CASE("a swipe the system takes is no tap") {
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   fingers.Down(1, 400, 390);
   fingers.Cancel(1, 400, 390);
@@ -217,7 +217,7 @@ TEST_CASE("a swipe the system takes is no tap") {
 
 TEST_CASE("in the fly-by no pause is in the corner, only the thumb's push") {
   constexpr Touches::Use FLY_BY{.isDriving = true};
-  Touches touches(PICTURE, true);
+  Touches touches(true);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(FLY_BY));
   CHECK(!IsShown(touches, Button::PAUSE));
@@ -231,7 +231,7 @@ TEST_CASE("in the fly-by no pause is in the corner, only the thumb's push") {
 }
 
 TEST_CASE("the buttons show while touch is what the player uses") {
-  Touches touches(PICTURE, false);
+  Touches touches(false);
   Fingers fingers(touches);
   static_cast<void>(touches.TakeControls(DRIVING));
   CHECK(touches.ShownButtons().empty());

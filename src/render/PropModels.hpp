@@ -19,8 +19,10 @@ namespace ace::render {
                const std::optional<Fog>& fog = std::nullopt);
 
   // Adds both halves of the doors, if they are shown, in front of the camera
-  // and part of the way (0 to 1) to the last tick. Original: 0x40db90.
+  // and part of the way (0 to 1) to the last tick. In a picture wider than
+  // the original's more of the same stands on both sides. Original: 0x40db90.
   void AddDoors(std::vector<SceneItem>& items, ModelCache& models,
-                const game::Doors& doors, float part, const math::Pose& camera);
+                const game::Doors& doors, float part, const math::Pose& camera,
+                float aspect = SCREEN_ASPECT);
 
 }  // namespace ace::render

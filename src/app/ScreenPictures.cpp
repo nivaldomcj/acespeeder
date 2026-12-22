@@ -67,6 +67,19 @@ namespace ace::app {
       return sign == props.end() ? std::nullopt : std::optional(sign->pose);
     }
 
+    // Only the last screen has none.
+    const game::Doors* DoorsOf(const game::Game& game) {
+      return std::visit(Each{
+                            [](const ExitScreen& /*screen*/) {
+                              return static_cast<const game::Doors*>(nullptr);
+                            },
+                            [](const auto& screen) -> const game::Doors* {
+                              return &screen.DoorsAhead();
+                            },
+                        },
+                        game.CurrentScreen());
+    }
+
     render::Placement PlacementOf(const math::Pose& pose) {
       return {.position = pose.position, .orientation = pose.orientation};
     }
@@ -182,62 +195,67 @@ namespace ace::app {
   }
 
   render::Scene ScreenPictures::Draw(const game::Game& game, float part,
-                                     render::PixelScale scale) {
+                                     const PictureFrame& frame) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
     render::Scene scene = DrawModels(game, part);
-    scene.aspect = ASPECT;
-    painter.SetScale(scale);
-    painter.Add(scene.flats, OverlayOf(game, part));
+    scene.aspect = frame.aspect;
+    if (const game::Doors* const doors = DoorsOf(game)) {
+      AddDoors(scene.front, models, *doors, part,
+               {
+                   .position = scene.camera.position,
+                   .orientation = scene.camera.orientation,
+               },
+               frame.aspect);
+    }
+    painter.Add(scene.flats, OverlayOf(game, part, frame), frame);
     return scene;
   }
 
-  Overlay ScreenPictures::OverlayOf(const game::Game& game, float part) const {
+  Overlay ScreenPictures::OverlayOf(const game::Game& game, float part,
+                                    const PictureFrame& frame) const {
     const game::RaceSetup& setup = game.Setup();
-    return std::visit(Each{
-                          [&](const RaceScreen& race) {
-                            return RaceOverlay(
-                                race, game.CurrentCourse(), setup,
-                                game.Saved().RecordOf(setup.course), texts,
-                                part);
-                          },
-                          [&](const MenuScreen& menu) {
-                            return MenuOverlay(menu, game.Replays(),
-                                               game.Saved(), texts, part);
-                          },
-                          [&](const CourseDemoScreen& demo) {
-                            return DemoOverlay(demo, setup.course, texts, part);
-                          },
-                          [&](const ClosingScreen& closing) {
-                            return ClosingOverlay(closing, texts);
-                          },
-                          [](const auto& /*none*/) { return Overlay{}; },
-                      },
-                      game.CurrentScreen());
+    return std::visit(
+        Each{
+            [&](const RaceScreen& race) {
+              return RaceOverlay(race, game.CurrentCourse(), setup,
+                                 game.Saved().RecordOf(setup.course), texts,
+                                 part, frame);
+            },
+            [&](const MenuScreen& menu) {
+              return MenuOverlay(menu, game.Replays(), game.Saved(), texts,
+                                 part);
+            },
+            [&](const CourseDemoScreen& demo) {
+              return DemoOverlay(demo, setup.course, texts, part, frame);
+            },
+            [&](const ClosingScreen& closing) {
+              return ClosingOverlay(closing, texts);
+            },
+            [](const auto& /*none*/) { return Overlay{}; },
+        },
+        game.CurrentScreen());
   }
 
   render::Scene ScreenPictures::DrawModels(const game::Game& game, float part) {
     const auto addModels = [&](render::Scene& scene, const auto& screen,
-                               const math::Pose& camera,
                                const std::optional<render::Fog>& fog = {}) {
       for (const game::Prop& prop : screen.Models().At(part)) {
         AddProp(scene.items, models, prop, fog);
       }
-      AddDoors(scene.front, models, screen.DoorsAhead(), part, camera);
     };
     return std::visit(
         Each{
             [&](const OpeningScreen& opening) {
-              const math::Pose camera = opening.Camera().At(part);
-              render::Scene scene = Stage(camera, opening.Light());
-              addModels(scene, opening, camera, OPENING_FOG);
+              render::Scene scene =
+                  Stage(opening.Camera().At(part), opening.Light());
+              addModels(scene, opening, OPENING_FOG);
               return scene;
             },
             [&](const MenuScreen& menu) {
-              const math::Pose camera = MenuScreen::Camera();
-              render::Scene scene = Stage(camera, MenuLight());
+              render::Scene scene = Stage(MenuScreen::Camera(), MenuLight());
               scene.background = MENU_COLOR;
-              addModels(scene, menu, camera);
+              addModels(scene, menu);
               return scene;
             },
             // Dressed above, both have their course.
@@ -249,9 +267,9 @@ namespace ace::app {
               return course ? DrawDemo(demo, *course, part) : render::Scene{};
             },
             [&](const ClosingScreen& closing) {
-              const math::Pose camera = ClosingScreen::Camera();
-              render::Scene scene = Stage(camera, ClosingScreen::Light());
-              addModels(scene, closing, camera);
+              render::Scene scene =
+                  Stage(ClosingScreen::Camera(), ClosingScreen::Light());
+              addModels(scene, closing);
               return scene;
             },
             [](const ExitScreen& /*screen*/) { return render::Scene{}; },
@@ -288,7 +306,6 @@ namespace ace::app {
                   camera.orientation, part);
     particles.Add(scene.items, models.Textures(), race.SmokeOver(),
                   camera.orientation, part);
-    AddDoors(scene.front, models, race.DoorsAhead(), part, camera);
     return scene;
   }
 
@@ -320,7 +337,6 @@ namespace ace::app {
         around.AddSearchlights(scene, ticks);
         break;
     }
-    AddDoors(scene.front, models, demo.DoorsAhead(), part, camera);
     return scene;
   }
 

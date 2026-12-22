@@ -37,25 +37,26 @@ namespace ace::app {
     }
   }
 
-  void OverlayPainter::SetScale(render::PixelScale scale) {
-    writer.SetScale(scale);
-  }
-
   void OverlayPainter::Add(std::vector<render::FlatItem>& flats,
-                           const Overlay& overlay) {
+                           const Overlay& overlay, const PictureFrame& frame) {
+    writer.SetScale(frame.scale);
     for (const SheetPart& part : overlay.pictures) {
       const float light = part.brightness;
+      render::Rectangle to = part.to;
+      to.left += frame.margin;
+      to.right += frame.margin;
       flats.push_back({
           .texture = &sheets.at(static_cast<std::size_t>(part.sheet)),
           .from = part.from,
-          .to = part.to,
+          .to = to,
           .tint = {.red = light, .green = light, .blue = light},
           .blend =
               Shines(part.sheet) ? render::Blend::ADD : render::Blend::COVER,
           .lean = part.lean,
       });
     }
-    for (const render::TextLine& line : overlay.lines) {
+    for (render::TextLine line : overlay.lines) {
+      line.x += frame.margin;
       writer.Add(flats, line);
     }
   }

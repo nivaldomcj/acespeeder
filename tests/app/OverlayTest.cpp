@@ -1,21 +1,26 @@
 #include "MadeTexts.hpp"
 #include "app/Overlay.hpp"
+#include "app/PictureFrame.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "game/MadeRace.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators_all.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <vector>
 
 using ace::app::Overlay;
+using ace::app::PictureFrame;
 using ace::app::Sheet;
 using ace::app::SheetPart;
 using ace::assets::GameText;
@@ -33,6 +38,7 @@ using ace::game::RaceScreen;
 using ace::game::RaceSetup;
 using ace::game::SaveData;
 using ace::render::Align;
+using ace::render::Rectangle;
 using ace::render::TextLine;
 using ace::tests::Race;
 using Choice = ace::game::MenuScreen::Choice;
@@ -92,14 +98,43 @@ namespace {
     return std::ranges::count(overlay.pictures, sheet, &SheetPart::sheet);
   }
 
+  // How far to the right each picture and then each line of an overlay is
+  // from where it is in another one, which shows the same.
+  std::vector<float> Moves(const Overlay& from, const Overlay& to) {
+    REQUIRE(from.pictures.size() == to.pictures.size());
+    REQUIRE(from.lines.size() == to.lines.size());
+    std::vector<float> moves;
+    for (std::size_t i = 0; i < from.pictures.size(); ++i) {
+      const SheetPart& before = from.pictures.at(i);
+      SheetPart after = to.pictures.at(i);
+      moves.push_back(after.to.left - before.to.left);
+      after.to.left = before.to.left;
+      after.to.right -= moves.back();
+      CHECK(after == before);
+    }
+    for (std::size_t i = 0; i < from.lines.size(); ++i) {
+      TextLine after = to.lines.at(i);
+      moves.push_back(after.x - from.lines.at(i).x);
+      after.x = from.lines.at(i).x;
+      CHECK(after == from.lines.at(i));
+    }
+    return moves;
+  }
+
+  // A wide picture's: 100 units more on each side.
+  PictureFrame Wide() {
+    return {.margin = 100.0f, .room = {-100.0f, 740.0f}};
+  }
+
   // A race and its overlay.
   struct Shown {
     explicit Shown(const Course& course, const RaceSetup& setup = {})
         : setup(setup), race(course, setup) {}
 
-    [[nodiscard]] Overlay Now(const CourseRecord& record = {}) const {
+    [[nodiscard]] Overlay Now(const CourseRecord& record = {},
+                              const PictureFrame& frame = {}) const {
       return ace::app::RaceOverlay(race.Screen(), race.TheCourse(), setup,
-                                   record, Texts(), 1.0f);
+                                   record, Texts(), 1.0f, frame);
     }
 
     RaceSetup setup;
@@ -122,6 +157,14 @@ namespace {
     void Press(Control control) {
       Tick({control});
       Wait();
+    }
+
+    void OpenSettings() {
+      Press(Control::BUTTON);
+      for (int i = 0; i < static_cast<int>(Choice::SETTINGS); ++i) {
+        Press(Control::RIGHT);
+      }
+      Press(Control::BUTTON);
     }
 
     [[nodiscard]] Overlay Now() const {
@@ -212,6 +255,152 @@ TEST_CASE("the race shows its time, place, lap, power and machines") {
   CHECK(bar->from.left == std::trunc(210.0f - 2.0f * power));
   CHECK(bar->from.right - bar->from.left == 200.0f);
   CHECK(overlay.lines.empty());
+}
+
+TEST_CASE("in a wide picture the race's display goes along with its sides") {
+  constexpr float LEFT = -100.0f;
+  constexpr float RIGHT = 100.0f;
+  Shown shown(ace::tests::StraightCourse(), {.retries = 3});
+  shown.race.Tick();
+  // The course's name on the left, its best times on the right.
+  CHECK(Moves(shown.Now(), shown.Now({}, Wide())) ==
+        std::vector{LEFT, RIGHT, RIGHT});
+  // The word Start, which comes first, stays in the middle.
+  shown.race.Hold({}, 100);
+  CHECK(Moves(shown.Now(), shown.Now({}, Wide())) ==
+        std::vector{0.0f, LEFT, RIGHT, RIGHT});
+  shown.race.FlyBy();
+  shown.race.Hold({}, 60);
+  const std::vector<float> moves = Moves(shown.Now(), shown.Now({}, Wide()));
+  // The power on the right; the time, the place, the lap and the machines
+  // left on the left.
+  CHECK(std::ranges::count(moves, RIGHT) == 1);
+  CHECK(moves.front() == RIGHT);
+  CHECK(std::ranges::count(moves, LEFT) == 16);
+  CHECK(moves.size() == 17);
+}
+
+TEST_CASE("a replay's label is on the right of a wide picture") {
+  const Course course = ace::tests::StraightCourse();
+  RaceSetup setup{.mode = RaceMode::REPLAY};
+  Race race(course, setup, 1, ace::tests::DrivenOn(course, 1));
+  race.FlyBy();
+  race.Hold({}, 60);
+  const auto now = [&](const PictureFrame& frame) {
+    return ace::app::RaceOverlay(race.Screen(), course, setup, {}, Texts(),
+                                 1.0f, frame);
+  };
+  CHECK(Moves(now({}), now(Wide())).back() == 100.0f);
+}
+
+TEST_CASE("the race's display makes way for the buttons as one") {
+  Shown shown(ace::tests::StraightCourse(), {.retries = 3});
+  shown.race.FlyBy();
+  shown.race.Hold({}, 60);
+  // Over the time and the place, but not over the lap below them.
+  constexpr Rectangle BUTTON{
+      .left = 20.0f,
+      .top = 20.0f,
+      .right = 64.0f,
+      .bottom = 80.0f,
+  };
+  const PictureFrame frame{.room = {0.0f, 640.0f, {BUTTON}}};
+  const std::vector<float> moves = Moves(shown.Now(), shown.Now({}, frame));
+  CHECK(std::ranges::count(moves, 64.0f) == 14);
+  // The power and the machines left stay.
+  CHECK(std::ranges::count(moves, 0.0f) == 3);
+}
+
+TEST_CASE("no touch button lies over a part of the race's display") {
+  using ace::platform::Touches;
+  using ace::platform::WindowShape;
+  static constexpr std::array SCREENS{
+      // Phones, new and old, and two tablets.
+      WindowShape{
+          .width = 874,
+          .height = 402,
+          .left = 62,
+          .right = 62,
+          .bottom = 21,
+      },
+      WindowShape{.width = 915, .height = 412, .left = 40, .bottom = 24},
+      WindowShape{.width = 667, .height = 375},
+      WindowShape{.width = 1210, .height = 834, .top = 32, .bottom = 20},
+      WindowShape{.width = 1024, .height = 768, .top = 24},
+  };
+  const WindowShape& window = GENERATE(from_range(SCREENS));
+  const bool isWide = GENERATE(false, true);
+  CAPTURE(window.width, isWide);
+  const auto width = static_cast<std::uint32_t>(window.width);
+  const auto height = static_cast<std::uint32_t>(window.height);
+  Touches touches(true);
+  touches.SetWindow(window, ace::app::PictureAspect(isWide, width, height));
+
+  Shown shown(ace::tests::StraightCourse(), {.retries = 3});
+  shown.race.Tick();
+  const auto check = [&](bool isRacing) {
+    static_cast<void>(
+        touches.TakeControls({.isDriving = true, .canPause = isRacing}));
+    const std::vector<Touches::Shown> buttons = touches.ShownButtons();
+    REQUIRE(buttons.size() == (isRacing ? 5 : 4));
+    const PictureFrame frame =
+        ace::app::FrameIn(isWide, width, height, window, buttons);
+    const Overlay now = shown.Now({}, frame);
+    const float unit =
+        window.width / static_cast<float>(width) * frame.scale.across;
+    const float left = (window.width - 480.0f * frame.aspect * unit) / 2.0f;
+    const float top = (window.height - 480.0f * unit) / 2.0f;
+    const auto isFree = [&](const Rectangle& place) {
+      return std::ranges::none_of(buttons, [&](const Touches::Shown& button) {
+        const ace::platform::ButtonPlace& at = button.place;
+        const float x = left + frame.margin * unit;
+        // Less than a pixel is no matter.
+        constexpr float SLACK = 0.5f;
+        return x + place.left * unit < at.left + at.size - SLACK &&
+               x + place.right * unit > at.left + SLACK &&
+               top + place.top * unit < at.top + at.size - SLACK &&
+               top + place.bottom * unit > at.top + SLACK;
+      });
+    };
+    for (const SheetPart& part : now.pictures) {
+      CAPTURE(part.to.left, part.to.top);
+      CHECK(isFree(part.to));
+    }
+    for (const TextLine& line : now.lines) {
+      // At least three letters' worth on from where it stands.
+      const float way = line.align == Align::RIGHT ? -3.0f : 3.0f;
+      const float end = line.x + way * line.size;
+      CAPTURE(line.text);
+      CHECK(isFree({
+          .left = std::min(line.x, end),
+          .top = line.y,
+          .right = std::max(line.x, end),
+          .bottom = line.y + 2.0f * line.size,
+      }));
+    }
+  };
+  check(false);
+  shown.race.FlyBy();
+  shown.race.Hold({}, 60);
+  check(true);
+}
+
+TEST_CASE("the pause, the results and the menu stay in the middle") {
+  Shown shown(ace::tests::StraightCourse(), {.retries = 3});
+  shown.race.FlyBy();
+  shown.race.Hold({}, 60);
+  shown.race.Hold({Control::BACK}, 2);
+  REQUIRE(shown.race.Screen().CurrentPhase() == Phase::PAUSE);
+  for (const float move : Moves(shown.Now(), shown.Now({}, Wide()))) {
+    CHECK(move == 0.0f);
+  }
+  Shown finished(ace::tests::StraightCourse());
+  finished.race.DriveToTheEnd();
+  finished.race.Through(ResultStep::GOAL);
+  REQUIRE(finished.race.Screen().CurrentResultStep() == ResultStep::FIGURES);
+  for (const float move : Moves(finished.Now(), finished.Now({}, Wide()))) {
+    CHECK(move == 0.0f);
+  }
 }
 
 TEST_CASE("Practice shows no machines, and a replay a label for the power") {
@@ -394,46 +583,91 @@ TEST_CASE("a course without a replay says so, only in Replay") {
   CHECK(!Has(menu.Now(), Text::MENU_NO_REPLAY));
 }
 
-TEST_CASE("the settings show what is set, and when a start is needed") {
+TEST_CASE("the settings show what is set") {
   SaveData save;
   save.options.music = false;
   save.options.graphics = 3;
+  save.options.widePicture = false;
   Menu menu(save);
-  menu.Press(Control::BUTTON);
-  for (int i = 0; i < static_cast<int>(Choice::SETTINGS); ++i) {
-    menu.Press(Control::RIGHT);
-  }
-  menu.Press(Control::BUTTON);
+  menu.OpenSettings();
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  CHECK(now.lines.size() == 10);
+  // The title, the cursor and seven rows.
+  CHECK(now.lines.size() == 16);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_GRAPHICS_OBJECTS_LIGHT));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
-  const auto cursor = [&] {
-    return LineOf(menu.Now(), Texts().Get(Text::OPTION_CURSOR))
-        .value_or(TextLine{})
-        .y;
-  };
   const auto rowOf = [&](const std::string& label) {
     return LineOf(menu.Now(), label).value_or(TextLine{}).y;
   };
-  CHECK(cursor() == rowOf(Texts().Get(Text::OPTION_SOUND)));
-  menu.Press(Control::DOWN);
-  menu.Press(Control::DOWN);
-  CHECK(cursor() == rowOf(Texts().Get(Text::OPTION_SCREEN)));
+  const auto valueOf = [&](const std::string& label) {
+    const Overlay overlay = menu.Now();
+    const auto value =
+        std::ranges::find_if(overlay.lines, [&](const TextLine& line) {
+          return line.y == rowOf(label) && line.align == Align::RIGHT;
+        });
+    return value == overlay.lines.end() ? "" : value->text;
+  };
+  const std::string cursor = Texts().Get(Text::OPTION_CURSOR);
+  float last = 0.0f;
+  for (const std::string& label : {
+           Texts().Get(Text::OPTION_SOUND),
+           Texts().Get(Text::OPTION_GRAPHICS),
+           Texts().Get(Text::OPTION_SCREEN),
+           std::string("Display"),
+           std::string("Start Maximized"),
+           std::string("Picture"),
+           std::string("Vibration"),
+       }) {
+    CAPTURE(label);
+    CHECK(rowOf(cursor) == rowOf(label));
+    CHECK(rowOf(label) > last);
+    last = rowOf(label);
+    menu.Press(Control::DOWN);
+  }
+  // On the board, which ends at 425.
+  CHECK(last + 24.0f < 420.0f);
+
+  const std::string off = Texts().Get(Text::OPTION_OFF);
+  CHECK(valueOf("Display") == "WINDOW");
+  CHECK(valueOf("Start Maximized") == off);
+  CHECK(valueOf("Picture") == "4:3");
+  CHECK(valueOf("Vibration") == "ON");
+  menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
-  now = menu.Now();
-  CHECK(Has(now, Text::OPTION_SCREEN_800));
-  CHECK(Has(now, Text::OPTION_RESTART));
-  // The last row, ours, still above the word on the restart.
-  CHECK(LineOf(now, "ON").has_value());
-  menu.Press(Control::DOWN);
-  CHECK(cursor() == rowOf("Vibration"));
-  CHECK(cursor() < rowOf(Texts().Get(Text::OPTION_RESTART)));
+  CHECK(valueOf("Vibration") == off);
+  menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
-  CHECK(!LineOf(menu.Now(), "ON").has_value());
-  CHECK(Has(menu.Now(), Text::OPTION_OFF));
+  CHECK(valueOf("Picture") == "WIDE");
+  menu.Press(Control::UP);
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("Start Maximized") == "ON");
+  menu.Press(Control::UP);
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("Display") == "FULLSCREEN");
+  CHECK(menu.Now().lines.size() == 14);
+}
+
+TEST_CASE("the resolution is the one the window has") {
+  const std::string label = Texts().Get(Text::OPTION_SCREEN);
+  const auto shown = [&](const ace::game::Options& options) {
+    SaveData save;
+    save.options = options;
+    Menu menu(save);
+    menu.OpenSettings();
+    const Overlay now = menu.Now();
+    const auto place = std::ranges::find(now.lines, label, &TextLine::text);
+    REQUIRE(place != now.lines.end());
+    return std::next(place)->text;
+  };
+  // In the original's words, and as wide as a wide picture.
+  CHECK(shown({.chosenScreenSize = 2, .widePicture = false}) ==
+        Texts().Get(Text::OPTION_SCREEN_800));
+  CHECK(shown({.chosenScreenSize = 2}) == "1067x600");
+  // Maximized, or pulled to another size.
+  constexpr ace::game::WindowSize OWN{.width = 2560, .height = 1040};
+  CHECK(shown({.ownSize = OWN}) == "2560x1040");
+  CHECK(shown({.widePicture = false, .ownSize = OWN}) == "2560x1040");
 }
 
 TEST_CASE("the course demo shows its credits, its name and where it is") {
@@ -466,6 +700,29 @@ TEST_CASE("the course demo shows its credits, its name and where it is") {
   // 230 of the screen's clock each, and 350 for the name.
   CHECK(std::abs(credits - 4 * 139) <= 4);
   CHECK(std::abs(names - 212) <= 1);
+}
+
+TEST_CASE("the course demo's name and course go to a wide picture's sides") {
+  const Course course = ace::tests::WideRing();
+  CourseDemoScreen demo(course);
+  Controls controls;
+  const auto now = [&](const PictureFrame& frame) {
+    return ace::app::DemoOverlay(demo, {}, Texts(), 1.0f, frame);
+  };
+  std::vector<std::vector<float>> seen;
+  while (!demo.Advance(course, controls)) {
+    const std::vector<float> moves = Moves(now({}), now(Wide()));
+    if (std::ranges::find(seen, moves) == seen.end()) {
+      seen.push_back(moves);
+    }
+  }
+  // The credits and the name over the flight stay where they are.
+  for (const std::vector<float>& moves : seen) {
+    const bool isDrive = moves == std::vector{-100.0f, 100.0f};
+    CHECK((isDrive || std::ranges::count(moves, 0.0f) ==
+                          static_cast<std::ptrdiff_t>(moves.size())));
+  }
+  CHECK(std::ranges::count(seen, std::vector{-100.0f, 100.0f}) == 1);
 }
 
 TEST_CASE("the closing shows its cards, which fade, and the stage's rank") {

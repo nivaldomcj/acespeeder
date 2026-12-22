@@ -1,5 +1,5 @@
 #include "MadeTexts.hpp"
-#include "app/ScreenPictures.hpp"
+#include "app/PictureFrame.hpp"
 #include "app/StartMessage.hpp"
 #include "assets/Picture.hpp"
 #include "render/Renderer.hpp"
@@ -12,8 +12,10 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <utility>
 
+using ace::app::PictureFrame;
 using ace::app::StartMessage;
 using ace::assets::GameText;
 using ace::assets::Text;
@@ -40,8 +42,8 @@ namespace {
   }
 
   // As many pixels across a unit as down it.
-  ace::render::PixelScale Even(float scale) {
-    return {.across = scale, .down = scale};
+  PictureFrame Even(float scale) {
+    return {.scale = {.across = scale, .down = scale}};
   }
 
   bool IsWhole(float pixels) {
@@ -122,23 +124,24 @@ TEST_CASE("the start message's dots come one by one while it is shown") {
         9);
 }
 
-TEST_CASE("the start message is sharp where the picture isn't quite 4:3") {
+TEST_CASE("the start message is sharp whatever the window's shape") {
   const ace::tests::TestGpu gpu;
   StartMessage message(gpu.Get(), Words());
   ace::render::PictureRenderer renderer(gpu.Get());
   // At 1001 pixels high the picture is 1335 wide, a little more than 4:3
   // of its height; at 1001 wide, 751 high, a little less.
-  for (const auto [width, height] : {
-           std::pair{1280U, 960U},
-           {1400U, 1001U},
-           {1001U, 1400U},
+  for (const auto [isWide, width, height] : {
+           std::tuple{false, 1280U, 960U},
+           {false, 1400U, 1001U},
+           {false, 1001U, 1400U},
+           {true, 1920U, 1080U},
+           {true, 1367U, 771U},
+           {true, 2622U, 1206U},
        }) {
-    CAPTURE(width, height);
-    const ace::render::Area area =
-        ace::render::AreaOf(ace::app::ScreenPictures::ASPECT, width, height);
-    const ace::render::PixelScale scale = ace::render::PixelScaleOf(area);
+    CAPTURE(isWide, width, height);
+    const PictureFrame frame = ace::app::FrameIn(isWide, width, height, {}, {});
     const ace::assets::Picture picture = renderer.Draw(
-        message.Draw(scale, StartMessage::SHOWN_FOR), width, height);
+        message.Draw(frame, StartMessage::SHOWN_FOR), width, height);
     // Every pixel all green or none: a letter's pixel on two of the
     // screen's would leave some partly green.
     std::size_t lit = 0;
@@ -152,6 +155,25 @@ TEST_CASE("the start message is sharp where the picture isn't quite 4:3") {
     CHECK(lit > 0);
     CHECK(blurred == 0);
   }
+}
+
+TEST_CASE("the start message stands in the corner of a wide picture") {
+  const ace::tests::TestGpu gpu;
+  StartMessage message(gpu.Get(), Words());
+  const auto left = [&](const PictureFrame& frame) {
+    return message.Draw(frame, 0).flats.front().to.left;
+  };
+  const float usual = left(Even(1.0f));
+  constexpr ace::platform::WindowShape SCREEN{.width = 960, .height = 540};
+  CHECK(left(ace::app::FrameIn(true, 960, 480, SCREEN, {})) == Approx(usual));
+  // Beside a phone's camera, which hides 40 of its points.
+  constexpr ace::platform::WindowShape PHONE{
+      .width = 960,
+      .height = 480,
+      .left = 62,
+  };
+  CHECK(left(ace::app::FrameIn(true, 960, 480, PHONE, {})) ==
+        Approx(usual + 40.0f));
 }
 
 TEST_CASE("the start message draws nothing in a window with no height") {

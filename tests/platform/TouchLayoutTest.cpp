@@ -1,6 +1,7 @@
 #include "platform/TouchLayout.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators_all.hpp>
 
 #include <algorithm>
 #include <array>
@@ -74,32 +75,35 @@ namespace {
 }  // namespace
 
 TEST_CASE("the touch buttons fit every screen, under the thumbs") {
-  for (const Screen& screen : SCREENS) {
-    CAPTURE(screen.name);
-    const WindowShape& window = screen.window;
-    const TouchLayout layout = LayOutButtons(window, ASPECT);
-    const std::array buttons{
-        layout.steerLeft,  layout.steerRight,  layout.push,
-        layout.cornerLeft, layout.cornerRight,
-    };
-    for (std::size_t i = 0; i < buttons.size(); ++i) {
-      CAPTURE(i);
-      const ButtonPlace& button = buttons.at(i);
-      // Apple's smallest for a finger.
-      CHECK(button.size >= 44.0f);
-      CHECK(button.left >= std::max(window.left - 22.0f, 20.0f));
-      CHECK(button.left + button.size <=
-            window.width - std::max(window.right - 22.0f, 20.0f));
-      CHECK(button.top >= window.top);
-      CHECK(button.top + button.size <= window.height - window.bottom);
-      for (std::size_t j = 0; j < i; ++j) {
-        CHECK(!Overlap(button, buttons.at(j)));
-      }
+  const Screen& screen = GENERATE(from_range(SCREENS));
+  // The original's picture, and one as wide as the screen.
+  const bool isWide = GENERATE(false, true);
+  CAPTURE(screen.name, isWide);
+  const WindowShape& window = screen.window;
+  const float aspect =
+      isWide ? std::max(window.width / window.height, ASPECT) : ASPECT;
+  const TouchLayout layout = LayOutButtons(window, aspect);
+  const std::array buttons{
+      layout.steerLeft,  layout.steerRight,  layout.push,
+      layout.cornerLeft, layout.cornerRight,
+  };
+  for (std::size_t i = 0; i < buttons.size(); ++i) {
+    CAPTURE(i);
+    const ButtonPlace& button = buttons.at(i);
+    // Apple's smallest for a finger.
+    CHECK(button.size >= 44.0f);
+    CHECK(button.left >= std::max(window.left - 22.0f, 20.0f));
+    CHECK(button.left + button.size <=
+          window.width - std::max(window.right - 22.0f, 20.0f));
+    CHECK(button.top >= window.top);
+    CHECK(button.top + button.size <= window.height - window.bottom);
+    for (std::size_t j = 0; j < i; ++j) {
+      CHECK(!Overlap(button, buttons.at(j)));
     }
-    // The left thumb's are on the left half, the right one's on the right.
-    CHECK(layout.steerRight.left + layout.steerRight.size <= window.width / 2);
-    CHECK(layout.push.left >= window.width / 2);
   }
+  // The left thumb's are on the left half, the right one's on the right.
+  CHECK(layout.steerRight.left + layout.steerRight.size <= window.width / 2);
+  CHECK(layout.push.left >= window.width / 2);
 }
 
 TEST_CASE("in an upright window the thumbs' buttons stand below the picture") {

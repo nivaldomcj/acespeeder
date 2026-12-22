@@ -122,7 +122,7 @@ namespace ace::app {
 
     // Goes by from the right to the left, far too large, and comes back to
     // its place.
-    Place Congratulation(float progress) {
+    Place Congratulation(float progress, float margin) {
       constexpr float Y = 140.0f;
       if (progress >= 1.0f) {
         return {.y = Y, .brightness = Going(progress)};
@@ -131,14 +131,14 @@ namespace ace::app {
           std::cos(std::max(progress - 0.25f, 0.0f) * 2.0933333f);
       const float near = 1.0f - std::max(progress - 0.2f, 0.0f) * 1.25f;
       return {
-          .x = MIDDLE + std::cos(progress * 3.14f) * near * 1760.0f,
+          .x = MIDDLE + std::cos(progress * 3.14f) * near * (1760.0f + margin),
           .y = Y + std::min(2.0f - 2.0f * progress, 1.0f) * 100.0f,
           .wide = WIDE + size * 1200.0f,
           .high = HIGH + size * 200.0f,
       };
     }
 
-    Place PlaceOf(Word word, float progress) {
+    Place PlaceOf(Word word, float progress, float margin) {
       switch (word) {
         case Word::START:
           return Start(progress);
@@ -151,7 +151,7 @@ namespace ace::app {
         case Word::GAME_OVER:
           return GameOver(progress);
         case Word::CONGRATULATION:
-          return Congratulation(progress);
+          return Congratulation(progress, margin);
       }
     }
 
@@ -160,7 +160,7 @@ namespace ace::app {
 
   }  // namespace
 
-  SheetPart BigWord(const game::RaceScreen::Message& message) {
+  SheetPart BigWord(const game::RaceScreen::Message& message, float margin) {
     // Two by four words in a square picture; the last one takes two places.
     constexpr float WIDTH = 128.0f;
     constexpr float HEIGHT = 64.0f;
@@ -170,7 +170,7 @@ namespace ace::app {
     const float top = static_cast<float>(row) * HEIGHT;
     const float places = message.word == Word::CONGRATULATION ? 2.0f : 1.0f;
     const Place place =
-        PlaceOf(message.word, std::clamp(message.progress, 0.0f, 2.0f));
+        PlaceOf(message.word, std::clamp(message.progress, 0.0f, 2.0f), margin);
     return {
         .sheet = Sheet::WORDS,
         .from =

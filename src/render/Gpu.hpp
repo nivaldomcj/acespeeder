@@ -48,15 +48,26 @@ namespace ace::render {
     std::uint32_t height = 0;
   };
 
+  // In pixels.
+  struct PictureSize {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+  };
+
   // A window the graphics processor draws into. The Gpu must outlive it.
   class GpuWindow {
   public:
-    // The size is the window's when it is not in fullscreen.
+    // The size is the window's when it is not in fullscreen or maximized,
+    // which flags can have it start as.
     GpuWindow(const Gpu& gpu, const char* title, int width, int height,
-              bool isFullscreen = false);
+              SDL_WindowFlags flags = 0);
 
     [[nodiscard]] SDL_Window* Handle() const;
     [[nodiscard]] SDL_GPUTextureFormat ColorFormat() const;
+
+    // How large the next picture will be: as the one waited for, or else as
+    // the window.
+    [[nodiscard]] PictureSize NextPictureSize() const;
 
     // Waits until the screen can take another picture. Throws RenderError.
     void WaitForPicture();

@@ -217,6 +217,20 @@ TEST_CASE("another screen size is taken up at the next start") {
   CHECK(game.Saved().options.screenSize == 2);
 }
 
+TEST_CASE("the game knows how its window is now") {
+  Game game(1);
+  const int before = game.SaveCount();
+  constexpr ace::game::WindowSize SIZE{.width = 2560, .height = 1040};
+  game.NoteWindow(true, SIZE);
+  CHECK(game.Saved().options.fullscreen);
+  CHECK(game.Saved().options.ownSize == SIZE);
+  game.NoteWindow(false, std::nullopt);
+  CHECK(!game.Saved().options.fullscreen);
+  CHECK(!game.Saved().options.ownSize);
+  // Whoever runs the game keeps that by itself.
+  CHECK(game.SaveCount() == before);
+}
+
 TEST_CASE("a race waits for its course") {
   Game game(1);
   const auto run = [&](int ticks, const ControlSet& held) {

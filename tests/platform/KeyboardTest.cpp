@@ -45,6 +45,14 @@ TEST_CASE("a phone's way back is a key like Backspace") {
   CHECK(keyboard.TakeControls() == ControlSet{Control::BACK});
 }
 
+TEST_CASE("Esc goes back like Backspace") {
+  Keyboard keyboard;
+  Press(keyboard, SDL_SCANCODE_ESCAPE);
+  CHECK(keyboard.TakeControls() == ControlSet{Control::BACK});
+  LetGo(keyboard, SDL_SCANCODE_ESCAPE);
+  CHECK(keyboard.TakeControls() == ControlSet{});
+}
+
 TEST_CASE("a key tapped between two ticks counts for one") {
   Keyboard keyboard;
   Press(keyboard, SDL_SCANCODE_RETURN);

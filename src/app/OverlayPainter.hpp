@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/Overlay.hpp"
+#include "app/PictureFrame.hpp"
 #include "render/Font.hpp"
 #include "render/Gpu.hpp"
 #include "render/Renderer.hpp"
@@ -21,10 +22,11 @@ namespace ace::app {
     OverlayPainter(const render::Gpu& gpu,
                    const std::filesystem::path& textures, render::Font font);
 
-    // So many of the real screen's pixels make one unit (render::TextWriter).
-    void SetScale(render::PixelScale scale);
-
-    void Add(std::vector<render::FlatItem>& flats, const Overlay& overlay);
+    // frame: how the picture lies in the window. As with
+    // render::TextWriter::SetScale, what was added at another scale must not
+    // be drawn any more.
+    void Add(std::vector<render::FlatItem>& flats, const Overlay& overlay,
+             const PictureFrame& frame);
 
   private:
     // By Sheet.

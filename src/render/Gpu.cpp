@@ -106,11 +106,10 @@ namespace ace::render {
   }
 
   GpuWindow::GpuWindow(const Gpu& gpu, const char* title, int width, int height,
-                       bool isFullscreen)
+                       SDL_WindowFlags flags)
       : window(SDL_CreateWindow(
             title, width, height,
-            SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
-                (isFullscreen ? SDL_WINDOW_FULLSCREEN : 0))),
+            SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | flags)),
         claim(nullptr, Release{gpu.Device()}) {
     if (!window) {
       throw RenderError("SDL_CreateWindow");
@@ -128,6 +127,19 @@ namespace ace::render {
   SDL_GPUTextureFormat GpuWindow::ColorFormat() const {
     return SDL_GetGPUSwapchainTextureFormat(claim.get_deleter().device,
                                             window.get());
+  }
+
+  PictureSize GpuWindow::NextPictureSize() const {
+    if (next.target != nullptr) {
+      return {.width = next.width, .height = next.height};
+    }
+    int width = 0;
+    int height = 0;
+    SDL_GetWindowSizeInPixels(window.get(), &width, &height);
+    return {
+        .width = static_cast<std::uint32_t>(width),
+        .height = static_cast<std::uint32_t>(height),
+    };
   }
 
   void GpuWindow::WaitForPicture() {

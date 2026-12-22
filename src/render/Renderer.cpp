@@ -319,6 +319,15 @@ namespace ace::render {
     return height;
   }
 
+  namespace {
+
+    // How many units wide a picture of this shape is.
+    float UnitsAcross(float aspect) {
+      return SCREEN_HEIGHT * aspect;
+    }
+
+  }  // namespace
+
   Area AreaOf(std::optional<float> aspect, std::uint32_t width,
               std::uint32_t height) {
     Area area{.width = width, .height = height};
@@ -341,9 +350,9 @@ namespace ace::render {
     return area;
   }
 
-  PixelScale PixelScaleOf(const Area& area) {
+  PixelScale PixelScaleOf(const Area& area, float aspect) {
     return {
-        .across = static_cast<float>(area.width) / SCREEN_WIDTH,
+        .across = static_cast<float>(area.width) / UnitsAcross(aspect),
         .down = static_cast<float>(area.height) / SCREEN_HEIGHT,
     };
   }
@@ -602,20 +611,21 @@ namespace ace::render {
     };
     SDL_SetGPUViewport(pass, &viewport);
     SDL_SetGPUScissor(pass, &inside);
+    const float across = UnitsAcross(scene.aspect.value_or(SCREEN_ASPECT));
     if (!isWhole) {
       DrawFlat(
           {
-              .to = {.right = SCREEN_WIDTH, .bottom = SCREEN_HEIGHT},
+              .to = {.right = across, .bottom = SCREEN_HEIGHT},
               .tint = scene.background,
           },
-          SCREEN_WIDTH, SCREEN_HEIGHT, commands, pass);
+          across, SCREEN_HEIGHT, commands, pass);
     }
     const float aspect = viewport.w / viewport.h;
     for (const SceneItem& item : scene.items) {
       DrawItem(item, scene, aspect, commands, pass);
     }
     for (const FlatItem& item : scene.flats) {
-      DrawFlat(item, SCREEN_WIDTH, SCREEN_HEIGHT, commands, pass);
+      DrawFlat(item, across, SCREEN_HEIGHT, commands, pass);
     }
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, aspect, commands, pass);

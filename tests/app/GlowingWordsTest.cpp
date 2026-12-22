@@ -1,6 +1,7 @@
 #include "app/GlowingWords.hpp"
 #include "game/OriginalCars.hpp"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
@@ -12,6 +13,7 @@ using ace::app::SheetPart;
 using ace::app::TitleName;
 using ace::render::Rectangle;
 using ace::tests::OriginalFile;
+using Catch::Approx;
 using Word = ace::game::RaceScreen::Word;
 
 namespace {
@@ -82,4 +84,17 @@ TEST_CASE("a machine's bar is as long as its value") {
             .left = 385.0f, .top = 340.0f, .right = 455.0f, .bottom = 356.0f});
   CHECK(bar.lean == 5.0f);
   CHECK(MachineBar(0, 1.0f).to.right == 485.0f);
+}
+
+TEST_CASE("the last word comes from outside, however wide the picture is") {
+  const auto at = [](float progress, float margin) {
+    return BigWord({.word = Word::CONGRATULATION, .progress = progress}, margin)
+        .to;
+  };
+  for (const float margin : {0.0f, 107.0f, 256.0f}) {
+    CAPTURE(margin);
+    // Just outside at first, and in its place in the end.
+    CHECK(at(0.0f, margin).left == Approx(640.0f + margin));
+    CHECK(at(1.0f, margin) == at(1.0f, 0.0f));
+  }
 }

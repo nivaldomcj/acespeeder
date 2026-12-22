@@ -23,7 +23,7 @@ namespace ace::tests {
     explicit Fingers(platform::Touches& touches,
                      const platform::WindowShape& window = PHONE)
         : touches(&touches), window(window) {
-      touches.SetWindow(window);
+      touches.SetWindow(window, PICTURE);
     }
 
     void Down(SDL_FingerID finger, float x, float y) {

@@ -1,9 +1,11 @@
 #include "app/GlowingWords.hpp"
 #include "app/Overlay.hpp"
+#include "app/WindowSize.hpp"
 #include "game/Ticks.hpp"
 
 #include <array>
 #include <cstddef>
+#include <format>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -24,7 +26,6 @@ namespace ace::app {
 
     constexpr float MIDDLE = render::SCREEN_WIDTH / 2.0f;
     constexpr Color BLUE{.red = 0.5f, .green = 0.5f, .blue = 1.0f};
-    constexpr Color RED{.red = 1.0f};
 
     // The texts of one kind follow each other.
     Text Following(Text first, int number) {
@@ -142,58 +143,109 @@ namespace ace::app {
       return TEXTS.at(static_cast<std::size_t>(options.graphics));
     }
 
+    std::string OnOrOff(bool isOn, const GameText& texts) {
+      // The original's other settings have no ON.
+      return isOn ? "ON" : texts.Get(Text::OPTION_OFF);
+    }
+
+    // The size picked, in the original's words where it is one of its own, or
+    // the one the window has now.
+    std::string SizeText(const game::Options& options, const GameText& texts) {
+      if (!options.ownSize && !options.widePicture) {
+        return texts.Get(
+            Following(Text::OPTION_SCREEN_320, options.chosenScreenSize));
+      }
+      const WindowSize size = options.ownSize.value_or(SizeOf(options));
+      return std::format("{}x{}", size.width, size.height);
+    }
+
+    struct RowTexts {
+      std::string label;
+      std::string value;
+    };
+
+    // The original's words for its rows, ours for the others.
+    RowTexts TextsOf(MenuScreen::SettingRow row, const game::Options& options,
+                     const GameText& texts) {
+      using SettingRow = MenuScreen::SettingRow;
+      switch (row) {
+        case SettingRow::SOUND:
+          return {
+              .label = texts.Get(Text::OPTION_SOUND),
+              .value = texts.Get(SoundText(options)),
+          };
+        case SettingRow::GRAPHICS:
+          return {
+              .label = texts.Get(Text::OPTION_GRAPHICS),
+              .value = texts.Get(GraphicsText(options)),
+          };
+        case SettingRow::SCREEN_SIZE:
+          return {
+              .label = texts.Get(Text::OPTION_SCREEN),
+              .value = SizeText(options, texts),
+          };
+        case SettingRow::DISPLAY:
+          return {
+              .label = "Display",
+              .value = options.fullscreen ? "FULLSCREEN" : "WINDOW",
+          };
+        case SettingRow::START_MAXIMIZED:
+          return {
+              .label = "Start Maximized",
+              .value = OnOrOff(options.startsMaximized, texts),
+          };
+        case SettingRow::PICTURE:
+          return {
+              .label = "Picture",
+              .value = options.widePicture ? "WIDE" : "4:3",
+          };
+        case SettingRow::VIBRATION:
+          return {
+              .label = "Vibration",
+              .value = OnOrOff(options.vibration, texts),
+          };
+      }
+    }
+
     void AddSettingsPage(Overlay& overlay, const MenuScreen& menu,
                          const game::Options& options, const GameText& texts) {
       // The board has come down by then.
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
       constexpr float TOP = 205.0f;
-      constexpr float ROW = 35.0f;
+      // Seven rows fit on the board.
+      constexpr float ROW = 29.0f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
       using SettingRow = MenuScreen::SettingRow;
-      const auto placeOf = [](SettingRow row) {
-        return TOP + static_cast<float>(row) * ROW;
-      };
       overlay.lines.push_back(
           Centered(texts.Get(Text::OPTION_TITLE), 140.0f, 14.0f));
-      overlay.lines.push_back({
-          .text = texts.Get(Text::OPTION_CURSOR),
-          .x = 120.0f,
-          .y = placeOf(menu.ChosenRow()),
-          .size = SIZE,
-      });
-      const auto add = [&](SettingRow row, std::string_view label,
-                           std::string_view value) {
-        const float y = placeOf(row);
+      float y = TOP;
+      for (const SettingRow row : menu.Rows(options)) {
+        if (row == menu.ChosenRow()) {
+          overlay.lines.push_back({
+              .text = texts.Get(Text::OPTION_CURSOR),
+              .x = 120.0f,
+              .y = y,
+              .size = SIZE,
+          });
+        }
+        const auto [label, value] = TextsOf(row, options, texts);
         overlay.lines.push_back({
-            .text = std::string(label),
+            .text = label,
             .x = 150.0f,
             .y = y,
             .size = SIZE,
         });
         overlay.lines.push_back({
-            .text = std::string(value),
+            .text = value,
             .x = 500.0f,
             .y = y,
             .size = SIZE,
             .align = Align::RIGHT,
         });
-      };
-      add(SettingRow::SOUND, texts.Get(Text::OPTION_SOUND),
-          texts.Get(SoundText(options)));
-      add(SettingRow::GRAPHICS, texts.Get(Text::OPTION_GRAPHICS),
-          texts.Get(GraphicsText(options)));
-      add(SettingRow::SCREEN_SIZE, texts.Get(Text::OPTION_SCREEN),
-          texts.Get(
-              Following(Text::OPTION_SCREEN_320, options.chosenScreenSize)));
-      // Our own words, but for its OFF.
-      add(SettingRow::VIBRATION, "Vibration",
-          options.vibration ? "ON" : texts.Get(Text::OPTION_OFF));
-      if (options.chosenScreenSize != options.screenSize) {
-        overlay.lines.push_back(
-            Centered(texts.Get(Text::OPTION_RESTART), 355.0f, 10.0f, RED));
+        y += ROW;
       }
     }
 
@@ -296,7 +348,7 @@ namespace ace::app {
 
   Overlay DemoOverlay(const game::CourseDemoScreen& demo,
                       const game::CourseNumber& number, const GameText& texts,
-                      float part) {
+                      float part, const PictureFrame& frame) {
     using Demo = game::CourseDemoScreen;
     // Where a credit stands, and the texts of its two lines.
     struct Place {
@@ -353,7 +405,7 @@ namespace ace::app {
     if (demo.ShownPart() == Demo::Part::DRIVE) {
       overlay.lines.push_back({
           .text = texts.Get(Text::GAME_NAME),
-          .x = 20.0f,
+          .x = 20.0f + frame.room.Left(10.0f, 50.0f),
           .y = 10.0f,
           .size = SIZE,
           .color = {.red = 1.0f, .green = 0.3f, .blue = 0.3f},
@@ -361,7 +413,7 @@ namespace ace::app {
       overlay.lines.push_back({
           .text =
               StageText(texts, Text::RACE_STAGE, number.stage, number.course),
-          .x = 610.0f,
+          .x = frame.room.Right(425.0f, 465.0f) - 30.0f,
           .y = 425.0f,
           .size = SIZE,
           .color = {.red = 0.3f, .green = 0.3f, .blue = 1.0f},

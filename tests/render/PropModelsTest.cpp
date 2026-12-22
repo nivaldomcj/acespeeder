@@ -5,6 +5,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <vector>
 
@@ -92,4 +94,42 @@ TEST_CASE("the doors are drawn while they are shown") {
   REQUIRE(items.size() == 2);
   CHECK(items.at(0).placement.position.y > 0.0f);
   CHECK(items.at(1).placement.position.y < 0.0f);
+}
+
+TEST_CASE("the doors of a wide picture go on to its sides") {
+  const TestGpu gpu;
+  const MadeData data({"doora.x", "doorb.x"});
+  ModelCache models(gpu.Get(), data.Path());
+  const Doors doors;
+  constexpr ace::math::Pose CAMERA{.position = {.x = 10.0f}};
+  // How far to the left and right of the camera the upper halves reach at
+  // their distance, each 120 units wide.
+  const auto reach = [&](float aspect) {
+    std::vector<SceneItem> items;
+    AddDoors(items, models, doors, 1.0f, CAMERA, aspect);
+    float left = 0.0f;
+    float right = 0.0f;
+    for (const SceneItem& item : items) {
+      const ace::math::Vector3& place = item.placement.position;
+      CHECK(place.z == items.front().placement.position.z);
+      if (item.mesh == items.front().mesh) {
+        left = std::min(left, place.x - CAMERA.position.x - 60.0f);
+        right = std::max(right, place.x - CAMERA.position.x + 60.0f);
+      }
+    }
+    return std::array{left, right, static_cast<float>(items.size())};
+  };
+  CHECK(reach(4.0f / 3.0f) == std::array{-60.0f, 60.0f, 2.0f});
+  // 63 units ahead, where their deepest parts are, a picture shows 47.25 up
+  // and as many times that to the side as it is wider than high.
+  constexpr std::array REACHES{
+      std::array{16.0f / 9.0f, 180.0f}, std::array{2.4f, 180.0f},
+      std::array{32.0f / 9.0f, 180.0f}, std::array{6.25f, 300.0f},
+      std::array{20.0f, 1020.0f},
+  };
+  for (const auto& [aspect, far] : REACHES) {
+    CHECK(far >= 47.25f * aspect);
+    // As many more on each side of both halves, without a gap.
+    CHECK(reach(aspect) == std::array{-far, far, far / 60.0f * 2.0f});
+  }
 }

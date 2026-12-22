@@ -159,22 +159,41 @@ namespace ace::render {
   }
 
   void AddDoors(std::vector<SceneItem>& items, ModelCache& models,
-                const game::Doors& doors, float part,
-                const math::Pose& camera) {
+                const game::Doors& doors, float part, const math::Pose& camera,
+                float aspect) {
     if (!doors.AreShown()) {
       return;
     }
+    // Half as wide as a door, whose model goes from -1 to 1.
+    constexpr float WIDE = 60.0f;
     const std::array<math::Pose, 2> halves = doors.At(part, camera);
-    const auto add = [&](const char* file, const math::Pose& half) {
-      models.Get(file).AddTo(items,
-                             {
-                                 .position = half.position,
-                                 .orientation = half.orientation,
-                                 .scale = {.x = 60.0f, .y = 60.0f, .z = 100.0f},
-                             });
+    const math::Vector3 beside = (2.0f * WIDE) * camera.orientation.right;
+    const auto add = [&](float side) {
+      const auto addHalf = [&](const char* file, const math::Pose& half) {
+        models.Get(file).AddTo(
+            items, {
+                       .position = half.position + side * beside,
+                       .orientation = half.orientation,
+                       .scale = {.x = WIDE, .y = 60.0f, .z = 100.0f},
+                   });
+      };
+      addHalf("doora.x", halves.front());
+      addHalf("doorb.x", halves.back());
     };
-    add("doora.x", halves.front());
-    add("doorb.x", halves.back());
+    add(0.0f);
+    if (aspect <= SCREEN_ASPECT) {
+      return;
+    }
+    // As many as it takes to cover the deepest parts of the outermost, this
+    // far from the camera.
+    constexpr float DEEPEST = 63.0f;
+    const float reach = DEEPEST * Camera{}.halfHeight * aspect;
+    const auto count =
+        static_cast<int>(std::ceil((reach - WIDE) / (2.0f * WIDE)));
+    for (int side = 1; side <= count; ++side) {
+      add(static_cast<float>(-side));
+      add(static_cast<float>(side));
+    }
   }
 
 }  // namespace ace::render

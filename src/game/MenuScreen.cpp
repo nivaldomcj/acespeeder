@@ -5,6 +5,7 @@
 #include "math/Orientation.hpp"
 #include "math/Trigonometry.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <cstddef>
 
@@ -404,12 +405,18 @@ namespace ace::game {
 
   std::optional<MenuScreen::Event> MenuScreen::RunSettings(
       ShownPage& shown, const Controls& controls, Options& options) {
-    constexpr int ROWS = static_cast<int>(SettingRow::COUNT);
+    if (row == SettingRow::START_MAXIMIZED && options.fullscreen) {
+      // Its row has just gone.
+      row = SettingRow::DISPLAY;
+    }
     if (IsLocked()) {
       return std::nullopt;
     }
-    const auto moveRow = [this](int step) {
-      row = static_cast<SettingRow>(Around(static_cast<int>(row), step, ROWS));
+    const auto moveRow = [&](int step) {
+      const std::vector<SettingRow> rows = Rows(options);
+      const auto place = std::ranges::find(rows, row) - rows.begin();
+      row = rows.at(static_cast<std::size_t>(Around(
+          static_cast<int>(place), step, static_cast<int>(rows.size()))));
     };
     if (controls.IsPressed(Control::RIGHT)) {
       sound = Sound::CURSOR;
@@ -452,18 +459,31 @@ namespace ace::game {
             Around(options.graphics, step, Options::GRAPHICS_LEVELS);
         break;
       case SettingRow::SCREEN_SIZE:
-        options.chosenScreenSize =
-            Around(options.chosenScreenSize, step, Options::SCREEN_SIZES);
+        if (options.fullscreen || options.ownSize) {
+          // Back to a window of the size picked last.
+          options.fullscreen = false;
+          options.ownSize.reset();
+        } else {
+          options.chosenScreenSize =
+              Around(options.chosenScreenSize, step, Options::SCREEN_SIZES);
+        }
+        break;
+      case SettingRow::DISPLAY:
+        options.fullscreen = !options.fullscreen;
+        break;
+      case SettingRow::START_MAXIMIZED:
+        options.startsMaximized = !options.startsMaximized;
+        break;
+      case SettingRow::PICTURE:
+        options.widePicture = !options.widePicture;
         break;
       case SettingRow::VIBRATION:
         options.vibration = !options.vibration;
         break;
-      case SettingRow::COUNT:
-        break;
     }
   }
 
-  MenuScreen::MenuScreen(const RaceSetup& picked, int stages)
+  MenuScreen::MenuScreen(const RaceSetup& picked, int stages, bool hasWindow)
       : choices{
             static_cast<int>(ChoiceOf(picked.mode)),
             picked.machine,
@@ -471,7 +491,8 @@ namespace ace::game {
             picked.course.course,
         },
         picked(picked),
-        stages(stages) {
+        stages(stages),
+        hasWindow(hasWindow) {
     assert(picked.machine >= 0 && picked.machine < MACHINES);
     assert(picked.course.stage >= 0 && picked.course.stage < stages);
     assert(picked.course.course >= 0 &&
@@ -607,6 +628,21 @@ namespace ace::game {
       setup.mode = RaceMode::REPLAY;
     }
     return setup;
+  }
+
+  std::vector<MenuScreen::SettingRow> MenuScreen::Rows(
+      const Options& options) const {
+    std::vector<SettingRow> rows{SettingRow::SOUND, SettingRow::GRAPHICS};
+    if (hasWindow) {
+      rows.push_back(SettingRow::SCREEN_SIZE);
+      rows.push_back(SettingRow::DISPLAY);
+      if (!options.fullscreen) {
+        rows.push_back(SettingRow::START_MAXIMIZED);
+      }
+    }
+    rows.push_back(SettingRow::PICTURE);
+    rows.push_back(SettingRow::VIBRATION);
+    return rows;
   }
 
   MenuScreen::SettingRow MenuScreen::ChosenRow() const {

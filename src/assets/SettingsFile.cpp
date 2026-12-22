@@ -106,40 +106,92 @@ namespace ace::assets {
       return static_cast<game::RaceMode>(*place);
     }
 
-    // Takes one line's value; a damaged one gives the first.
-    void Take(std::string_view section, std::string_view name,
-              std::string_view value, Settings& settings) {
-      const Settings first;
-      game::Options& options = settings.options;
-      game::RaceSetup& race = settings.lastRace;
-      if (section == "sound" && name == "music") {
-        options.music = ReadOnOrOff(value).value_or(first.options.music);
-      } else if (section == "sound" && name == "effects") {
-        options.soundEffects =
-            ReadOnOrOff(value).value_or(first.options.soundEffects);
-      } else if (section == "screen" && name == "graphics") {
+    // A window's width and height with an x between them.
+    std::optional<game::WindowSize> ReadWindowSize(std::string_view value) {
+      // More than any screen has.
+      constexpr int LARGEST = 32'768;
+      const std::size_t middle = value.find('x');
+      if (middle == std::string_view::npos) {
+        return std::nullopt;
+      }
+      const std::optional<int> width =
+          Within(value.substr(0, middle), 1, LARGEST);
+      const std::optional<int> height =
+          Within(value.substr(middle + 1), 1, LARGEST);
+      if (!width || !height) {
+        return std::nullopt;
+      }
+      return game::WindowSize{.width = *width, .height = *height};
+    }
+
+    // One line; without a space at its end when there is no value.
+    std::string Line(std::string_view name, std::string_view value) {
+      return std::format("{} ={}{}\n", name, value.empty() ? "" : " ", value);
+    }
+
+    // The window's size: the picked one, or empty with one of its own, which
+    // has a line like the one picked last, for the way back to it.
+    std::string SizeLines(const game::Options& options) {
+      const std::string_view picked =
+          SIZES.at(static_cast<std::size_t>(options.chosenScreenSize));
+      const std::optional<game::WindowSize>& own = options.ownSize;
+      return Line("size", own ? "" : picked) +
+             Line("window",
+                  own ? std::format("{}x{}", own->width, own->height) : "") +
+             Line("picked", own ? picked : "");
+    }
+
+    // Each takes one line's value; a damaged one gives the first.
+    void TakeSound(std::string_view name, std::string_view value,
+                   game::Options& options) {
+      const game::Options first;
+      if (name == "music") {
+        options.music = ReadOnOrOff(value).value_or(first.music);
+      } else if (name == "effects") {
+        options.soundEffects = ReadOnOrOff(value).value_or(first.soundEffects);
+      }
+    }
+
+    // The places in SIZES that the lines name.
+    struct SizesRead {
+      std::optional<int> size;
+      std::optional<int> picked;
+    };
+
+    void TakeScreen(std::string_view name, std::string_view value,
+                    game::Options& options, SizesRead& sizes) {
+      const game::Options first;
+      if (name == "graphics") {
         options.graphics = Within(value, 0, game::Options::GRAPHICS_LEVELS - 1)
-                               .value_or(first.options.graphics);
-      } else if (section == "screen" && name == "size") {
-        options.chosenScreenSize =
-            PlaceIn(SIZES, value).value_or(first.options.chosenScreenSize);
-        options.screenSize = options.chosenScreenSize;
-      } else if (section == "screen" && name == "fullscreen") {
-        settings.isFullscreen = ReadOnOrOff(value).value_or(first.isFullscreen);
-      } else if (section == "controls" && name == "vibration") {
-        options.vibration =
-            ReadOnOrOff(value).value_or(first.options.vibration);
-      } else if (section == "menu" && name == "mode") {
-        race.mode = ReadMode(value).value_or(first.lastRace.mode);
-      } else if (section == "menu" && name == "machine") {
-        race.machine =
-            FromOne(value, game::MACHINES).value_or(first.lastRace.machine);
-      } else if (section == "menu" && name == "stage") {
-        race.course.stage =
-            ReadStage(value).value_or(first.lastRace.course.stage);
-      } else if (section == "menu" && name == "course") {
+                               .value_or(first.graphics);
+      } else if (name == "wide") {
+        options.widePicture = ReadOnOrOff(value).value_or(first.widePicture);
+      } else if (name == "size") {
+        sizes.size = PlaceIn(SIZES, value);
+      } else if (name == "window") {
+        options.ownSize = ReadWindowSize(value);
+      } else if (name == "picked") {
+        sizes.picked = PlaceIn(SIZES, value);
+      } else if (name == "fullscreen") {
+        options.fullscreen = ReadOnOrOff(value).value_or(first.fullscreen);
+      } else if (name == "maximized") {
+        options.startsMaximized =
+            ReadOnOrOff(value).value_or(first.startsMaximized);
+      }
+    }
+
+    void TakeMenu(std::string_view name, std::string_view value,
+                  game::RaceSetup& race) {
+      const game::RaceSetup first = Settings{}.lastRace;
+      if (name == "mode") {
+        race.mode = ReadMode(value).value_or(first.mode);
+      } else if (name == "machine") {
+        race.machine = FromOne(value, game::MACHINES).value_or(first.machine);
+      } else if (name == "stage") {
+        race.course.stage = ReadStage(value).value_or(first.course.stage);
+      } else if (name == "course") {
         race.course.course = FromOne(value, game::COURSES_PER_STAGE)
-                                 .value_or(first.lastRace.course.course);
+                                 .value_or(first.course.course);
       }
     }
 
@@ -149,6 +201,8 @@ namespace ace::assets {
     Settings settings;
     TextLines lines(text, "settings.ini");
     std::string section;
+    SizesRead sizes;
+    game::Options& options = settings.options;
     while (lines.Next()) {
       const std::string_view line = lines.Line();
       if (line.starts_with('[') && line.ends_with(']')) {
@@ -159,9 +213,25 @@ namespace ace::assets {
       if (equals == std::string_view::npos) {
         continue;
       }
-      Take(section, Lower(Trim(line.substr(0, equals))),
-           Lower(Trim(line.substr(equals + 1))), settings);
+      const std::string name = Lower(Trim(line.substr(0, equals)));
+      const std::string value = Lower(Trim(line.substr(equals + 1)));
+      if (section == "sound") {
+        TakeSound(name, value, options);
+      } else if (section == "screen") {
+        TakeScreen(name, value, options, sizes);
+      } else if (section == "controls" && name == "vibration") {
+        options.vibration =
+            ReadOnOrOff(value).value_or(game::Options{}.vibration);
+      } else if (section == "menu") {
+        TakeMenu(name, value, settings.lastRace);
+      }
     }
+    if (sizes.size) {
+      options.ownSize.reset();
+    }
+    options.chosenScreenSize =
+        sizes.size.value_or(sizes.picked.value_or(options.chosenScreenSize));
+    options.screenSize = options.chosenScreenSize;
     game::CourseNumber& course = settings.lastRace.course;
     if (course.course >= game::CoursesIn(course.stage)) {
       course.course = Settings{}.lastRace.course.course;
@@ -175,13 +245,14 @@ namespace ace::assets {
     return std::format(
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
-        "[screen]\ngraphics = {}\nsize = {}\nfullscreen = {}\n\n"
+        "[screen]\ngraphics = {}\nwide = {}\n{}fullscreen = {}\n"
+        "maximized = {}\n\n"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
-        options.graphics,
-        SIZES.at(static_cast<std::size_t>(options.chosenScreenSize)),
-        OnOrOffText(settings.isFullscreen), OnOrOffText(options.vibration),
+        options.graphics, OnOrOffText(options.widePicture), SizeLines(options),
+        OnOrOffText(options.fullscreen), OnOrOffText(options.startsMaximized),
+        OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

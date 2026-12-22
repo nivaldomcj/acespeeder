@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace ace::game {
 
@@ -22,6 +23,14 @@ namespace ace::game {
     bool operator==(const CourseRecord&) const = default;
   };
 
+  // How large a window is inside its frame.
+  struct WindowSize {
+    int width = 0;
+    int height = 0;
+
+    bool operator==(const WindowSize&) const = default;
+  };
+
   // The options, which the menu's settings change.
   struct Options {
     // How many values graphics and each screen size can take.
@@ -35,13 +44,22 @@ namespace ace::game {
     bool soundEffects = true;
     // Saved, but nothing reads it.
     int unused = 1;
-    // 0 for 320 x 240, 1 for 640 x 480, 2 for 800 x 600: the size in use,
-    // and the one chosen for the next start.
+    // 0 for 320 x 240, 1 for 640 x 480, 2 for 800 x 600: the size at the
+    // start, and the one picked last, which the window has at once.
     int screenSize = 1;
     int chosenScreenSize = 1;
-    // Whether a gamepad or a phone vibrates in a race. Ours: only
-    // settings.ini keeps it.
+    // The rest is ours, and only settings.ini keeps it. Whether a gamepad or
+    // a phone vibrates in a race.
     bool vibration = true;
+    // Whether the picture is as wide as the window and not the original's
+    // 4:3.
+    bool widePicture = true;
+    bool fullscreen = false;
+    // Out of fullscreen.
+    bool startsMaximized = false;
+    // The window's size now when it isn't the one picked: in fullscreen,
+    // maximized, or as the player has pulled it.
+    std::optional<WindowSize> ownSize;
 
     bool operator==(const Options&) const = default;
   };

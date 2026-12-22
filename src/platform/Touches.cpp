@@ -26,14 +26,14 @@ namespace ace::platform {
 
   }  // namespace
 
-  Touches::Touches(float aspect, bool isFirst)
-      : aspect(aspect), isInUse(isFirst) {}
+  Touches::Touches(bool isFirst) : isInUse(isFirst) {}
 
-  void Touches::SetWindow(const WindowShape& newShape) {
-    if (newShape == shape) {
+  void Touches::SetWindow(const WindowShape& newShape, float newAspect) {
+    if (newShape == shape && newAspect == aspect) {
       return;
     }
     shape = newShape;
+    aspect = newAspect;
     layout = LayOutButtons(shape, aspect);
     // The fingers are somewhere else now.
     SpendAll();

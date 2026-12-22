@@ -38,10 +38,11 @@ namespace ace::game {
     // seed: for the random numbers; the same seed and controls give the
     // same game. replays: the courses that have one; save: what earlier
     // runs left; picked: the race picked last in an earlier run; stages: how
-    // many there are, the original's or, with the remix, all.
+    // many there are, the original's or, with the remix, all; hasWindow:
+    // whether the player can set one, as not on a phone.
     explicit Game(std::uint64_t seed, const CourseSet& replays = {},
                   const SaveData& save = {}, const RaceSetup& picked = {},
-                  int stages = STAGES);
+                  int stages = STAGES, bool hasWindow = true);
 
     // Runs one tick. Nothing happens while the game needs a replay or a
     // course.
@@ -77,6 +78,12 @@ namespace ace::game {
 
     [[nodiscard]] const SaveData& Saved() const;
     [[nodiscard]] const CourseSet& Replays() const;
+
+    // How the window is now, for the settings page: ownSize as in Options.
+    // Whoever runs the game keeps that itself, and makes the window another
+    // one when the player changes these options.
+    void NoteWindow(bool isFullscreen,
+                    const std::optional<WindowSize>& ownSize);
 
     // How many times the game has changed what it saves: whoever runs it
     // writes the save and the settings when this goes up. The original
@@ -127,6 +134,7 @@ namespace ace::game {
     void PlayTune(int number);
 
     int stages = STAGES;
+    bool hasWindow = true;
     Screen screen;
     Controls controls;
     RaceSetup setup;

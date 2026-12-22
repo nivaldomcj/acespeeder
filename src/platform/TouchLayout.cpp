@@ -13,10 +13,8 @@ namespace ace::platform {
     constexpr float SMALLEST_PUSH = 92.0f;
     constexpr float LARGEST_PUSH = 124.0f;
     constexpr float CORNER = 44.0f;
-    // The safe area keeps clear of more than the round corners need.
-    constexpr float SPARE = 22.0f;
-    const float left = std::max(window.left - SPARE, EDGE);
-    const float right = std::max(window.right - SPARE, EDGE);
+    const float left = std::max(window.left - SPARE_EDGE, EDGE);
+    const float right = std::max(window.right - SPARE_EDGE, EDGE);
     const float top = std::max(window.top, EDGE);
     const float bottom = std::max(window.bottom, EDGE);
 

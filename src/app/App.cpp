@@ -1,7 +1,6 @@
 #include "app/App.hpp"
 
 #include "app/InputUse.hpp"
-#include "app/WindowSize.hpp"
 #include "assets/CourseFile.hpp"
 #include "assets/DataError.hpp"
 #include "assets/Files.hpp"
@@ -22,6 +21,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace ace::app {
 
@@ -52,30 +52,6 @@ namespace ace::app {
       // The window opens on the main screen: drawn by what drives it.
       return render::Gpu(platform::PrefersLowPower(
           platform::GpuChoiceFor(SDL_GetPrimaryDisplay())));
-    }
-
-    render::GpuWindow OpenWindow(const render::Gpu& gpu,
-                                 const game::Options& options,
-                                 bool isFullscreen) {
-      // The original's three screen sizes.
-      constexpr std::array SIZES{
-          WindowSize{.width = 320, .height = 240},
-          WindowSize{.width = 640, .height = 480},
-          WindowSize{.width = 800, .height = 600},
-      };
-      const WindowSize size =
-          SIZES.at(static_cast<std::size_t>(options.screenSize));
-      // Windows counts in the screen's pixels, which can be small.
-      const SDL_DisplayID display = SDL_GetPrimaryDisplay();
-      SDL_Rect room{};
-      SDL_GetDisplayUsableBounds(display, &room);
-      const float scale = WindowScale(SDL_GetDisplayContentScale(display), size,
-                                      {.width = room.w, .height = room.h});
-      const auto scaled = [scale](int length) {
-        return static_cast<int>(static_cast<float>(length) * scale);
-      };
-      return {gpu, "AceSpeeder!", scaled(size.width), scaled(size.height),
-              isFullscreen || platform::IS_PHONE};
     }
 
     // Alt and Enter, or F11. A Mac's own keys and the window's green button
@@ -141,27 +117,14 @@ namespace ace::app {
       }
     }
 
-    // How many of the window's pixels make one of the original's.
-    render::PixelScale PixelsPerUnit(const render::GpuWindow& window) {
-      int width = 0;
-      int height = 0;
-      if (!SDL_GetWindowSizeInPixels(window.Handle(), &width, &height)) {
-        return {};
-      }
-      return render::PixelScaleOf(render::AreaOf(
-          ScreenPictures::ASPECT, static_cast<std::uint32_t>(width),
-          static_cast<std::uint32_t>(height)));
-    }
-
     // The window in points, which are as large on every screen, with what the
-    // screen's edges may hide. scale: how many of its pixels make a point.
-    platform::WindowShape ShapeOf(const render::GpuWindow& window,
-                                  float scale) {
+    // screen's edges may hide.
+    platform::WindowShape ShapeOf(SDL_Window* window) {
       int width = 0;
       int height = 0;
-      SDL_GetWindowSize(window.Handle(), &width, &height);
+      SDL_GetWindowSize(window, &width, &height);
       SDL_Rect safe{.w = width, .h = height};
-      SDL_GetWindowSafeArea(window.Handle(), &safe);
+      SDL_GetWindowSafeArea(window, &safe);
 #ifdef SDL_PLATFORM_IOS
       // An iPad puts its own buttons for the window in the corner, and
       // doesn't count them.
@@ -169,8 +132,8 @@ namespace ace::app {
 #else
       constexpr int WINDOW_BUTTONS = 0;
 #endif
-      const float unit =
-          SDL_GetWindowPixelDensity(window.Handle()) / std::max(scale, 0.1f);
+      const float unit = SDL_GetWindowPixelDensity(window) /
+                         std::max(SDL_GetWindowDisplayScale(window), 0.1f);
       const int top =
           SDL_IsTablet() ? std::max(safe.y, WINDOW_BUTTONS) : safe.y;
       return {
@@ -204,28 +167,32 @@ namespace ace::app {
         game(MakeSeed(), replays.Find(),
              assets::WithSettings(LoadPlayersSave(saveFiles), settingsAtStart),
              settingsAtStart.value_or(assets::Settings{}).lastRace,
-             data.HasRemix() ? game::ALL_STAGES : game::STAGES),
-        isFullscreen(settingsAtStart.value_or(assets::Settings{}).isFullscreen),
+             data.HasRemix() ? game::ALL_STAGES : game::STAGES,
+             !platform::IS_PHONE),
+        keptSettings(settingsAtStart),
         gpu(StartVideo()),
-        window(OpenWindow(gpu, game.Saved().options, isFullscreen)),
-        renderer(gpu, window.ColorFormat()),
+        window(gpu, game.Saved().options),
+        renderer(gpu, window.Get().ColorFormat()),
         startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
-        touches(ScreenPictures::ASPECT, platform::IS_PHONE) {
+        touches(platform::IS_PHONE) {
     SDL_Log("GPU driver: %s, on %s", SDL_GetGPUDeviceDriver(gpu.Device()),
             SDL_GetStringProperty(SDL_GetGPUDeviceProperties(gpu.Device()),
                                   SDL_PROP_GPU_DEVICE_NAME_STRING, "?"));
     platform::ShowIcon(window.Handle());
-    if (isFullscreen) {
-      SDL_HideCursor();
+  }
+
+  App::~App() {
+    // What the player did just before, also in a page not left yet.
+    KeepWindow(window.TakeChangeNow());
+    if (keptSettings && SettingsNow() != *keptSettings) {
+      KeepSettings();
     }
   }
 
   SDL_AppResult App::HandleEvent(const SDL_Event& event) {
     if (IsFullscreenKey(event)) {
-      const bool wasFullscreen =
-          (SDL_GetWindowFlags(window.Handle()) & SDL_WINDOW_FULLSCREEN) != 0;
-      SDL_SetWindowFullscreen(window.Handle(), !wasFullscreen);
+      window.ToggleFullscreen();
       return SDL_APP_CONTINUE;
     }
     if (platform::IS_PHONE && event.type == SDL_EVENT_KEY_DOWN &&
@@ -238,15 +205,10 @@ namespace ace::app {
     keyboard.HandleEvent(event);
     gamepads.HandleEvent(event);
     touches.HandleEvent(event);
+    window.HandleEvent(event);
     switch (event.type) {
       case SDL_EVENT_QUIT:
         return SDL_APP_SUCCESS;
-      case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
-        KeepWindowMode(true);
-        break;
-      case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-        KeepWindowMode(false);
-        break;
       case SDL_EVENT_WILL_ENTER_BACKGROUND:
         inBackground = true;
         SetQuiet(true);
@@ -299,8 +261,7 @@ namespace ace::app {
     SetQuiet(false);
     sound->SetEffectsHeard(HasFocus());
     KeepAwake();
-    const float scale = SDL_GetWindowDisplayScale(window.Handle());
-    touches.SetWindow(ShapeOf(window, scale));
+    touches.SetWindow(ShapeOf(window.Handle()), Frame().aspect);
     const std::uint64_t now = SDL_GetTicksNS();
     const std::chrono::nanoseconds frameTime{
         static_cast<std::int64_t>(now - lastFrameNs)};
@@ -310,6 +271,8 @@ namespace ace::app {
         [this](const game::CourseNumber& number) { return LoadCourse(number); },
         [this](const game::CourseNumber& number) { return LoadReplay(number); },
         [this] { ShowTick(); });
+    window.Follow(game.Saved().options);
+    KeepWindow(window.TakeChange());
     KeepReplay();
     KeepSave();
     // As the original's set-up of every race, the dressing restarts the
@@ -321,9 +284,9 @@ namespace ace::app {
     if (std::holds_alternative<game::ExitScreen>(game.CurrentScreen())) {
       return SDL_APP_SUCCESS;
     }
-    render::Scene scene =
-        pictures->Draw(game, runner.Fraction(), PixelsPerUnit(window));
-    touchButtons.AddTo(scene, touches, scale);
+    render::Scene scene = pictures->Draw(game, runner.Fraction(), Frame());
+    touchButtons.AddTo(scene, touches,
+                       SDL_GetWindowDisplayScale(window.Handle()));
     Draw(scene);
     return SDL_APP_CONTINUE;
   }
@@ -371,7 +334,7 @@ namespace ace::app {
       // its time counts from the picture after, so that a slow load skips
       // none of its dots.
       if (startMessage) {
-        Draw(startMessage->Draw(PixelsPerUnit(window), 0));
+        Draw(startMessage->Draw(Frame(), 0));
       }
       pictures = std::make_unique<ScreenPictures>(gpu, data.Path(), texts,
                                                   render::LoadTekturFont());
@@ -382,12 +345,18 @@ namespace ace::app {
     const std::uint64_t started = startedNs.value_or(now);
     startedNs = started;
     if (startMessage) {
-      Draw(startMessage->Draw(PixelsPerUnit(window), now - started));
+      Draw(startMessage->Draw(Frame(), now - started));
     }
     if (now - started >= StartMessage::SHOWN_FOR) {
       startMessage.reset();
       RestartClock();
     }
+  }
+
+  PictureFrame App::Frame() const {
+    const render::PictureSize size = window.Get().NextPictureSize();
+    return FrameIn(game.Saved().options.widePicture, size.width, size.height,
+                   ShapeOf(window.Handle()), touches.ShownButtons());
   }
 
   bool App::IsHidden() const {
@@ -396,18 +365,12 @@ namespace ace::app {
     return (SDL_GetWindowFlags(window.Handle()) & HIDDEN) != 0;
   }
 
-  void App::KeepWindowMode(bool newFullscreen) {
-    if constexpr (platform::IS_PHONE) {
-      // There is nothing to choose.
+  void App::KeepWindow(const std::optional<WindowControl::Change>& change) {
+    if (!change) {
       return;
     }
-    if (newFullscreen) {
-      SDL_HideCursor();
-    } else {
-      SDL_ShowCursor();
-    }
-    if (newFullscreen != isFullscreen) {
-      isFullscreen = newFullscreen;
+    game.NoteWindow(change->isFullscreen, change->ownSize);
+    if (SettingsNow() != keptSettings) {
       KeepSettings();
     }
   }
@@ -463,16 +426,21 @@ namespace ace::app {
         });
   }
 
+  assets::Settings App::SettingsNow() const {
+    return {
+        .options = window.ToKeep(game.Saved().options),
+        .lastRace = game.Picked(),
+    };
+  }
+
   bool App::KeepSettings() {
     if (!settingsFile) {
       return false;
     }
     try {
-      assets::StoreSettings(*settingsFile, {
-                                               .options = game.Saved().options,
-                                               .isFullscreen = isFullscreen,
-                                               .lastRace = game.Picked(),
-                                           });
+      const assets::Settings settings = SettingsNow();
+      assets::StoreSettings(*settingsFile, settings);
+      keptSettings = settings;
       return true;
     } catch (const assets::DataError& error) {
       // The game goes on; the next change tries again.
@@ -514,7 +482,7 @@ namespace ace::app {
 
   void App::Draw(const render::Scene& scene) {
     try {
-      renderer.DrawTo(window, scene);
+      renderer.DrawTo(window.Get(), scene);
     } catch (const render::RenderError& error) {
       // One picture less; the next one may do.
       SDL_Log("%s", error.what());

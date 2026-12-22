@@ -15,6 +15,10 @@ namespace ace::platform {
     bool operator==(const WindowShape&) const = default;
   };
 
+  // The safe area keeps clear of more than the round corners need: so many
+  // points of it can be used.
+  constexpr float SPARE_EDGE = 22.0f;
+
   // Where a button stands in a window.
   struct ButtonPlace {
     float left = 0.0f;
@@ -24,9 +28,9 @@ namespace ace::platform {
     bool operator==(const ButtonPlace&) const = default;
   };
 
-  // Where the touch buttons stand: low, under the thumbs. On a phone they
-  // are beside the game's picture, where it leaves the screen black; on a
-  // screen of the picture's own shape they lie over it.
+  // Where the touch buttons stand: low, under the thumbs. They lie over the
+  // game's picture, or beside a 4:3 one on a phone, where it leaves the
+  // screen black.
   struct TouchLayout {
     ButtonPlace steerLeft;
     ButtonPlace steerRight;

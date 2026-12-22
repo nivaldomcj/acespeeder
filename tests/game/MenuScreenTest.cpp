@@ -29,6 +29,7 @@ using Choice = ace::game::MenuScreen::Choice;
 using Event = ace::game::MenuScreen::Event;
 using Page = ace::game::MenuScreen::Page;
 using ace::game::Sound;
+using Row = ace::game::MenuScreen::SettingRow;
 
 namespace {
 
@@ -90,6 +91,10 @@ namespace {
       return menu.CurrentPage();
     }
     [[nodiscard]] const Options& Settings() const {
+      return save.options;
+    }
+    // As whoever runs the game does when the window is another.
+    [[nodiscard]] Options& Change() {
       return save.options;
     }
     [[nodiscard]] bool CanGoOn() const {
@@ -492,27 +497,99 @@ TEST_CASE("the settings are changed, and kept when the page is left") {
   open.Press(Control::RIGHT);
   open.Press(Control::RIGHT);
   CHECK(open.Settings().chosenScreenSize == 0);
-  // It counts from the next start on.
-  CHECK(open.Settings().screenSize == 1);
-
-  // Ours: the original has no such row.
-  open.Press(Control::DOWN);
-  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::VIBRATION);
-  CHECK(open.Settings().vibration);
-  open.Press(Control::RIGHT);
-  CHECK(!open.Settings().vibration);
-  open.Press(Control::LEFT);
-  CHECK(open.Settings().vibration);
-  open.Press(Control::LEFT);
-  CHECK(!open.Settings().vibration);
-  open.Press(Control::DOWN);
-  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SOUND);
-  open.Press(Control::UP);
-  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::VIBRATION);
 
   CHECK(open.Press(leave) == Event::SETTINGS_KEPT);
   CHECK(open.CurrentPage() == Page::MODES);
-  CHECK(open.Menu().ChosenRow() == MenuScreen::SettingRow::SOUND);
+  CHECK(open.Menu().ChosenRow() == Row::SOUND);
+}
+
+TEST_CASE("our own rows come after the original's, and go around") {
+  OpenMenu open;
+  open.OpenMode(Choice::SETTINGS);
+  open.Press(Control::UP);
+  CHECK(open.Menu().ChosenRow() == Row::VIBRATION);
+  open.Press(Control::DOWN);
+  CHECK(open.Menu().ChosenRow() == Row::SOUND);
+  open.Press(Control::DOWN);
+  open.Press(Control::DOWN);
+  REQUIRE(open.Menu().ChosenRow() == Row::SCREEN_SIZE);
+
+  // Each is on or off, whichever way it is changed.
+  const auto check = [&open](Row row, bool Options::* setting, bool first) {
+    open.Press(Control::DOWN);
+    REQUIRE(open.Menu().ChosenRow() == row);
+    CHECK(open.Settings().*setting == first);
+    open.Press(Control::RIGHT);
+    CHECK(open.Settings().*setting == !first);
+    open.Press(Control::RIGHT);
+    CHECK(open.Settings().*setting == first);
+    open.Press(Control::LEFT);
+    CHECK(open.Settings().*setting == !first);
+    open.Press(Control::LEFT);
+    CHECK(open.Settings().*setting == first);
+  };
+  check(Row::DISPLAY, &Options::fullscreen, false);
+  check(Row::START_MAXIMIZED, &Options::startsMaximized, false);
+  check(Row::PICTURE, &Options::widePicture, true);
+  check(Row::VIBRATION, &Options::vibration, true);
+}
+
+TEST_CASE("only a window has a row on how it starts") {
+  SaveData save;
+  save.options.fullscreen = true;
+  OpenMenu open({}, save);
+  open.OpenMode(Choice::SETTINGS);
+  CHECK(open.Menu().Rows(save.options) ==
+        std::vector{Row::SOUND, Row::GRAPHICS, Row::SCREEN_SIZE, Row::DISPLAY,
+                    Row::PICTURE, Row::VIBRATION});
+  for (int i = 0; i < 4; ++i) {
+    open.Press(Control::DOWN);
+  }
+  CHECK(open.Menu().ChosenRow() == Row::PICTURE);
+  open.Press(Control::UP);
+  // Back in a window, it is there again.
+  open.Press(Control::RIGHT);
+  CHECK(!open.Settings().fullscreen);
+  open.Press(Control::DOWN);
+  CHECK(open.Menu().ChosenRow() == Row::START_MAXIMIZED);
+}
+
+TEST_CASE("the row chosen can go when the window turns fullscreen") {
+  OpenMenu open;
+  open.OpenMode(Choice::SETTINGS);
+  for (int i = 0; i < 4; ++i) {
+    open.Press(Control::DOWN);
+  }
+  REQUIRE(open.Menu().ChosenRow() == Row::START_MAXIMIZED);
+  open.Change().fullscreen = true;
+  open.Tick();
+  CHECK(open.Menu().ChosenRow() == Row::DISPLAY);
+}
+
+TEST_CASE("a phone has no window to set") {
+  const Options options;
+  CHECK(MenuScreen({}, ace::game::STAGES, false).Rows(options) ==
+        std::vector{Row::SOUND, Row::GRAPHICS, Row::PICTURE, Row::VIBRATION});
+}
+
+TEST_CASE("from any other size the window goes back to the one picked last") {
+  const Control key = GENERATE(Control::LEFT, Control::RIGHT);
+  const bool isFullscreen = GENERATE(false, true);
+  SaveData save;
+  save.options.chosenScreenSize = 2;
+  save.options.fullscreen = isFullscreen;
+  save.options.ownSize = {.width = 2560, .height = 1040};
+  OpenMenu open({}, save);
+  open.OpenMode(Choice::SETTINGS);
+  open.Press(Control::DOWN);
+  open.Press(Control::DOWN);
+  open.Press(key);
+  CHECK(open.Settings().chosenScreenSize == 2);
+  CHECK(!open.Settings().ownSize);
+  CHECK(!open.Settings().fullscreen);
+  // And then from one to the next.
+  open.Press(key);
+  CHECK(open.Settings().chosenScreenSize == (key == Control::RIGHT ? 0 : 1));
 }
 
 TEST_CASE("the last of the modes closes the menu for good") {

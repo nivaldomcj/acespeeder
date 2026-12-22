@@ -110,10 +110,11 @@ namespace ace::render {
   // units wide and high whatever the real one is.
   constexpr float SCREEN_WIDTH = 640.0f;
   constexpr float SCREEN_HEIGHT = 480.0f;
+  constexpr float SCREEN_ASPECT = SCREEN_WIDTH / SCREEN_HEIGHT;
 
   // How many of the real screen's pixels make one of those units, across
   // and down. The two differ a little where the picture's area, in whole
-  // pixels, isn't quite 4:3.
+  // pixels, isn't quite of the picture's shape.
   struct PixelScale {
     float across = 1.0f;
     float down = 1.0f;
@@ -157,8 +158,9 @@ namespace ace::render {
     std::vector<FlatItem> flats;
     std::vector<SceneItem> front;
     // How many times wider than high the picture is. It is as large as it
-    // can be and in the middle, with black around it. None: it fills what
-    // it is drawn into.
+    // can be and in the middle, with black around it, and has the more units
+    // across the wider it is, counted from its left edge. None: it fills
+    // what it is drawn into, and has the original's.
     std::optional<float> aspect;
     // Over all of that and the black, in pixels of what it is drawn into.
     std::vector<FlatItem> top;

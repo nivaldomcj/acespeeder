@@ -387,11 +387,30 @@ TEST_CASE("a unit is as many pixels across as the area is wide") {
   using ace::render::PixelScale;
   using ace::render::PixelScaleOf;
   constexpr float SHAPE = 4.0f / 3.0f;
-  CHECK(PixelScaleOf(AreaOf(SHAPE, 1920, 1080)) ==
+  CHECK(PixelScaleOf(AreaOf(SHAPE, 1920, 1080), SHAPE) ==
         PixelScale{.across = 2.25f, .down = 2.25f});
   // 1001 pixels high: 1335 wide, a little more than 4:3 of the height.
-  CHECK(PixelScaleOf(AreaOf(SHAPE, 1400, 1001)) ==
+  CHECK(PixelScaleOf(AreaOf(SHAPE, 1400, 1001), SHAPE) ==
         PixelScale{.across = 1335.0f / 640.0f, .down = 1001.0f / 480.0f});
+  // A wider picture has more units, not larger ones.
+  CHECK(PixelScaleOf(AreaOf(2.0f, 1920, 960), 2.0f) ==
+        PixelScale{.across = 2.0f, .down = 2.0f});
+}
+
+TEST_CASE("flat pictures are placed from a wide picture's own left edge") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  // 960 units wide.
+  Scene scene{.aspect = 2.0f};
+  scene.flats.push_back({
+      .to = {.left = 240.0f, .right = 480.0f, .bottom = 480.0f},
+      .tint = ORANGE,
+  });
+  const Picture picture = renderer.Draw(scene, SIZE * 2, SIZE);
+  CHECK(Near(PixelAt(picture, 30, 32), {}));
+  CHECK(Near(PixelAt(picture, 33, 32), ORANGE));
+  CHECK(Near(PixelAt(picture, 62, 32), ORANGE));
+  CHECK(Near(PixelAt(picture, 65, 32), {}));
 }
 
 TEST_CASE("flat pictures lie over the scene, and more can stand before them") {

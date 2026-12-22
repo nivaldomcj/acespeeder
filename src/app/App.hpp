@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/PictureFrame.hpp"
+#include "app/PlayersWindow.hpp"
 #include "app/ScreenPictures.hpp"
 #include "app/StartMessage.hpp"
 #include "app/TouchButtons.hpp"
@@ -40,6 +42,11 @@ namespace ace::app {
     // Opens the game's data, the window and the GPU device. Throws, with a
     // reason the player can read, when it can't.
     App();
+    ~App();
+    App(const App&) = delete;
+    App& operator=(const App&) = delete;
+    App(App&&) = delete;
+    App& operator=(App&&) = delete;
 
     SDL_AppResult HandleEvent(const SDL_Event& event);
 
@@ -51,10 +58,12 @@ namespace ace::app {
     // Shows the start message, loads everything behind it and, when it has
     // been there long enough, goes on to the game.
     void ShowStart();
+    // How the game's picture lies in the window now.
+    [[nodiscard]] PictureFrame Frame() const;
     // Whether the window can't be seen at all.
     [[nodiscard]] bool IsHidden() const;
-    // Into fullscreen or out of it, as the window has just gone.
-    void KeepWindowMode(bool newFullscreen);
+    // Tells the game what has become of the window, and keeps that.
+    void KeepWindow(const std::optional<WindowControl::Change>& change);
     // Reads a course the game needs and readies its pictures.
     game::Course LoadCourse(const game::CourseNumber& number);
     // Reads a replay the game needs, or says in the log why it can't.
@@ -79,6 +88,7 @@ namespace ace::app {
     void RestartClock();
     // Writes the save and the settings when the game has changed them.
     void KeepSave();
+    [[nodiscard]] assets::Settings SettingsNow() const;
     // Writes the settings as they are now. Whether settings.ini has them.
     bool KeepSettings();
     // Writes the race the player has just chosen to keep.
@@ -98,11 +108,12 @@ namespace ace::app {
     // options and the last race.
     std::optional<assets::Settings> settingsAtStart;
     game::Game game;
-    bool isFullscreen = false;
+    // What settings.ini has.
+    std::optional<assets::Settings> keptSettings;
 
     // Destroyed in reverse order.
     render::Gpu gpu;
-    render::GpuWindow window;
+    PlayersWindow window;
     render::Renderer renderer;
     // None once the game has started, and when the message came.
     std::optional<StartMessage> startMessage;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/PictureFrame.hpp"
 #include "assets/GameText.hpp"
 #include "game/ClosingScreen.hpp"
 #include "game/Course.hpp"
@@ -68,20 +69,23 @@ namespace ace::app {
                         int stage, std::optional<int> course = std::nullopt);
 
   // Each shows its screen part of the way (0 to 1) from the last tick but one
-  // to the last.
+  // to the last. What the original has at its picture's sides goes along to
+  // those of the frame's room; everything else stays in the middle.
 
   // record: the course's best times, as they were before this race.
   Overlay RaceOverlay(const game::RaceScreen& race, const game::Course& course,
                       const game::RaceSetup& setup,
                       const game::CourseRecord& record,
-                      const assets::GameText& texts, float part);
+                      const assets::GameText& texts, float part,
+                      const PictureFrame& frame = {});
   Overlay MenuOverlay(const game::MenuScreen& menu,
                       const game::CourseSet& replays,
                       const game::SaveData& save, const assets::GameText& texts,
                       float part);
   Overlay DemoOverlay(const game::CourseDemoScreen& demo,
                       const game::CourseNumber& number,
-                      const assets::GameText& texts, float part);
+                      const assets::GameText& texts, float part,
+                      const PictureFrame& frame = {});
   Overlay ClosingOverlay(const game::ClosingScreen& closing,
                          const assets::GameText& texts);
 

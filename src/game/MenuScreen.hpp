@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace ace::game {
 
@@ -57,8 +58,12 @@ namespace ace::game {
       SOUND,
       GRAPHICS,
       SCREEN_SIZE,
+      // Fullscreen, or a window.
+      DISPLAY,
+      START_MAXIMIZED,
+      // Wide, or the original's 4:3.
+      PICTURE,
       VIBRATION,
-      COUNT,
     };
 
     enum class Event : std::uint8_t {
@@ -77,8 +82,10 @@ namespace ace::game {
     // mode is chosen, its machine, stage and course; Racing starts on the
     // stage's first course. Nothing picked yet: Racing, the first machine
     // and course 1-1, as the original's menu always opens. stages: how many
-    // there are; the picked one is one of them.
-    explicit MenuScreen(const RaceSetup& picked = {}, int stages = STAGES);
+    // there are; the picked one is one of them. hasWindow: whether the player
+    // can set one, as not on a phone.
+    explicit MenuScreen(const RaceSetup& picked = {}, int stages = STAGES,
+                        bool hasWindow = true);
 
     [[nodiscard]] static Choice ChoiceOf(RaceMode mode);
 
@@ -106,6 +113,9 @@ namespace ace::game {
     [[nodiscard]] Choice Chosen() const;
     // What is chosen on the machines' page and the next two.
     [[nodiscard]] RaceSetup Setup() const;
+    // The settings page's rows, from the top: some are there only for a
+    // window.
+    [[nodiscard]] std::vector<SettingRow> Rows(const Options& options) const;
     [[nodiscard]] SettingRow ChosenRow() const;
     // The sound the last tick started.
     [[nodiscard]] std::optional<Sound> SoundStarted() const;
@@ -178,6 +188,7 @@ namespace ace::game {
     // The race picked last, on which the pages start.
     RaceSetup picked;
     int stages = STAGES;
+    bool hasWindow = true;
     SettingRow row = SettingRow::SOUND;
     // Which way the open page's carousel turns: 1, -1 or 0.
     int turn = 0;

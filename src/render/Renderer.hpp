@@ -53,7 +53,7 @@ namespace ace::render {
               std::uint32_t height);
 
   // The pixels of a unit where flat pictures go into that area.
-  PixelScale PixelScaleOf(const Area& area);
+  PixelScale PixelScaleOf(const Area& area, float aspect);
 
   // Draws scenes, into a window or into a picture in memory.
   class Renderer {

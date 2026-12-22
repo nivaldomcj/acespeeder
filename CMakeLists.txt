@@ -216,11 +216,15 @@ set(appSources
   src/app/InputUse.cpp
   src/app/Main.cpp
   src/app/OverlayPainter.cpp
+  src/app/PictureFrame.cpp
+  src/app/PlayersWindow.cpp
   src/app/RaceOverlay.cpp
+  src/app/Room.cpp
   src/app/ScreenOverlays.cpp
   src/app/ScreenPictures.cpp
   src/app/StartMessage.cpp
   src/app/TouchButtons.cpp
+  src/app/WindowControl.cpp
   src/app/WindowSize.cpp
 )
 if(ANDROID)
@@ -414,9 +418,12 @@ if(ACE_TESTS)
       tests/app/GlowingWordsTest.cpp
       tests/app/InputUseTest.cpp
       tests/app/OverlayTest.cpp
+      tests/app/PictureFrameTest.cpp
+      tests/app/RoomTest.cpp
       tests/app/ScreenPicturesTest.cpp
       tests/app/StartMessageTest.cpp
       tests/app/TouchButtonsTest.cpp
+      tests/app/WindowControlTest.cpp
       tests/app/WindowSizeTest.cpp
       tests/assets/CourseFileTest.cpp
       tests/assets/DataFolderTest.cpp
@@ -465,11 +472,14 @@ if(ACE_TESTS)
       src/app/GlowingWords.cpp
       src/app/InputUse.cpp
       src/app/OverlayPainter.cpp
+      src/app/PictureFrame.cpp
       src/app/RaceOverlay.cpp
+      src/app/Room.cpp
       src/app/ScreenOverlays.cpp
       src/app/ScreenPictures.cpp
       src/app/StartMessage.cpp
       src/app/TouchButtons.cpp
+      src/app/WindowControl.cpp
       src/app/WindowSize.cpp
       src/viewer/Options.cpp
     )

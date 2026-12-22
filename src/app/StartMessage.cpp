@@ -1,6 +1,5 @@
 #include "app/StartMessage.hpp"
 
-#include "app/ScreenPictures.hpp"
 #include "render/VgaFont.hpp"
 
 #include <algorithm>
@@ -30,7 +29,7 @@ namespace ace::app {
         first(texts.Get(assets::Text::START_LOADING)),
         second(WithoutDots(texts.Get(assets::Text::START_WAIT))) {}
 
-  render::Scene StartMessage::Draw(render::PixelScale scale,
+  render::Scene StartMessage::Draw(const PictureFrame& frame,
                                    std::uint64_t shown) {
     // Where the original's first line starts, in units.
     constexpr float LEFT = 16.0f;
@@ -38,7 +37,8 @@ namespace ace::app {
     // A row of text, in the font's own pixels.
     constexpr float ROW = 16.0f;
     constexpr render::Color GREEN{.green = 1.0f};
-    render::Scene scene{.aspect = ScreenPictures::ASPECT};
+    const render::PixelScale& scale = frame.scale;
+    render::Scene scene{.aspect = frame.aspect};
     // A window with no height shows nothing.
     if (scale.across <= 0.0f || scale.down <= 0.0f) {
       return scene;
@@ -47,11 +47,13 @@ namespace ace::app {
     // its letters stay sharp: one at 640 x 480, as on a VGA card.
     const float pixel = std::max(1.0f, std::round(scale.down));
     const float row = ROW * pixel / scale.down;
+    const float left =
+        LEFT + frame.margin + frame.room.Left(TOP, TOP + 2 * row);
     writer.SetScale(scale);
     const auto add = [&](const std::string& text, float y) {
       writer.Add(scene.flats, {
                                   .text = text,
-                                  .x = LEFT,
+                                  .x = left,
                                   .y = y,
                                   // Half the cell, which is one row.
                                   .size = row / 2.0f,

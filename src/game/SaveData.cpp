@@ -69,6 +69,12 @@ namespace ace::game {
     fingerprint.Add(options.screenSize);
     fingerprint.Add(options.chosenScreenSize);
     fingerprint.Add(options.vibration);
+    fingerprint.Add(options.widePicture);
+    fingerprint.Add(options.fullscreen);
+    fingerprint.Add(options.startsMaximized);
+    const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
+    fingerprint.Add(ownSize.width);
+    fingerprint.Add(ownSize.height);
   }
 
   Rank RankStage(int stage,

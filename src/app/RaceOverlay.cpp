@@ -46,12 +46,12 @@ namespace ace::app {
     }
 
     // Time, Pos or Lap: one under the other in their sheet.
-    SheetPart Label(int label, float y) {
+    SheetPart Label(int label, float x, float y) {
       constexpr float WIDTH = 60.0f;
       constexpr float HEIGHT = 20.0f;
       const float top = static_cast<float>(label) * HEIGHT;
       return At(Sheet::LABELS,
-                {.top = top, .right = WIDTH, .bottom = top + HEIGHT}, 20.0f, y);
+                {.top = top, .right = WIDTH, .bottom = top + HEIGHT}, x, y);
     }
 
     SheetPart MachinesWord(float x, float y) {
@@ -95,21 +95,32 @@ namespace ace::app {
       return static_cast<int>(race.ScreenTime()) % 20 < 10;
     }
 
+    // How far the display goes to the left or the right of its place in the
+    // original between these two heights.
+    float ToLeft(const Room& room, float top, float bottom) {
+      return room.Left(top, bottom);
+    }
+
+    float ToRight(const Room& room, float top, float bottom) {
+      return room.Right(top, bottom) - render::SCREEN_WIDTH;
+    }
+
     void AddTitle(Overlay& overlay, const game::RaceSetup& setup,
-                  const game::CourseRecord& record, const GameText& texts) {
-      constexpr float RIGHT = 590.0f;
+                  const game::CourseRecord& record, const GameText& texts,
+                  const Room& room) {
       constexpr float SIZE = 12.0f;
+      const float right = 590.0f + ToRight(room, 340.0f, 394.0f);
       overlay.lines.push_back({
           .text = StageText(texts, Text::RACE_STAGE, setup.course.stage,
                             setup.course.course),
-          .x = 50.0f,
+          .x = 50.0f + ToLeft(room, 50.0f, 150.0f),
           .y = 50.0f,
           .size = 50.0f,
       });
       overlay.lines.push_back({
           .text = TimeText(texts, record.raceTime, Text::RACE_BEST_TIME,
                            Text::RACE_BEST_TIME_ZERO),
-          .x = RIGHT,
+          .x = right,
           .y = 340.0f,
           .size = SIZE,
           .align = Align::RIGHT,
@@ -117,53 +128,56 @@ namespace ace::app {
       overlay.lines.push_back({
           .text = TimeText(texts, record.lap, Text::RACE_BEST_LAP,
                            Text::RACE_BEST_LAP_ZERO),
-          .x = RIGHT,
+          .x = right,
           .y = 370.0f,
           .size = SIZE,
           .align = Align::RIGHT,
       });
     }
 
-    void AddTimeLeft(Overlay& overlay, double seconds) {
+    // left: of the display, as in the two after it.
+    void AddTimeLeft(Overlay& overlay, double seconds, float left) {
       const auto digit = [seconds](double part) {
         return static_cast<int>(std::floor(seconds * part)) % 10;
       };
-      overlay.pictures.push_back(Label(0, 24.0f));
-      overlay.pictures.push_back(LargeDigit(digit(0.01), 20.0f, 40.0f));
-      overlay.pictures.push_back(LargeDigit(digit(0.1), 50.0f, 40.0f));
-      overlay.pictures.push_back(LargeDigit(digit(1.0), 80.0f, 40.0f));
-      overlay.pictures.push_back(SmallDigit(digit(10.0), 112.0f, 51.0f));
-      overlay.pictures.push_back(SmallDigit(digit(100.0), 132.0f, 51.0f));
+      overlay.pictures.push_back(Label(0, left, 24.0f));
+      overlay.pictures.push_back(LargeDigit(digit(0.01), left, 40.0f));
+      overlay.pictures.push_back(LargeDigit(digit(0.1), left + 30.0f, 40.0f));
+      overlay.pictures.push_back(LargeDigit(digit(1.0), left + 60.0f, 40.0f));
+      overlay.pictures.push_back(SmallDigit(digit(10.0), left + 92.0f, 51.0f));
+      overlay.pictures.push_back(
+          SmallDigit(digit(100.0), left + 112.0f, 51.0f));
     }
 
     // One of how many, under its label.
     void AddShare(Overlay& overlay, int label, int number, int count,
-                  float top) {
-      overlay.pictures.push_back(Label(label, top));
-      overlay.pictures.push_back(LargeDigit(number, 20.0f, top + 16.0f));
-      overlay.pictures.push_back(Stroke(45.0f, top + 27.0f));
-      overlay.pictures.push_back(SmallDigit(count, 60.0f, top + 27.0f));
+                  float left, float top) {
+      overlay.pictures.push_back(Label(label, left, top));
+      overlay.pictures.push_back(LargeDigit(number, left, top + 16.0f));
+      overlay.pictures.push_back(Stroke(left + 25.0f, top + 27.0f));
+      overlay.pictures.push_back(SmallDigit(count, left + 40.0f, top + 27.0f));
     }
 
     // A window 200 wide that slides along a bar of two colors: the first
     // shows the power left.
-    void AddPower(Overlay& overlay, float power) {
+    void AddPower(Overlay& overlay, float power, const Room& room) {
       constexpr float WINDOW = 200.0f;
       constexpr float BAR = 420.0f;
       const float left =
           std::clamp(std::trunc(210.0f - 2.0f * power), 0.0f, BAR - WINDOW);
       overlay.pictures.push_back(At(
           Sheet::POWER, {.left = left, .right = left + WINDOW, .bottom = 32.0f},
-          420.0f, 20.0f));
+          420.0f + ToRight(room, 20.0f, 52.0f), 20.0f));
     }
 
     // In a replay, in the gauge's place: its own word and the game's name
     // take turns.
-    void AddReplayLabel(Overlay& overlay, double time, const GameText& texts) {
+    void AddReplayLabel(Overlay& overlay, double time, const GameText& texts,
+                        const Room& room) {
       const bool isReplay = static_cast<int>(time) % 150 < 76;
       overlay.lines.push_back({
           .text = texts.Get(isReplay ? Text::RACE_REPLAY : Text::GAME_NAME),
-          .x = 600.0f,
+          .x = 600.0f + ToRight(room, 420.0f, 460.0f),
           .y = 420.0f,
           .size = 20.0f,
           .color = isReplay ? Color{.red = 0.2f, .green = 1.0f, .blue = 0.2f}
@@ -192,20 +206,25 @@ namespace ace::app {
 
     void AddRaceDisplay(Overlay& overlay, const RaceScreen& race,
                         const game::Course& course,
-                        const game::RaceSetup& setup, const GameText& texts) {
+                        const game::RaceSetup& setup, const GameText& texts,
+                        const Room& room) {
+      constexpr float EDGE = 20.0f;
       if (setup.mode == RaceMode::REPLAY) {
-        AddReplayLabel(overlay, race.ScreenTime(), texts);
+        AddReplayLabel(overlay, race.ScreenTime(), texts, room);
       } else {
-        AddPower(overlay, race.PlayersCar().State().power);
+        AddPower(overlay, race.PlayersCar().State().power, room);
       }
-      AddTimeLeft(overlay, std::max(race.Clock().TimeLeft(course), 0.0));
+      // One column: a button over a part of it moves it all.
+      const float left = EDGE + ToLeft(room, 24.0f, 172.0f);
+      AddTimeLeft(overlay, std::max(race.Clock().TimeLeft(course), 0.0), left);
       const int lap = race.PlayersCar().State().lap;
-      AddShare(overlay, 1, race.PlaceInRace(course), game::CARS, 74.0f);
-      AddShare(overlay, 2, lap, course.laps, 124.0f);
+      AddShare(overlay, 1, race.PlaceInRace(course), game::CARS, left, 74.0f);
+      AddShare(overlay, 2, lap, course.laps, left, 124.0f);
       if (setup.mode == RaceMode::RACING) {
         constexpr float Y = 450.0f;
-        overlay.pictures.push_back(MachinesWord(20.0f, Y));
-        overlay.pictures.push_back(SmallDigit(setup.retries, 140.0f, Y));
+        const float x = EDGE + ToLeft(room, Y, Y + 20.0f);
+        overlay.pictures.push_back(MachinesWord(x, Y));
+        overlay.pictures.push_back(SmallDigit(setup.retries, x + 120.0f, Y));
       }
       if (lap > 1) {
         const double since = race.Clock().LapTime(lap);
@@ -343,19 +362,19 @@ namespace ace::app {
   Overlay RaceOverlay(const RaceScreen& race, const game::Course& course,
                       const game::RaceSetup& setup,
                       const game::CourseRecord& record, const GameText& texts,
-                      float part) {
+                      float part, const PictureFrame& frame) {
     using Phase = RaceScreen::Phase;
     using EndingStep = RaceScreen::EndingStep;
     Overlay overlay;
     if (const auto message = race.MessageShown(part)) {
-      overlay.pictures.push_back(BigWord(*message));
+      overlay.pictures.push_back(BigWord(*message, frame.margin));
     }
     switch (race.CurrentPhase()) {
       case Phase::FLY_BY:
-        AddTitle(overlay, setup, record, texts);
+        AddTitle(overlay, setup, record, texts, frame.room);
         break;
       case Phase::RACE:
-        AddRaceDisplay(overlay, race, course, setup, texts);
+        AddRaceDisplay(overlay, race, course, setup, texts, frame.room);
         break;
       case Phase::PAUSE:
         AddPause(overlay, race, setup, texts);

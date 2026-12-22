@@ -2,6 +2,7 @@
 
 #include "app/Overlay.hpp"
 #include "app/OverlayPainter.hpp"
+#include "app/PictureFrame.hpp"
 #include "assets/GameText.hpp"
 #include "game/Course.hpp"
 #include "game/CourseDressing.hpp"
@@ -21,10 +22,6 @@ namespace ace::app {
   // What the game's screens look like.
   class ScreenPictures {
   public:
-    // How many times wider than high the game's picture is.
-    static constexpr float ASPECT =
-        render::SCREEN_WIDTH / render::SCREEN_HEIGHT;
-
     // data is the game's data folder. The Gpu must outlive the pictures.
     ScreenPictures(const render::Gpu& gpu, const std::filesystem::path& data,
                    assets::GameText texts, render::Font font);
@@ -39,13 +36,14 @@ namespace ace::app {
     bool Dress(const game::Game& game);
 
     // The picture part of the way (0 to 1) from the last tick but one to the
-    // last. scale: how many of the real screen's pixels make one of the
-    // original's, for sharp words.
+    // last. frame: how it lies in the window.
     [[nodiscard]] render::Scene Draw(const game::Game& game, float part,
-                                     render::PixelScale scale = {});
+                                     const PictureFrame& frame = {});
 
   private:
-    [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part) const;
+    [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part,
+                                    const PictureFrame& frame) const;
+    // Without the doors.
     render::Scene DrawModels(const game::Game& game, float part);
     render::Scene DrawRace(const game::Game& game, const game::RaceScreen& race,
                            const render::DrawnCourse& around, float part);
