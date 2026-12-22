@@ -1,8 +1,6 @@
 package com.nivaldomcj.acespeeder;
 
 import android.content.Context;
-import android.content.pm.ActivityInfo;
-import android.content.res.Configuration;
 import android.os.Build;
 import android.view.Display;
 import android.view.Surface;
@@ -46,25 +44,7 @@ public class GameActivity extends SDLActivity {
         surface.setFrameRate(highest, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
     }
 
+    /** SDL would let its window go any way round: the manifest's landscape stays. */
     @Override
-    public void setOrientationBis(int width, int height, boolean resizable, String hint) {
-        chooseOrientation();
-    }
-
-    // A foldable has been opened or closed.
-    @Override
-    public void onConfigurationChanged(Configuration configuration) {
-        super.onConfigurationChanged(configuration);
-        chooseOrientation();
-    }
-
-    /** Landscape on a phone, and any way round on a tablet, as on an iPad. */
-    private void chooseOrientation() {
-        // What Android itself takes for a large screen.
-        final int tablet = 600;
-        boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= tablet;
-        setRequestedOrientation(isTablet
-                ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER
-                : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
-    }
+    public void setOrientationBis(int width, int height, boolean resizable, String hint) {}
 }

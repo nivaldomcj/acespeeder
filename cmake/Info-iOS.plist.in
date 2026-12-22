@@ -44,18 +44,14 @@
   <key>UIStatusBarHidden</key>
   <true/>
   ${ACE_DEVICE_FAMILY}
+  <!-- An iPad heeds these only with UIRequiresFullScreen, which iPhones read
+       too since iOS 27. -->
   <key>UISupportedInterfaceOrientations</key>
   <array>
     <string>UIInterfaceOrientationLandscapeLeft</string>
     <string>UIInterfaceOrientationLandscapeRight</string>
   </array>
-  <!-- An iPad gives the game any window, held any way. -->
-  <key>UISupportedInterfaceOrientations~ipad</key>
-  <array>
-    <string>UIInterfaceOrientationPortrait</string>
-    <string>UIInterfaceOrientationPortraitUpsideDown</string>
-    <string>UIInterfaceOrientationLandscapeLeft</string>
-    <string>UIInterfaceOrientationLandscapeRight</string>
-  </array>
+  <key>UIRequiresFullScreen</key>
+  <true/>
 </dict>
 </plist>

@@ -26,6 +26,10 @@
         android:icon="@mipmap/icon"
         android:label="AceSpeeder"
         android:theme="@style/Game">
+        <!-- No tablet's maker overrides the landscape. -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_ORIENTATION_OVERRIDE"
+            android:value="false" />
         <activity
             android:name=".GameActivity"
             android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
