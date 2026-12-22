@@ -1,7 +1,7 @@
 #pragma once
 
-#include "platform/TouchLayout.hpp"
-#include "platform/Touches.hpp"
+#include "platform/input/TouchLayout.hpp"
+#include "platform/input/Touches.hpp"
 
 #include <SDL3/SDL.h>
 

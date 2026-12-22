@@ -1,12 +1,12 @@
 // ace_viewer: shows the game's models and courses, to check them by eye
 // and against pictures of the original.
-#include "assets/DataFolder.hpp"
-#include "platform/DataPlace.hpp"
-#include "render/Gpu.hpp"
-#include "render/Renderer.hpp"
-#include "viewer/CourseView.hpp"
-#include "viewer/ModelView.hpp"
-#include "viewer/Options.hpp"
+#include "assets/files/DataFolder.hpp"
+#include "platform/system/DataPlace.hpp"
+#include "render/gpu/Gpu.hpp"
+#include "render/gpu/Renderer.hpp"
+#include "viewer/views/CourseView.hpp"
+#include "viewer/views/ModelView.hpp"
+#include "viewer/views/Options.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>

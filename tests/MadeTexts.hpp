@@ -1,6 +1,6 @@
 #pragma once
 
-#include "assets/GameText.hpp"
+#include "assets/formats/GameText.hpp"
 
 #include <array>
 #include <cstddef>

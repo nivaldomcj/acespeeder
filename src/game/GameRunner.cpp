@@ -1,6 +1,6 @@
 #include "game/GameRunner.hpp"
 
-#include "game/Ticks.hpp"
+#include "game/base/Ticks.hpp"
 
 namespace ace::game {
 

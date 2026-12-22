@@ -1,0 +1,45 @@
+#pragma once
+
+#include "game/course/Course.hpp"
+#include "game/course/CourseDressing.hpp"
+#include "render/gpu/Scene.hpp"
+
+#include <vector>
+
+namespace ace::render {
+
+  // Where the things beside and over the road stand. ticks is how long the
+  // screen has been running, for what moves.
+
+  // Original: 0x40e510 and 0x40e770.
+  Placement PlaceGate(const game::Course& course, const game::Gate& gate,
+                      float ticks);
+
+  // Original: 0x40e0f0.
+  Placement PlaceBuilding(const game::Course& course,
+                          const game::Building& building);
+
+  // The sign with the game's name over the start, and the bar that holds
+  // it. Original: 0x4189db and 0x418c1c.
+  Placement PlaceStartSign(const game::Course& course);
+  Placement PlaceStartBar(const game::Course& course);
+
+  // Every race picks new ones at random, as many as the course has segments
+  // but one.
+  using game::Searchlight;
+
+  // Original: 0x41f310 and 0x41f580.
+  Placement PlaceSearchlight(const game::Course& course,
+                             const Searchlight& light, float ticks);
+
+  // The fog of a race, on the course and all that stands on it.
+  Fog RaceFog();
+
+  // The patches of light on the road where its zones are, two triangles for
+  // each zone; all kinds look the same. Original: 0x41a420.
+  std::vector<Vertex> BuildPads(const game::Course& course);
+
+  // How the pads look now: their texture has 16 pictures that take turns.
+  Look PadLook(float ticks);
+
+}  // namespace ace::render

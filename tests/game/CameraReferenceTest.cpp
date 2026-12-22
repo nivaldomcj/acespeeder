@@ -1,14 +1,14 @@
 // The cameras next to the original's own, from its code in an emulator
 // (analysis/phase2/tracer/camera.py writes the files and says how). They
 // decide nothing in a race, so being very close is enough.
-#include "OriginalCars.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
-#include "assets/ReplayFile.hpp"
-#include "assets/ReplayFolders.hpp"
-#include "game/RaceCameras.hpp"
-#include "game/RaceScreen.hpp"
-#include "game/ReplayCamera.hpp"
+#include "assets/player/ReplayFile.hpp"
+#include "assets/player/ReplayFolders.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/camera/RaceCameras.hpp"
+#include "game/camera/ReplayCamera.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

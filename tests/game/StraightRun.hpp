@@ -1,11 +1,11 @@
 #pragma once
 
-#include "MadeCourse.hpp"
-#include "game/Car.hpp"
-#include "game/CarState.hpp"
-#include "game/Course.hpp"
-#include "game/RaceSetup.hpp"
-#include "math/Vector3.hpp"
+#include "game/MadeCourse.hpp"
+#include "game/car/Car.hpp"
+#include "game/car/CarState.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/RaceSetup.hpp"
+#include "math/space/Vector3.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

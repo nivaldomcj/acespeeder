@@ -1,10 +1,10 @@
 #pragma once
 
-#include "assets/MidiFile.hpp"
-#include "game/Sounds.hpp"
-#include "sound/BankSynth.hpp"
-#include "sound/EffectMixer.hpp"
-#include "sound/SongPlayer.hpp"
+#include "assets/formats/MidiFile.hpp"
+#include "game/race/Sounds.hpp"
+#include "sound/effects/EffectMixer.hpp"
+#include "sound/music/BankSynth.hpp"
+#include "sound/music/SongPlayer.hpp"
 
 #include <SDL3/SDL.h>
 

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "assets/ByteReader.hpp"
-#include "assets/extractor/Cabinet.hpp"
-#include "assets/extractor/Edition.hpp"
+#include "assets/extractor/archive/Cabinet.hpp"
+#include "assets/extractor/program/Edition.hpp"
+#include "assets/files/ByteReader.hpp"
 
 #include <cstdint>
 #include <filesystem>

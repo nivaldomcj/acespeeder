@@ -2,12 +2,12 @@
 // to the last bit: then the original's replays play right to their end. If
 // a change breaks that on purpose, the comparison needs a tolerance.
 #include "Differences.hpp"
-#include "OriginalCars.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
-#include "assets/ReplayFile.hpp"
-#include "game/Car.hpp"
-#include "game/CarLook.hpp"
+#include "assets/player/ReplayFile.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/car/Car.hpp"
+#include "game/car/CarLook.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>

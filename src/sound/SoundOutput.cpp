@@ -1,8 +1,8 @@
 #include "sound/SoundOutput.hpp"
 
-#include "assets/DataError.hpp"
-#include "assets/Files.hpp"
-#include "assets/WaveFile.hpp"
+#include "assets/files/DataError.hpp"
+#include "assets/files/Files.hpp"
+#include "assets/formats/WaveFile.hpp"
 
 #include <algorithm>
 #include <cstddef>

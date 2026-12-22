@@ -3,13 +3,13 @@
 // screens.py writes the files and says how). What they decide is the same
 // tick for tick; where their models and cameras are only shows, so being very
 // close is enough.
-#include "OriginalCars.hpp"
 #include "PlayerCourses.hpp"
-#include "game/ClosingScreen.hpp"
-#include "game/CourseDemoScreen.hpp"
-#include "game/MenuScreen.hpp"
-#include "game/OpeningScreen.hpp"
-#include "game/Road.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/course/Road.hpp"
+#include "game/screens/ClosingScreen.hpp"
+#include "game/screens/CourseDemoScreen.hpp"
+#include "game/screens/MenuScreen.hpp"
+#include "game/screens/OpeningScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

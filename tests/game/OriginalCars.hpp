@@ -1,9 +1,9 @@
 #pragma once
 
 #include "PlayerFiles.hpp"
-#include "game/Car.hpp"
-#include "game/CarState.hpp"
-#include "math/Pose.hpp"
+#include "game/car/Car.hpp"
+#include "game/car/CarState.hpp"
+#include "math/space/Pose.hpp"
 
 #include <array>
 #include <bit>

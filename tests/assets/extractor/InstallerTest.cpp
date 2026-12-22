@@ -1,14 +1,14 @@
 #include "PlayerFiles.hpp"
-#include "assets/CourseFile.hpp"
-#include "assets/DataError.hpp"
-#include "assets/DataFolder.hpp"
-#include "assets/Files.hpp"
-#include "assets/GameText.hpp"
-#include "assets/extractor/Edition.hpp"
 #include "assets/extractor/Installer.hpp"
-#include "assets/extractor/ProgramMemory.hpp"
-#include "assets/extractor/Sha256.hpp"
-#include "assets/extractor/TextReader.hpp"
+#include "assets/extractor/archive/Sha256.hpp"
+#include "assets/extractor/program/Edition.hpp"
+#include "assets/extractor/program/ProgramMemory.hpp"
+#include "assets/extractor/program/TextReader.hpp"
+#include "assets/files/DataError.hpp"
+#include "assets/files/DataFolder.hpp"
+#include "assets/files/Files.hpp"
+#include "assets/formats/CourseFile.hpp"
+#include "assets/formats/GameText.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>

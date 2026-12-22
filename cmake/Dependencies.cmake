@@ -107,7 +107,7 @@ target_include_directories(carried_fonts SYSTEM INTERFACE ${ACE_FONTS})
 # The instruments of the music: GeneralUser GS 2.0.3, by S. Christian Collins,
 # whose license allows its use in software, as it is. The build scripts copy
 # it into the game's data. Another version needs its own numbers in
-# src/sound/InstrumentLoudness.cpp (docs/dev.md).
+# src/sound/music/InstrumentLoudness.cpp (docs/dev.md).
 set(ACE_BANK ${CMAKE_SOURCE_DIR}/.cache/downloads/GeneralUser-GS-2.0.3.sf2)
 file(DOWNLOAD
   https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/97049183643d5fc5a9322a69c5b09efb667c6c3a/GeneralUser-GS.sf2

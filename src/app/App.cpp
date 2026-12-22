@@ -1,16 +1,16 @@
 #include "app/App.hpp"
 
-#include "app/InputUse.hpp"
-#include "assets/CourseFile.hpp"
-#include "assets/DataError.hpp"
-#include "assets/Files.hpp"
-#include "assets/SettingsFile.hpp"
-#include "platform/DataPlace.hpp"
-#include "platform/Device.hpp"
-#include "platform/SavePlace.hpp"
-#include "platform/ScreenGpu.hpp"
-#include "platform/WindowIcon.hpp"
-#include "render/TekturFont.hpp"
+#include "app/input/InputUse.hpp"
+#include "assets/files/DataError.hpp"
+#include "assets/files/Files.hpp"
+#include "assets/formats/CourseFile.hpp"
+#include "assets/player/SettingsFile.hpp"
+#include "platform/screen/ScreenGpu.hpp"
+#include "platform/screen/WindowIcon.hpp"
+#include "platform/system/DataPlace.hpp"
+#include "platform/system/Device.hpp"
+#include "platform/system/SavePlace.hpp"
+#include "render/text/TekturFont.hpp"
 
 #include <algorithm>
 #include <array>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "assets/Files.hpp"
-#include "assets/extractor/Cabinet.hpp"
+#include "assets/extractor/archive/Cabinet.hpp"
+#include "assets/files/Files.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

@@ -1,13 +1,13 @@
 // Whole stages of the real game, from the menu to the closing, as the app
 // plays them: with its courses, the time limits and a save in files. Only
 // the player is made up.
-#include "GamePlayer.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
-#include "Scout.hpp"
-#include "assets/DataError.hpp"
-#include "assets/SaveFiles.hpp"
+#include "assets/files/DataError.hpp"
+#include "assets/player/SaveFiles.hpp"
 #include "game/Game.hpp"
+#include "game/GamePlayer.hpp"
+#include "game/Scout.hpp"
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>

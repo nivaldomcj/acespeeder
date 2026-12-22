@@ -1,19 +1,19 @@
 #pragma once
 
-#include "game/AttractMode.hpp"
-#include "game/ClosingScreen.hpp"
-#include "game/Controls.hpp"
-#include "game/Course.hpp"
-#include "game/CourseDemoScreen.hpp"
-#include "game/Fingerprint.hpp"
-#include "game/MenuScreen.hpp"
-#include "game/OpeningScreen.hpp"
-#include "game/RaceScreen.hpp"
-#include "game/RaceSetup.hpp"
-#include "game/Random.hpp"
-#include "game/Replay.hpp"
-#include "game/SaveData.hpp"
-#include "game/Sounds.hpp"
+#include "game/base/Controls.hpp"
+#include "game/base/Fingerprint.hpp"
+#include "game/base/Random.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/RaceSetup.hpp"
+#include "game/player/SaveData.hpp"
+#include "game/race/Replay.hpp"
+#include "game/race/Sounds.hpp"
+#include "game/screens/AttractMode.hpp"
+#include "game/screens/ClosingScreen.hpp"
+#include "game/screens/CourseDemoScreen.hpp"
+#include "game/screens/MenuScreen.hpp"
+#include "game/screens/OpeningScreen.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <cstdint>
 #include <optional>

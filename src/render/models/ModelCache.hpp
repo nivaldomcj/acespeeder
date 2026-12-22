@@ -1,0 +1,30 @@
+#pragma once
+
+#include "render/models/DrawnModel.hpp"
+
+#include <filesystem>
+#include <map>
+#include <string>
+
+namespace ace::render {
+
+  // The game's models on the graphics processor, each brought over once,
+  // when it is first needed. The Gpu must outlive it.
+  class ModelCache {
+  public:
+    // data is the game's data folder.
+    ModelCache(const Gpu& gpu, std::filesystem::path data);
+
+    // The model in this file. Throws DataError when there is none.
+    const DrawnModel& Get(const std::string& fileName);
+
+    TextureCache& Textures();
+
+  private:
+    const Gpu* gpu;
+    std::filesystem::path data;
+    TextureCache textures;
+    std::map<std::string, DrawnModel> models;
+  };
+
+}  // namespace ace::render

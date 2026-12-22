@@ -1,14 +1,14 @@
 // The cars that drive themselves, the grid and whole races of eight next to
 // the original's own, down to the last bit (OriginalCars.hpp says where
 // they come from).
-#include "OriginalCars.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
-#include "assets/Files.hpp"
-#include "assets/ReplayFile.hpp"
-#include "assets/ReplayFolders.hpp"
-#include "game/Grid.hpp"
-#include "game/RaceScreen.hpp"
+#include "assets/files/Files.hpp"
+#include "assets/player/ReplayFile.hpp"
+#include "assets/player/ReplayFolders.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/car/Grid.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

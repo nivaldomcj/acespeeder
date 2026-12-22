@@ -1,8 +1,8 @@
 // ace_extract: turns the player's copy of the game into the data folder the
 // game reads. The build scripts run it.
-#include "assets/Files.hpp"
-#include "assets/extractor/Edition.hpp"
 #include "assets/extractor/Installer.hpp"
+#include "assets/extractor/program/Edition.hpp"
+#include "assets/files/Files.hpp"
 
 #include <cstddef>
 #include <exception>

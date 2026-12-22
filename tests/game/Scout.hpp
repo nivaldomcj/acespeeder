@@ -1,10 +1,10 @@
 #pragma once
 
-#include "game/Car.hpp"
-#include "game/CarState.hpp"
-#include "game/Controls.hpp"
-#include "game/Course.hpp"
-#include "game/RaceScreen.hpp"
+#include "game/base/Controls.hpp"
+#include "game/car/Car.hpp"
+#include "game/car/CarState.hpp"
+#include "game/course/Course.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 namespace ace::tests {
 

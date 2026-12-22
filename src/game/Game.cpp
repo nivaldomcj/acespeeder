@@ -1,6 +1,6 @@
 #include "game/Game.hpp"
 
-#include "game/Fingerprint.hpp"
+#include "game/base/Fingerprint.hpp"
 
 #include <cassert>
 #include <cstddef>

@@ -1,15 +1,15 @@
 #pragma once
 
-#include "game/CarState.hpp"
-#include "game/Controls.hpp"
-#include "game/Course.hpp"
 #include "game/Game.hpp"
 #include "game/GameRunner.hpp"
-#include "game/MenuScreen.hpp"
-#include "game/RaceScreen.hpp"
-#include "game/RaceSetup.hpp"
-#include "game/Replay.hpp"
-#include "game/SaveData.hpp"
+#include "game/base/Controls.hpp"
+#include "game/car/CarState.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/RaceSetup.hpp"
+#include "game/player/SaveData.hpp"
+#include "game/race/Replay.hpp"
+#include "game/screens/MenuScreen.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <chrono>
 #include <cstddef>

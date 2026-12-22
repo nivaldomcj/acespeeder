@@ -1,6 +1,6 @@
-#include "GamePlayer.hpp"
-#include "MadeCourse.hpp"
+#include "game/GamePlayer.hpp"
 #include "game/GameRunner.hpp"
+#include "game/MadeCourse.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>

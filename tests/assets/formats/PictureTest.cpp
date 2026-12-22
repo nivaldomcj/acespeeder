@@ -1,0 +1,101 @@
+#include "MadeBitmap.hpp"
+#include "PlayerFiles.hpp"
+#include "assets/extractor/archive/Sha256.hpp"
+#include "assets/files/DataError.hpp"
+#include "assets/formats/Picture.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+using ace::assets::Bytes;
+using ace::assets::DataError;
+using ace::assets::Picture;
+using ace::assets::ReadPicture;
+using ace::assets::extractor::Sha256;
+using ace::tests::GameFiles;
+using ace::tests::SmallBitmap;
+using Catch::Matchers::ContainsSubstring;
+
+namespace {
+
+  Picture ReadChanged(std::size_t at, std::uint8_t value) {
+    std::vector<std::uint8_t> content = SmallBitmap();
+    content.at(at) = value;
+    return ReadPicture(content, "small.bmp");
+  }
+
+}  // namespace
+
+TEST_CASE("a picture is read from the top row down") {
+  const Picture picture = ReadPicture(SmallBitmap(), "small.bmp");
+  CHECK(picture.width == 3);
+  CHECK(picture.height == 2);
+  const std::string_view pixels =
+      "\x0D\x0C\x0B\xFF\x10\x0F\x0E\xFF\x13\x12\x11\xFF"
+      "\x03\x02\x01\xFF\x06\x05\x04\xFF\x09\x08\x07\xFF";
+  CHECK(picture.pixels ==
+        std::vector<std::uint8_t>(pixels.begin(), pixels.end()));
+}
+
+TEST_CASE("a picture's pixels can start further on") {
+  std::vector<std::uint8_t> content = SmallBitmap();
+  const std::vector<std::uint8_t> unused(8, 77);
+  content.insert(content.begin() + 54, unused.begin(), unused.end());
+  content.at(10) += 8;
+  CHECK(ReadPicture(content, "small.bmp") ==
+        ReadPicture(SmallBitmap(), "small.bmp"));
+}
+
+TEST_CASE("a damaged picture or one of another kind is refused") {
+  const std::vector<std::uint8_t> content = SmallBitmap();
+  for (std::size_t size = 0; size < content.size(); ++size) {
+    CHECK_THROWS_AS(ReadPicture(Bytes(content).first(size), "cut.bmp"),
+                    DataError);
+  }
+  CHECK_THROWS_WITH(ReadChanged(0, 'P'), ContainsSubstring("small.bmp"));
+  // Where the pixels start (past the end, then inside the headers), the
+  // header's length, width and height (0, then
+  // below 0: stored from the top), planes, bits a pixel, compression.
+  CHECK_THROWS_AS(ReadChanged(13, 1), DataError);
+  CHECK_THROWS_AS(ReadChanged(10, 53), DataError);
+  CHECK_THROWS_AS(ReadChanged(14, 12), DataError);
+  CHECK_THROWS_AS(ReadChanged(18, 0), DataError);
+  CHECK_THROWS_AS(ReadChanged(21, 1), DataError);
+  CHECK_THROWS_AS(ReadChanged(22, 0), DataError);
+  CHECK_THROWS_AS(ReadChanged(25, 255), DataError);
+  CHECK_THROWS_AS(ReadChanged(26, 2), DataError);
+  CHECK_THROWS_AS(ReadChanged(28, 8), DataError);
+  CHECK_THROWS_AS(ReadChanged(30, 1), DataError);
+}
+
+TEST_CASE("all 84 pictures of the game are read") {
+  std::size_t pictures = 0;
+  std::vector<std::uint8_t> all;
+  for (const auto& [name, content] : GameFiles(".bmp")) {
+    const Picture picture = ReadPicture(content, name);
+    CHECK(picture.pixels.size() ==
+          picture.width * picture.height * Picture::BYTES_PER_PIXEL);
+    ++pictures;
+    all.insert(all.end(), picture.pixels.begin(), picture.pixels.end());
+  }
+  CHECK(pictures == 84);
+  // The same pixels a separate reader, written in Python, finds.
+  CHECK(Sha256(all) ==
+        "12deae97480cfda333c11c589f1148f7bdf295efd85e286629b6c891dba49ec8");
+}
+
+TEST_CASE("black pixels, and only those, can be left out") {
+  Picture picture{
+      .width = 2,
+      .height = 2,
+      .pixels = {0, 0, 0, 255, 0, 1, 0, 255, 9, 9, 9, 255, 0, 0, 0, 255},
+  };
+  const Picture without = ace::assets::WithoutBlack(picture);
+  CHECK(without.pixels == std::vector<std::uint8_t>{0, 0, 0, 0, 0, 1, 0, 255, 9,
+                                                    9, 9, 255, 0, 0, 0, 0});
+}

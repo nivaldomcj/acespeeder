@@ -1,11 +1,11 @@
 #pragma once
 
-#include "GamePlayer.hpp"
-#include "game/Controls.hpp"
-#include "game/Course.hpp"
-#include "game/RaceScreen.hpp"
-#include "game/RaceSetup.hpp"
-#include "game/Replay.hpp"
+#include "game/GamePlayer.hpp"
+#include "game/base/Controls.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/RaceSetup.hpp"
+#include "game/race/Replay.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

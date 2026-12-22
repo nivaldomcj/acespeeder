@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compiles the shaders in src/render/shaders into src/render/Shaders.inc,
+# Compiles the shaders in src/render/shaders into Shaders.inc beside them,
 # which is committed, so a build needs no shader tools. Run it after changing
 # a shader; it needs glslangValidator, spirv-cross and Microsoft's dxc, or
 # Wine to run the dxc it downloads (docs/dev.md).
@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 readonly SOURCES=(src/render/shaders/*.hlsl)
-readonly OUTPUT=src/render/Shaders.inc
+readonly OUTPUT=src/render/shaders/Shaders.inc
 readonly mode=${1:-}
 
 # One of our files: as it is on disk, or as it is staged.

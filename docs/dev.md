@@ -30,7 +30,7 @@ On Linux `build.sh` uses the system's own Clang. `scripts/linux-packages.sh` nam
 
 ## The game's data
 
-`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently or the build adds something else.
+`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently, comments aside, or the build adds something else.
 
 For a development build, make the folder once:
 
@@ -54,7 +54,7 @@ In the window, left and right go to the next model or course, M and C switch bet
 
 The music plays with GeneralUser GS 2.0.3, a free sound bank. `cmake/Dependencies.cmake` downloads it into `.cache/downloads`, pinned by its hash; the build scripts and the `data` target copy it into the game's data as `bank.sf2`. Without it the game has no music and says so in its log.
 
-`src/sound/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen. A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
+`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen. A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
 
 The program carries its two fonts, so every system draws the same: the words in Tektur SemiBold (`render::LoadTekturFont`), the start message in VileR's Px437 IBM VGA 8x16 (`render::LoadVgaFont`). `cmake/Dependencies.cmake` downloads each into `.cache/downloads`, pinned by its hash, and `ace_carry_font` writes it as a table of its bytes into the build folder (`fonts/TekturFont.inc`, `fonts/VgaFont.inc`). A font added later goes the same way, and into `THIRD-PARTY-LICENSES.md`.
 
@@ -64,7 +64,7 @@ The program carries its two fonts, so every system draws the same: the words in 
 
 ## Shaders
 
-The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac).
+The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/shaders/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac).
 
 To see the Vulkan version on a Mac (`brew install molten-vk vulkan-loader`):
 
@@ -156,7 +156,7 @@ scripts/android.sh install 17 build/android/AceSpeeder.apk
 
 To play there yourself, start it with `ACE_ANDROID_WINDOW=yes scripts/android.sh start 17`.
 
-The virtual Android 17 has a motor that only keeps a list: after a race played by touch, `scripts/android.sh adb 17 shell dumpsys vibrator_manager` shows every vibration the game asked for, with its strength. The virtual Android 10 and the iPhone simulator have none, so an iPhone's motor (`src/platform/PhoneMotor.mm`) can be tried only on a real one.
+The virtual Android 17 has a motor that only keeps a list: after a race played by touch, `scripts/android.sh adb 17 shell dumpsys vibrator_manager` shows every vibration the game asked for, with its strength. The virtual Android 10 and the iPhone simulator have none, so an iPhone's motor (`src/platform/input/PhoneMotor.mm`) can be tried only on a real one.
 
 A plain program can't draw on Android, so `AceSpeederTests.apk` runs the tests that do as an app. `ANDROID_HOME` has to name a folder with Google's `emulator`, `platform-tools` and the two system images, `system-images/android-29/default/arm64-v8a` and `system-images/android-37.2/default/arm64-v8a`; Android Studio's SDK Manager gets them, or unpack them there from [Google's list](https://dl.google.com/android/repository/repository2-3.xml) and [its images](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). On a computer with an Intel or AMD processor they would have to be other images: the game is built for ARM only. The images with 16 KB pages have a license of their own; instead of a phone with such pages, `cmake/MakeAndroidApp.cmake` places the library for them and the linker aligns it.
 
@@ -179,7 +179,7 @@ The procedures that agents follow come from a skill kit, the private repository 
 ### port-function
 
 - The original is the windowed program from the player's installer, `extracted/acespeeder/AceSpeeder_window.exe`, unpacked as "Looking at the game's files" above says. REA's and Ghidra's work stays in git-ignored `analysis/`.
-- `src/game` holds the simulation and the rules (no SDL, no files, no OS headers), `src/assets` the file formats, then `src/render`, `src/sound` and `src/platform`. Tests mirror them in `tests/`.
+- `src/game` holds the simulation and the rules (no SDL, no files, no OS headers), `src/assets` the file formats, then `src/render`, `src/sound` and `src/platform`. Each is divided into folders by subject. Tests mirror them in `tests/`: a class's test is in the class's folder, tests of more than one class and the module's helpers are directly in the module's folder, and general helpers in `tests/` itself.
 - An address is named in a comment: `// Original: 0x4197c0, save write`. Lasting facts about the original go to `docs/original.md` or `docs/formats.md`.
 
 ### feel-check
@@ -205,13 +205,13 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - `races.bin`: whole races with the inputs of the shipped replays, the player's car alone. `fleet.bin`: the same with all eight cars. `port.bin`: the same for 36 races driven in the port; after a change to what a race records, write them anew with `ace_game_tests "[.replays]"`, then run `car.py port`.
 - `camera.bin`, `shots.bin` and `endings.bin`: the cameras, through whole races, replays and endings, from `camera.py write` (`camera.py check` proves the emulator against the recordings). The cameras are compared to within a tenth of a unit, not to the last bit.
 - `sounds.bin`, from `sounds.py write`: every sound the player's car starts in the 36 shipped replays, for `SoundReferenceTest.cpp`; `sparks.bin`, from the same run, where every spark it throws starts, for `SparkReferenceTest.cpp`.
-- In `analysis/phase2/screens/`: `menu.bin`, random walks through the menu; `opening.bin`, `demo.bin` and `closing.bin`, those screens from start to end; all from `screens.py write` (`screens.py check` proves the emulator). `ScreenReferenceTest.cpp` compares what they decide tick for tick, and where their models stand closely. `glow.bin`, from `glow.py write`: the big glowing words, for `tests/app/GlowingWordsTest.cpp`.
+- In `analysis/phase2/screens/`: `menu.bin`, random walks through the menu; `opening.bin`, `demo.bin` and `closing.bin`, those screens from start to end; all from `screens.py write` (`screens.py check` proves the emulator). `ScreenReferenceTest.cpp` compares what they decide tick for tick, and where their models stand closely. `glow.bin`, from `glow.py write`: the big glowing words, for `tests/app/overlay/GlowingWordsTest.cpp`.
 - When a change to the car makes pairs differ, look at the rounding first: which values the original keeps in `double` and which it stores as `float`, and in which order it adds.
 - For new code that moves cars, let `car.py` run that code too and write pairs for it before porting it.
 
 ### gpu-shaders
 
-- The shaders are in `src/render/shaders`; `scripts/shaders.sh` compiles them into `src/render/Shaders.inc`, a file `<Name>.vert.hlsl` into the constants `<NAME>_VERT_SPIRV`, `<NAME>_VERT_MSL` and `<NAME>_VERT_DXIL`. "Shaders" above says what it needs.
+- The shaders are in `src/render/shaders`; `scripts/shaders.sh` compiles them into `src/render/shaders/Shaders.inc`, a file `<Name>.vert.hlsl` into the constants `<NAME>_VERT_SPIRV`, `<NAME>_VERT_MSL` and `<NAME>_VERT_DXIL`. "Shaders" above says what it needs.
 - To look at a picture: `build/dev/ace_viewer 1-1 --picture view.png`; through Vulkan as "Shaders" above says. On Windows `ace_tests` draws the small scenes of `tests/render` with Direct3D 12 and, with `SDL_GPU_DRIVER=vulkan`, with Vulkan.
 - The game's axes are left-handed (x right, y up, z forward), and a face's front has its corners clockwise. Debug builds turn on SDL's debug mode and Metal's validation.
 - **Lettering upside down or mirrored.** The textures that `.x` files name are stored with the bottom row first, so `DrawnModel` turns their v around. The road's textures and those the game gives its effects are upright. Find out which kind a new texture is before touching the shader.

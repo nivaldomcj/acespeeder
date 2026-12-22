@@ -3,8 +3,8 @@
 #include "MadeBitmap.hpp"
 #include "MadeTexts.hpp"
 #include "PlayerFiles.hpp"
-#include "assets/Files.hpp"
-#include "assets/GameText.hpp"
+#include "assets/files/Files.hpp"
+#include "assets/formats/GameText.hpp"
 
 #include <filesystem>
 #include <string>

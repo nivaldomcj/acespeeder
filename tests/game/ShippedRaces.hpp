@@ -1,13 +1,13 @@
 #pragma once
 
-#include "OriginalCars.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
-#include "assets/ReplayFile.hpp"
-#include "assets/ReplayFolders.hpp"
-#include "game/Controls.hpp"
-#include "game/RaceScreen.hpp"
-#include "game/RaceSetup.hpp"
+#include "assets/player/ReplayFile.hpp"
+#include "assets/player/ReplayFolders.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/base/Controls.hpp"
+#include "game/course/RaceSetup.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

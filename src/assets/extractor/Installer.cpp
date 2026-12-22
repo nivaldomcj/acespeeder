@@ -1,13 +1,13 @@
 #include "assets/extractor/Installer.hpp"
 
-#include "assets/CourseFile.hpp"
-#include "assets/DataError.hpp"
-#include "assets/DataFolder.hpp"
-#include "assets/Files.hpp"
-#include "assets/extractor/CourseReader.hpp"
-#include "assets/extractor/IconReader.hpp"
-#include "assets/extractor/Sha256.hpp"
-#include "assets/extractor/TextReader.hpp"
+#include "assets/extractor/archive/Sha256.hpp"
+#include "assets/extractor/program/CourseReader.hpp"
+#include "assets/extractor/program/IconReader.hpp"
+#include "assets/extractor/program/TextReader.hpp"
+#include "assets/files/DataError.hpp"
+#include "assets/files/DataFolder.hpp"
+#include "assets/files/Files.hpp"
+#include "assets/formats/CourseFile.hpp"
 
 #include <array>
 #include <utility>

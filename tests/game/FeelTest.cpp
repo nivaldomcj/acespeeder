@@ -7,17 +7,17 @@
 // whole races in CameraReferenceTest.cpp, the menu's pages and the other
 // screens in ScreenReferenceTest.cpp. The steps of the results are in
 // RaceScreenTest.cpp.
-#include "GamePlayer.hpp"
-#include "MadeCourse.hpp"
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
-#include "StraightRun.hpp"
-#include "assets/ReplayFile.hpp"
-#include "game/CourseDemoScreen.hpp"
-#include "game/MenuScreen.hpp"
-#include "game/OpeningScreen.hpp"
-#include "game/PlayersCamera.hpp"
-#include "game/RaceScreen.hpp"
+#include "assets/player/ReplayFile.hpp"
+#include "game/GamePlayer.hpp"
+#include "game/MadeCourse.hpp"
+#include "game/StraightRun.hpp"
+#include "game/camera/PlayersCamera.hpp"
+#include "game/screens/CourseDemoScreen.hpp"
+#include "game/screens/MenuScreen.hpp"
+#include "game/screens/OpeningScreen.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

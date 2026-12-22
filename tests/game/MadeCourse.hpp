@@ -1,6 +1,6 @@
 #pragma once
 
-#include "game/Course.hpp"
+#include "game/course/Course.hpp"
 
 #include <numbers>
 

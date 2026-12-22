@@ -1,10 +1,10 @@
 // What the player's machine sounds like next to the original's, whose own
 // code ran in an emulator (analysis/phase2/tracer/sounds.py writes the file
 // and says how).
-#include "OriginalCars.hpp"
-#include "ShippedRaces.hpp"
-#include "game/RaceScreen.hpp"
-#include "game/Sounds.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/ShippedRaces.hpp"
+#include "game/race/Sounds.hpp"
+#include "game/screens/RaceScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

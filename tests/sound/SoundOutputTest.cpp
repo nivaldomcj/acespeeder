@@ -1,7 +1,7 @@
 #include "MadeBytes.hpp"
 #include "MadeSong.hpp"
 #include "PlayerFiles.hpp"
-#include "assets/DataError.hpp"
+#include "assets/files/DataError.hpp"
 #include "sound/SoundOutput.hpp"
 
 #include <catch2/catch_test_macros.hpp>

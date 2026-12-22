@@ -1,6 +1,6 @@
 #pragma once
 
-#include "render/Gpu.hpp"
+#include "render/gpu/Gpu.hpp"
 
 #include <SDL3/SDL.h>
 #include <catch2/catch_test_macros.hpp>

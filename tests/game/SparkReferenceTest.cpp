@@ -1,11 +1,11 @@
 // Where the player's machine throws its sparks, next to the original's, whose
 // own code ran in an emulator (analysis/phase2/tracer/sounds.py writes the
 // file and says how).
-#include "OriginalCars.hpp"
-#include "ShippedRaces.hpp"
-#include "game/Particles.hpp"
-#include "game/RaceScreen.hpp"
-#include "math/Vector3.hpp"
+#include "game/OriginalCars.hpp"
+#include "game/ShippedRaces.hpp"
+#include "game/race/Particles.hpp"
+#include "game/screens/RaceScreen.hpp"
+#include "math/space/Vector3.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

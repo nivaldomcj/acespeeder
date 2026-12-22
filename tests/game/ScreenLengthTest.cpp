@@ -1,10 +1,10 @@
 // How long the screens last, against the original's and 2 ticks either way.
 // FeelTest.cpp has the rows of the feel list.
-#include "GamePlayer.hpp"
-#include "MadeCourse.hpp"
-#include "game/ClosingScreen.hpp"
-#include "game/CourseDemoScreen.hpp"
-#include "game/OpeningScreen.hpp"
+#include "game/GamePlayer.hpp"
+#include "game/MadeCourse.hpp"
+#include "game/screens/ClosingScreen.hpp"
+#include "game/screens/CourseDemoScreen.hpp"
+#include "game/screens/OpeningScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

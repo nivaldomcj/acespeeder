@@ -1,18 +1,18 @@
 #pragma once
 
-#include "app/Overlay.hpp"
-#include "app/OverlayPainter.hpp"
-#include "app/PictureFrame.hpp"
-#include "assets/GameText.hpp"
-#include "game/Course.hpp"
-#include "game/CourseDressing.hpp"
+#include "app/display/PictureFrame.hpp"
+#include "app/overlay/Overlay.hpp"
+#include "app/overlay/OverlayPainter.hpp"
+#include "assets/formats/GameText.hpp"
 #include "game/Game.hpp"
-#include "render/DrawnCourse.hpp"
-#include "render/Font.hpp"
-#include "render/Gpu.hpp"
-#include "render/ModelCache.hpp"
-#include "render/ParticleCloud.hpp"
-#include "render/Scene.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/CourseDressing.hpp"
+#include "render/course/DrawnCourse.hpp"
+#include "render/gpu/Gpu.hpp"
+#include "render/gpu/Scene.hpp"
+#include "render/models/ModelCache.hpp"
+#include "render/models/ParticleCloud.hpp"
+#include "render/text/Font.hpp"
 
 #include <filesystem>
 #include <optional>

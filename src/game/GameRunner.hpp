@@ -1,11 +1,11 @@
 #pragma once
 
-#include "game/Controls.hpp"
-#include "game/Course.hpp"
-#include "game/FixedTimestep.hpp"
 #include "game/Game.hpp"
-#include "game/RaceSetup.hpp"
-#include "game/Replay.hpp"
+#include "game/base/Controls.hpp"
+#include "game/base/FixedTimestep.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/RaceSetup.hpp"
+#include "game/race/Replay.hpp"
 
 #include <chrono>
 #include <functional>

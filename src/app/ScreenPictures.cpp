@@ -1,9 +1,9 @@
 #include "app/ScreenPictures.hpp"
 
-#include "game/Grid.hpp"
-#include "game/Ticks.hpp"
-#include "render/Effects.hpp"
-#include "render/PropModels.hpp"
+#include "game/base/Ticks.hpp"
+#include "game/car/Grid.hpp"
+#include "render/course/Effects.hpp"
+#include "render/models/PropModels.hpp"
 
 #include <algorithm>
 #include <array>

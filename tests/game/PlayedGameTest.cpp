@@ -1,8 +1,8 @@
-#include "GamePlayer.hpp"
-#include "MadeCourse.hpp"
 #include "PlayerCourses.hpp"
-#include "game/Road.hpp"
-#include "game/Ticks.hpp"
+#include "game/GamePlayer.hpp"
+#include "game/MadeCourse.hpp"
+#include "game/base/Ticks.hpp"
+#include "game/course/Road.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 

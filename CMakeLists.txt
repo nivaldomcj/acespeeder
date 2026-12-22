@@ -30,47 +30,47 @@ include(cmake/Dependencies.cmake)
 
 # Math that gives the same bits on every platform.
 add_library(ace_math STATIC
-  src/math/Orientation.cpp
-  src/math/Pose.cpp
-  src/math/Trigonometry.cpp
+  src/math/numbers/Trigonometry.cpp
+  src/math/space/Orientation.cpp
+  src/math/space/Pose.cpp
 )
 target_include_directories(ace_math PUBLIC src)
 target_link_libraries(ace_math PRIVATE ace_options)
 
 # The game itself: simulation, states and rules. It never sees SDL.
 add_library(ace_game STATIC
-  src/game/AttractMode.cpp
-  src/game/CameraMarks.cpp
-  src/game/Car.cpp
-  src/game/CarLook.cpp
-  src/game/CarState.cpp
-  src/game/ClosingScreen.cpp
-  src/game/CourseDemoScreen.cpp
-  src/game/CourseDressing.cpp
-  src/game/DemoCameras.cpp
-  src/game/Doors.cpp
-  src/game/Easing.cpp
-  src/game/FixedTimestep.cpp
-  src/game/Grid.cpp
   src/game/Game.cpp
   src/game/GameRunner.cpp
-  src/game/MenuScreen.cpp
-  src/game/OpeningScene.cpp
-  src/game/OpeningScreen.cpp
-  src/game/Particles.cpp
-  src/game/PlayersCamera.cpp
-  src/game/Props.cpp
-  src/game/RaceCamera.cpp
-  src/game/RaceCameras.cpp
-  src/game/RaceClock.cpp
-  src/game/RaceScreen.cpp
-  src/game/ReplayCamera.cpp
-  src/game/Road.cpp
-  src/game/SaveData.cpp
-  src/game/Sounds.cpp
-  src/game/Vibration.cpp
-  src/game/Walls.cpp
-  src/game/Zones.cpp
+  src/game/base/FixedTimestep.cpp
+  src/game/camera/CameraMarks.cpp
+  src/game/camera/DemoCameras.cpp
+  src/game/camera/PlayersCamera.cpp
+  src/game/camera/RaceCamera.cpp
+  src/game/camera/RaceCameras.cpp
+  src/game/camera/ReplayCamera.cpp
+  src/game/car/Car.cpp
+  src/game/car/CarLook.cpp
+  src/game/car/CarState.cpp
+  src/game/car/Grid.cpp
+  src/game/car/Walls.cpp
+  src/game/car/Zones.cpp
+  src/game/course/CourseDressing.cpp
+  src/game/course/Road.cpp
+  src/game/player/SaveData.cpp
+  src/game/race/Particles.cpp
+  src/game/race/RaceClock.cpp
+  src/game/race/Sounds.cpp
+  src/game/race/Vibration.cpp
+  src/game/screens/AttractMode.cpp
+  src/game/screens/ClosingScreen.cpp
+  src/game/screens/CourseDemoScreen.cpp
+  src/game/screens/Doors.cpp
+  src/game/screens/Easing.cpp
+  src/game/screens/MenuScreen.cpp
+  src/game/screens/OpeningScene.cpp
+  src/game/screens/OpeningScreen.cpp
+  src/game/screens/Props.cpp
+  src/game/screens/RaceScreen.cpp
 )
 target_include_directories(ace_game PUBLIC src)
 target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
@@ -78,45 +78,45 @@ target_link_libraries(ace_game PUBLIC ace_math PRIVATE ace_options)
 # The data folder the game reads: models, pictures, courses, texts and its
 # manifest.
 add_library(ace_assets STATIC
-  src/assets/ByteReader.cpp
-  src/assets/CourseFile.cpp
-  src/assets/DataFolder.cpp
-  src/assets/Files.cpp
-  src/assets/GameText.cpp
-  src/assets/MidiFile.cpp
-  src/assets/Model.cpp
-  src/assets/Picture.cpp
-  src/assets/ReplayFile.cpp
-  src/assets/ReplayFolders.cpp
-  src/assets/SaveFile.cpp
-  src/assets/SaveFiles.cpp
-  src/assets/SettingsFile.cpp
-  src/assets/TextLines.cpp
-  src/assets/TextureFiles.cpp
-  src/assets/WaveFile.cpp
+  src/assets/files/ByteReader.cpp
+  src/assets/files/DataFolder.cpp
+  src/assets/files/Files.cpp
+  src/assets/files/TextLines.cpp
+  src/assets/formats/CourseFile.cpp
+  src/assets/formats/GameText.cpp
+  src/assets/formats/MidiFile.cpp
+  src/assets/formats/Model.cpp
+  src/assets/formats/Picture.cpp
+  src/assets/formats/TextureFiles.cpp
+  src/assets/formats/WaveFile.cpp
+  src/assets/player/ReplayFile.cpp
+  src/assets/player/ReplayFolders.cpp
+  src/assets/player/SaveFile.cpp
+  src/assets/player/SaveFiles.cpp
+  src/assets/player/SettingsFile.cpp
 )
 target_link_libraries(ace_assets PUBLIC ace_game PRIVATE ace_options)
 
 # What differs from device to device: the keys, where the files are.
 add_library(ace_platform STATIC
-  src/platform/DataPlace.cpp
-  src/platform/Device.cpp
-  src/platform/Gamepads.cpp
-  src/platform/Keyboard.cpp
-  $<IF:$<PLATFORM_ID:iOS>,src/platform/PhoneMotor.mm,src/platform/PhoneMotor.cpp>
-  src/platform/SavePlace.cpp
-  src/platform/ScreenGpu.cpp
-  src/platform/ScreenWatch.cpp
-  src/platform/Touches.cpp
-  src/platform/TouchLayout.cpp
-  src/platform/WindowIcon.cpp
+  src/platform/input/Gamepads.cpp
+  src/platform/input/Keyboard.cpp
+  src/platform/input/PhoneMotor$<IF:$<PLATFORM_ID:iOS>,.mm,.cpp>
+  src/platform/input/TouchLayout.cpp
+  src/platform/input/Touches.cpp
+  src/platform/screen/ScreenGpu.cpp
+  src/platform/screen/ScreenWatch.cpp
+  src/platform/screen/WindowIcon.cpp
+  src/platform/system/DataPlace.cpp
+  src/platform/system/Device.cpp
+  src/platform/system/SavePlace.cpp
 )
 target_link_libraries(ace_platform
   PUBLIC ace_game SDL3::SDL3
   PRIVATE ace_assets ace_options
 )
 if(IOS)
-  set_source_files_properties(src/platform/PhoneMotor.mm PROPERTIES
+  set_source_files_properties(src/platform/input/PhoneMotor.mm PROPERTIES
     COMPILE_OPTIONS -fobjc-arc
   )
   target_link_libraries(ace_platform
@@ -134,21 +134,21 @@ endif()
 
 # Draws the game's models, courses and effects on the graphics processor.
 add_library(ace_render STATIC
-  src/render/CourseMesh.cpp
-  src/render/DrawnCourse.cpp
-  src/render/DrawnModel.cpp
-  src/render/Effects.cpp
-  src/render/Font.cpp
-  src/render/Gpu.cpp
-  src/render/ModelCache.cpp
-  src/render/ModelLook.cpp
-  src/render/ParticleCloud.cpp
-  src/render/PropModels.cpp
-  src/render/Renderer.cpp
-  src/render/Scenery.cpp
-  src/render/TekturFont.cpp
-  src/render/Text.cpp
-  src/render/VgaFont.cpp
+  src/render/course/CourseMesh.cpp
+  src/render/course/DrawnCourse.cpp
+  src/render/course/Effects.cpp
+  src/render/course/Scenery.cpp
+  src/render/gpu/Gpu.cpp
+  src/render/gpu/Renderer.cpp
+  src/render/models/DrawnModel.cpp
+  src/render/models/ModelCache.cpp
+  src/render/models/ModelLook.cpp
+  src/render/models/ParticleCloud.cpp
+  src/render/models/PropModels.cpp
+  src/render/text/Font.cpp
+  src/render/text/TekturFont.cpp
+  src/render/text/Text.cpp
+  src/render/text/VgaFont.cpp
 )
 target_link_libraries(ace_render
   PUBLIC ace_assets SDL3::SDL3
@@ -157,11 +157,11 @@ target_link_libraries(ace_render
 
 # The sound effects and the music.
 add_library(ace_sound STATIC
-  src/sound/BankSynth.cpp
-  src/sound/EffectMixer.cpp
-  src/sound/InstrumentLoudness.cpp
-  src/sound/SongPlayer.cpp
   src/sound/SoundOutput.cpp
+  src/sound/effects/EffectMixer.cpp
+  src/sound/music/BankSynth.cpp
+  src/sound/music/InstrumentLoudness.cpp
+  src/sound/music/SongPlayer.cpp
 )
 target_link_libraries(ace_sound
   PUBLIC ace_assets SDL3::SDL3
@@ -176,15 +176,15 @@ if(IOS OR ANDROID)
 endif()
 if(ACE_TESTS OR NOT ACE_PHONE)
   add_library(ace_extractor STATIC
-    src/assets/extractor/Cabinet.cpp
-    src/assets/extractor/CourseReader.cpp
-    src/assets/extractor/IconReader.cpp
     src/assets/extractor/Installer.cpp
-    src/assets/extractor/LzxDecoder.cpp
-    src/assets/extractor/ProgramMemory.cpp
-    src/assets/extractor/Sha256.cpp
-    src/assets/extractor/TextReader.cpp
-    src/assets/extractor/X86Interpreter.cpp
+    src/assets/extractor/archive/Cabinet.cpp
+    src/assets/extractor/archive/LzxDecoder.cpp
+    src/assets/extractor/archive/Sha256.cpp
+    src/assets/extractor/program/CourseReader.cpp
+    src/assets/extractor/program/IconReader.cpp
+    src/assets/extractor/program/ProgramMemory.cpp
+    src/assets/extractor/program/TextReader.cpp
+    src/assets/extractor/program/X86Interpreter.cpp
   )
   target_link_libraries(ace_extractor PUBLIC ace_assets PRIVATE ace_options)
 endif()
@@ -212,20 +212,20 @@ endif()
 # The application: window, GPU, input and the main loop, on SDL3.
 set(appSources
   src/app/App.cpp
-  src/app/GlowingWords.cpp
-  src/app/InputUse.cpp
   src/app/Main.cpp
-  src/app/OverlayPainter.cpp
-  src/app/PictureFrame.cpp
-  src/app/PlayersWindow.cpp
-  src/app/RaceOverlay.cpp
-  src/app/Room.cpp
-  src/app/ScreenOverlays.cpp
   src/app/ScreenPictures.cpp
-  src/app/StartMessage.cpp
-  src/app/TouchButtons.cpp
-  src/app/WindowControl.cpp
-  src/app/WindowSize.cpp
+  src/app/display/PictureFrame.cpp
+  src/app/display/PlayersWindow.cpp
+  src/app/display/Room.cpp
+  src/app/display/WindowControl.cpp
+  src/app/display/WindowSize.cpp
+  src/app/input/InputUse.cpp
+  src/app/input/TouchButtons.cpp
+  src/app/overlay/GlowingWords.cpp
+  src/app/overlay/OverlayPainter.cpp
+  src/app/overlay/RaceOverlay.cpp
+  src/app/overlay/ScreenOverlays.cpp
+  src/app/overlay/StartMessage.cpp
 )
 if(ANDROID)
   # Android starts a game through Java, which loads it.
@@ -264,10 +264,10 @@ endif()
 # the player builds (docs/dev.md).
 if(NOT ACE_PHONE)
   add_executable(ace_viewer
-    src/viewer/CourseView.cpp
     src/viewer/Main.cpp
-    src/viewer/ModelView.cpp
-    src/viewer/Options.cpp
+    src/viewer/views/CourseView.cpp
+    src/viewer/views/ModelView.cpp
+    src/viewer/views/Options.cpp
   )
   target_link_libraries(ace_viewer
     PRIVATE ace_platform ace_render ace_options
@@ -372,116 +372,116 @@ if(ACE_TESTS)
   # them for another processor and for the iOS simulator too.
   set(testPrograms ace_game_tests)
   add_executable(ace_game_tests
-    tests/game/AttractModeTest.cpp
     tests/game/CameraReferenceTest.cpp
-    tests/game/CarLookTest.cpp
     tests/game/CarReferenceTest.cpp
-    tests/game/CarTest.cpp
-    tests/game/ControlsTest.cpp
-    tests/game/CourseDemoScreenTest.cpp
-    tests/game/CourseDressingTest.cpp
-    tests/game/DoorsTest.cpp
     tests/game/FeelTest.cpp
-    tests/game/FixedTimestepTest.cpp
     tests/game/GameRunnerTest.cpp
     tests/game/GameTest.cpp
-    tests/game/GridTest.cpp
-    tests/game/MenuScreenTest.cpp
-    tests/game/MotionTest.cpp
     tests/game/OpponentReferenceTest.cpp
-    tests/game/ParticlesTest.cpp
     tests/game/PlayedGameTest.cpp
-    tests/game/PlayersCameraTest.cpp
-    tests/game/PropsTest.cpp
-    tests/game/RaceCameraTest.cpp
-    tests/game/RaceScreenTest.cpp
-    tests/game/ReplayTest.cpp
-    tests/game/RandomTest.cpp
-    tests/game/RoadTest.cpp
-    tests/game/SaveDataTest.cpp
     tests/game/ScreenLengthTest.cpp
     tests/game/ScreenReferenceTest.cpp
     tests/game/SoundReferenceTest.cpp
-    tests/game/SoundsTest.cpp
     tests/game/SparkReferenceTest.cpp
     tests/game/StageTest.cpp
-    tests/game/VibrationTest.cpp
-    tests/game/WallsTest.cpp
-    tests/game/ZonesTest.cpp
-    tests/math/OrientationTest.cpp
-    tests/math/PoseTest.cpp
-    tests/math/TrigonometryTest.cpp
-    tests/math/Vector3Test.cpp
+    tests/game/base/ControlsTest.cpp
+    tests/game/base/FixedTimestepTest.cpp
+    tests/game/base/MotionTest.cpp
+    tests/game/base/RandomTest.cpp
+    tests/game/camera/PlayersCameraTest.cpp
+    tests/game/camera/RaceCameraTest.cpp
+    tests/game/car/CarLookTest.cpp
+    tests/game/car/CarTest.cpp
+    tests/game/car/GridTest.cpp
+    tests/game/car/WallsTest.cpp
+    tests/game/car/ZonesTest.cpp
+    tests/game/course/CourseDressingTest.cpp
+    tests/game/course/RoadTest.cpp
+    tests/game/player/SaveDataTest.cpp
+    tests/game/race/ParticlesTest.cpp
+    tests/game/race/ReplayTest.cpp
+    tests/game/race/SoundsTest.cpp
+    tests/game/race/VibrationTest.cpp
+    tests/game/screens/AttractModeTest.cpp
+    tests/game/screens/CourseDemoScreenTest.cpp
+    tests/game/screens/DoorsTest.cpp
+    tests/game/screens/MenuScreenTest.cpp
+    tests/game/screens/PropsTest.cpp
+    tests/game/screens/RaceScreenTest.cpp
+    tests/math/numbers/TrigonometryTest.cpp
+    tests/math/space/OrientationTest.cpp
+    tests/math/space/PoseTest.cpp
+    tests/math/space/Vector3Test.cpp
   )
   if(NOT IOS)
     set(testSources
-      tests/app/GlowingWordsTest.cpp
-      tests/app/InputUseTest.cpp
-      tests/app/OverlayTest.cpp
-      tests/app/PictureFrameTest.cpp
-      tests/app/RoomTest.cpp
-      tests/app/ScreenPicturesTest.cpp
-      tests/app/StartMessageTest.cpp
-      tests/app/TouchButtonsTest.cpp
-      tests/app/WindowControlTest.cpp
-      tests/app/WindowSizeTest.cpp
-      tests/assets/CourseFileTest.cpp
-      tests/assets/DataFolderTest.cpp
-      tests/assets/FilesTest.cpp
-      tests/assets/GameTextTest.cpp
-      tests/assets/MidiFileTest.cpp
-      tests/assets/ModelTest.cpp
-      tests/assets/PictureTest.cpp
-      tests/assets/ReplayFileTest.cpp
-      tests/assets/ReplayFoldersTest.cpp
-      tests/assets/SaveFileTest.cpp
-      tests/assets/SaveFilesTest.cpp
-      tests/assets/SettingsFileTest.cpp
-      tests/assets/TextureFilesTest.cpp
-      tests/assets/WaveFileTest.cpp
-      tests/assets/extractor/CabinetTest.cpp
-      tests/assets/extractor/CourseReaderTest.cpp
-      tests/assets/extractor/IconReaderTest.cpp
-      tests/assets/extractor/InstallerTest.cpp
-      tests/assets/extractor/Sha256Test.cpp
-      tests/assets/extractor/X86InterpreterTest.cpp
-      tests/DifferencesTest.cpp
-      tests/platform/GamepadsTest.cpp
-      tests/platform/KeyboardTest.cpp
-      tests/platform/ScreenGpuTest.cpp
-      tests/platform/ScreenWatchTest.cpp
-      tests/platform/TouchesTest.cpp
-      tests/platform/TouchLayoutTest.cpp
-      tests/render/CourseMeshTest.cpp
-      tests/render/DrawnCourseTest.cpp
-      tests/render/DrawnModelTest.cpp
-      tests/render/EffectsTest.cpp
-      tests/render/ModelLookTest.cpp
-      tests/render/PropModelsTest.cpp
-      tests/render/RendererTest.cpp
-      tests/render/SceneryTest.cpp
-      tests/render/TekturFontTest.cpp
-      tests/render/TextTest.cpp
-      tests/render/VgaFontTest.cpp
-      tests/sound/BankSynthTest.cpp
-      tests/sound/EffectMixerTest.cpp
-      tests/sound/InstrumentLoudnessTest.cpp
-      tests/sound/SongPlayerTest.cpp
-      tests/sound/SoundOutputTest.cpp
-      tests/viewer/OptionsTest.cpp
-      src/app/GlowingWords.cpp
-      src/app/InputUse.cpp
-      src/app/OverlayPainter.cpp
-      src/app/PictureFrame.cpp
-      src/app/RaceOverlay.cpp
-      src/app/Room.cpp
-      src/app/ScreenOverlays.cpp
       src/app/ScreenPictures.cpp
-      src/app/StartMessage.cpp
-      src/app/TouchButtons.cpp
-      src/app/WindowControl.cpp
-      src/app/WindowSize.cpp
-      src/viewer/Options.cpp
+      src/app/display/PictureFrame.cpp
+      src/app/display/Room.cpp
+      src/app/display/WindowControl.cpp
+      src/app/display/WindowSize.cpp
+      src/app/input/InputUse.cpp
+      src/app/input/TouchButtons.cpp
+      src/app/overlay/GlowingWords.cpp
+      src/app/overlay/OverlayPainter.cpp
+      src/app/overlay/RaceOverlay.cpp
+      src/app/overlay/ScreenOverlays.cpp
+      src/app/overlay/StartMessage.cpp
+      src/viewer/views/Options.cpp
+      tests/DifferencesTest.cpp
+      tests/app/ScreenPicturesTest.cpp
+      tests/app/display/PictureFrameTest.cpp
+      tests/app/display/RoomTest.cpp
+      tests/app/display/WindowControlTest.cpp
+      tests/app/display/WindowSizeTest.cpp
+      tests/app/input/InputUseTest.cpp
+      tests/app/input/TouchButtonsTest.cpp
+      tests/app/overlay/GlowingWordsTest.cpp
+      tests/app/overlay/OverlayTest.cpp
+      tests/app/overlay/StartMessageTest.cpp
+      tests/assets/extractor/InstallerTest.cpp
+      tests/assets/extractor/archive/CabinetTest.cpp
+      tests/assets/extractor/archive/Sha256Test.cpp
+      tests/assets/extractor/program/CourseReaderTest.cpp
+      tests/assets/extractor/program/IconReaderTest.cpp
+      tests/assets/extractor/program/X86InterpreterTest.cpp
+      tests/assets/files/DataFolderTest.cpp
+      tests/assets/files/FilesTest.cpp
+      tests/assets/formats/CourseFileTest.cpp
+      tests/assets/formats/GameTextTest.cpp
+      tests/assets/formats/MidiFileTest.cpp
+      tests/assets/formats/ModelTest.cpp
+      tests/assets/formats/PictureTest.cpp
+      tests/assets/formats/TextureFilesTest.cpp
+      tests/assets/formats/WaveFileTest.cpp
+      tests/assets/player/ReplayFileTest.cpp
+      tests/assets/player/ReplayFoldersTest.cpp
+      tests/assets/player/SaveFileTest.cpp
+      tests/assets/player/SaveFilesTest.cpp
+      tests/assets/player/SettingsFileTest.cpp
+      tests/platform/input/GamepadsTest.cpp
+      tests/platform/input/KeyboardTest.cpp
+      tests/platform/input/TouchLayoutTest.cpp
+      tests/platform/input/TouchesTest.cpp
+      tests/platform/screen/ScreenGpuTest.cpp
+      tests/platform/screen/ScreenWatchTest.cpp
+      tests/render/course/CourseMeshTest.cpp
+      tests/render/course/DrawnCourseTest.cpp
+      tests/render/course/EffectsTest.cpp
+      tests/render/course/SceneryTest.cpp
+      tests/render/gpu/RendererTest.cpp
+      tests/render/models/DrawnModelTest.cpp
+      tests/render/models/ModelLookTest.cpp
+      tests/render/models/PropModelsTest.cpp
+      tests/render/text/TekturFontTest.cpp
+      tests/render/text/TextTest.cpp
+      tests/render/text/VgaFontTest.cpp
+      tests/sound/SoundOutputTest.cpp
+      tests/sound/effects/EffectMixerTest.cpp
+      tests/sound/music/BankSynthTest.cpp
+      tests/sound/music/InstrumentLoudnessTest.cpp
+      tests/sound/music/SongPlayerTest.cpp
+      tests/viewer/views/OptionsTest.cpp
     )
     if(ANDROID)
       # Twice the same: a plain program, and an app, which alone can draw.

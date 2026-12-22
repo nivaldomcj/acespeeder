@@ -1,10 +1,10 @@
 #pragma once
 
 #include "PlayerFiles.hpp"
-#include "assets/extractor/CourseReader.hpp"
-#include "assets/extractor/Edition.hpp"
-#include "game/Course.hpp"
-#include "game/RaceSetup.hpp"
+#include "assets/extractor/program/CourseReader.hpp"
+#include "assets/extractor/program/Edition.hpp"
+#include "game/course/Course.hpp"
+#include "game/course/RaceSetup.hpp"
 
 #include <cstddef>
 #include <cstdint>

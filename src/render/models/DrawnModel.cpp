@@ -1,0 +1,117 @@
+#include "render/models/DrawnModel.hpp"
+
+#include "assets/files/Files.hpp"
+#include "assets/formats/Picture.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <utility>
+
+namespace ace::render {
+
+  namespace {
+
+    // Direct3D's Retained Mode counts v from the bottom row of a texture
+    // that a model names. For the game's own textures it is the top one, as
+    // for us.
+    std::vector<Vertex> CornersOf(const assets::Model& model,
+                                  std::size_t material, const ModelLook& look) {
+      const bool ownTexture = !look.texture.empty();
+      std::vector<Vertex> corners;
+      for (const assets::ModelTriangle& triangle : model.triangles) {
+        if (triangle.material != material) {
+          continue;
+        }
+        for (const assets::ModelCorner& corner : triangle.corners) {
+          Vertex& added = corners.emplace_back(Vertex{
+              .position = corner.position,
+              .normal = corner.normal,
+              .u = corner.u,
+              .v = ownTexture ? corner.v : 1.0f - corner.v,
+              .color = model.materials.at(material).color,
+          });
+          if (look.swapsTexture) {
+            std::swap(added.u, added.v);
+          }
+        }
+      }
+      return corners;
+    }
+
+  }  // namespace
+
+  TextureCache::TextureCache(const Gpu& gpu,
+                             const std::filesystem::path& folder)
+      : gpu(&gpu), files(folder) {}
+
+  const Texture* TextureCache::Find(std::string_view name) {
+    auto found = textures.find(name);
+    if (found == textures.end()) {
+      std::unique_ptr<Texture> texture;
+      if (const auto file = files.Find(name)) {
+        texture = std::make_unique<Texture>(
+            *gpu, assets::ReadPicture(assets::ReadFile(*file), name));
+      }
+      found = textures.emplace(name, std::move(texture)).first;
+    }
+    return found->second.get();
+  }
+
+  DrawnModel::DrawnModel(const Gpu& gpu, const assets::Model& model,
+                         const ModelLook& modelLook, TextureCache& textures) {
+    math::Vector3 low = model.triangles.front().corners.front().position;
+    math::Vector3 high = low;
+    for (std::size_t i = 0; i < model.materials.size(); ++i) {
+      const assets::ModelMaterial& material = model.materials.at(i);
+      const std::vector<Vertex> corners = CornersOf(model, i, modelLook);
+      if (corners.empty()) {
+        continue;
+      }
+      for (const Vertex& corner : corners) {
+        const auto& [x, y, z] = corner.position;
+        low = {
+            .x = std::min(low.x, x),
+            .y = std::min(low.y, y),
+            .z = std::min(low.z, z),
+        };
+        high = {
+            .x = std::max(high.x, x),
+            .y = std::max(high.y, y),
+            .z = std::max(high.z, z),
+        };
+      }
+      const std::string& texture =
+          modelLook.texture.empty() ? material.texture : modelLook.texture;
+      parts.push_back({
+          .mesh = Mesh(gpu, corners),
+          .texture = texture.empty() ? nullptr : textures.Find(texture),
+          .look = LookOfPart(modelLook, material),
+      });
+    }
+    middle = 0.5f * (low + high);
+    radius = 0.5f * Length(high - low);
+  }
+
+  void DrawnModel::AddTo(std::vector<SceneItem>& items,
+                         const Placement& placement,
+                         const std::optional<Fog>& fog) const {
+    for (const Part& part : parts) {
+      SceneItem& item = items.emplace_back(SceneItem{
+          .mesh = &part.mesh,
+          .texture = part.texture,
+          .placement = placement,
+          .look = part.look,
+      });
+      item.look.fog = fog;
+    }
+  }
+
+  const math::Vector3& DrawnModel::Middle() const {
+    return middle;
+  }
+
+  float DrawnModel::Radius() const {
+    return radius;
+  }
+
+}  // namespace ace::render
