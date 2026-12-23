@@ -1,5 +1,21 @@
-# Authors of the AceSpeeder port's own code and notes.
-# AceSpeeder! itself belongs to its original authors and is not part of
-# this project.
+The AceSpeeder port
+===================
 
-Nivaldo <nivaldomcj@gmail.com>
+The authors of this repository's own code and notes, the ones the LICENSE file
+means:
+
+  Nivaldo <nivaldomcj@gmail.com>
+
+
+AceSpeeder!
+===========
+
+The authors of the game this port follows, as its manual and its credits name
+them. The game is theirs. They have no part in this project, and the LICENSE
+file covers nothing of their work. THIRD-PARTY-LICENSES.md says who holds which
+rights.
+
+  Takahiro Nakatani (RAINGRAPH)  the game's creator and director
+  Wataru Kawakami                the graphics and the machines' models
+  Kazumasa Kohara                the sound effects and music
+  T.Phuta                        music

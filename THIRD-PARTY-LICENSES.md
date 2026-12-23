@@ -1,6 +1,12 @@
 # Third-party licenses
 
-Our own code is under the [MIT License](LICENSE). AceSpeeder itself, its files and its name belong to their authors and are no part of this project. What follows was made by others: the build downloads each piece, pinned to its version and its hash, SHA-256 or, for Google's Android packages, the SHA-1 Google publishes (`cmake/Dependencies.cmake`, `cmake/WindowsToolchain.cmake`, `cmake/AndroidTools.cmake`, `build.sh`, `build.ps1`), and none of it is in this repository, but for the places in SDL's source that `cmake/PatchSdl.cmake` quotes and the helpers that SPIRV-Cross writes into the shaders for Metal. First what the game carries, then what the build puts into its data, last what only builds or tests it.
+Our own code is under the [MIT License](LICENSE). AceSpeeder! itself, its files and its name belong to their authors; it comes first here. Everything after that was made by others too: the build downloads each piece, pinned to its version and its hash, SHA-256 or, for Google's Android packages, the SHA-1 Google publishes (`cmake/Dependencies.cmake`, `cmake/WindowsToolchain.cmake`, `cmake/AndroidTools.cmake`, `build.sh`, `build.ps1`), and none of it is in this repository, but for the places in SDL's source that `cmake/PatchSdl.cmake` quotes and the helpers that SPIRV-Cross writes into the shaders for Metal. First what the game carries, then what the build puts into its data, last what only builds or tests it.
+
+## The game itself
+
+AceSpeeder!, the game this port follows, isn't in this repository, and the build doesn't download it: it reads the player's own copy. Our license gives no rights to any of it.
+
+The game's manual names who holds the copyrights: Takahiro Nakatani (RAINGRAPH) for the program, Wataru Kawakami for the models of the machines, Kazumasa Kohara for music and the sound effects, and T.Phuta for music. The game is given away as freeware; the download is [on Vector](https://www.vector.co.jp/download/file/win95/game/fh666839.html), and its own terms are in the installer and the manual. This port is unofficial, and the game's authors have no part in it.
 
 ## In the game
 

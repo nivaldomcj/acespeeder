@@ -6,13 +6,15 @@
 #   scripts/guard.sh --staged   files staged for the next commit (the hook)
 #   scripts/guard.sh --all      every file git tracks or would add
 #
-# To commit an image of our own one day, add its path as an exception here.
+# The exceptions, each by its path, are the README's pictures of the port.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 readonly MAX_BYTES=$((1024 * 1024))
 readonly BLOCKED_DIRS='^(originals|extracted|analysis|captures|private|\.vm)/'
-readonly BLOCKED_TYPES='(\.(exe|dll|cab|x|bmp|png|jpe?g|gif|ico|wav|mid|midi|dat|sav)|\.rea-bundle\.json)$'
+readonly BLOCKED_TYPES='(\.(exe|dll|cab|x|bmp|png|jpe?g|gif|webp|ico|wav|mid|midi|dat|sav)|\.rea-bundle\.json)$'
+
+readonly EXCEPTIONS='^docs/pictures/(race|macos)\.webp$'
 
 case "${1:-}" in
   --staged) mode=staged ;;
@@ -54,7 +56,9 @@ shopt -s nocasematch
 problems=0
 while IFS= read -r -d '' file; do
   reason=""
-  if [[ $file =~ $BLOCKED_DIRS ]]; then
+  if [[ $file =~ $EXCEPTIONS ]]; then
+    continue
+  elif [[ $file =~ $BLOCKED_DIRS ]]; then
     reason="folder for game material"
   elif [[ $file =~ $BLOCKED_TYPES ]]; then
     reason="file type of game material"
