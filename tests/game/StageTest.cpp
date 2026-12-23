@@ -177,9 +177,12 @@ TEMPLATE_TEST_CASE_SIG("a stage can be finished, and opens the next", "",
 
   // All that the next start knows.
   const SaveData kept = saves.Load();
-  const Rank rank =
-      std::get<ClosingScreen>(sitting.Played().CurrentScreen()).StageRank();
+  const auto& closing =
+      std::get<ClosingScreen>(sitting.Played().CurrentScreen());
+  const Rank rank = closing.StageRank();
   CHECK(rank != Rank::NONE);
+  // The original's last stage was the last one left.
+  CHECK(closing.ShowsCredits() == (STAGE == ace::game::STAGES - 1));
   CHECK(kept.bestRanks.at(static_cast<std::size_t>(STAGE)) == rank);
   for (int number = 0; number < ace::game::CoursesIn(STAGE); ++number) {
     const CourseNumber course{.stage = STAGE, .course = number};

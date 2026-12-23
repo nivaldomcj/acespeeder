@@ -201,13 +201,18 @@ namespace ace::game {
   }
 
   void Game::Run(ClosingScreen& closing) {
-    const bool isOver = closing.Advance();
+    const bool isOver = closing.Advance(controls);
     if (closing.SoundsRank()) {
       sounds.Start(Sound::LAP);
     }
-    if (isOver) {
+    if (!isOver) {
+      return;
+    }
+    if (closing.ShowsCredits()) {
       screen = OpeningScreen{};
       tune.reset();
+    } else {
+      OpenMenu();
     }
   }
 
@@ -253,10 +258,15 @@ namespace ace::game {
     if (setup.course.course == CoursesIn(setup.course.stage)) {
       const Rank rank = RankStage(setup.course.stage, setup.courseTimes,
                                   setup.retries, setup.power);
+      const bool wasFinished = save.HasFinishedOriginal();
       save.Keep(setup.course.stage, rank);
       ++saveCount;
       setup.course.course = 0;
-      screen = ClosingScreen(rank);
+      // The original shows the credits after every stage. Here they come
+      // once, with the last rank that was missing.
+      const bool isLastLeft = !wasFinished && save.HasFinishedOriginal();
+      screen = ClosingScreen(rank, isLastLeft ? ClosingScreen::Kind::CREDITS
+                                              : ClosingScreen::Kind::RANK);
       PlayTune(Tune::CLOSING);
       return;
     }

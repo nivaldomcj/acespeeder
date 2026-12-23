@@ -187,3 +187,19 @@ TEST_CASE(
   // The glow goes by itself.
   CHECK(DetailOf(ace::game::Options{.glow = false}) == Detail{.glow = false});
 }
+
+TEST_CASE("the original is finished once each of its stages has a rank") {
+  SaveData save;
+  CHECK(!save.HasFinishedOriginal());
+  for (int stage = 0; stage < STAGES; ++stage) {
+    CHECK(!save.HasFinishedOriginal());
+    save.Keep(stage, Rank::F);
+  }
+  CHECK(save.HasFinishedOriginal());
+  // The remix's ranks count for nothing in it.
+  SaveData remix;
+  for (int stage = STAGES; stage < ace::game::ALL_STAGES; ++stage) {
+    remix.Keep(stage, Rank::A);
+  }
+  CHECK(!remix.HasFinishedOriginal());
+}

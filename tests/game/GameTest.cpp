@@ -128,6 +128,16 @@ namespace {
       }
     }
 
+    // Runs a whole stage of the original in Racing, from the menu on.
+    void FinishStage(int stage) {
+      StartRace(Choice::RACING, CourseNumber{.stage = stage}.Index());
+      for (int course = 0; course < ace::game::COURSES_PER_STAGE; ++course) {
+        REQUIRE(IsOn<RaceScreen>());
+        FinishRace();
+      }
+      REQUIRE(IsOn<ClosingScreen>());
+    }
+
     // Stops to one side, out of the others' way, until the time is out.
     void Stop() {
       FlyBy();
@@ -145,6 +155,10 @@ namespace {
       Press(Control::RIGHT);
       Press(Control::BUTTON);
       WaitFor<MenuScreen>();
+    }
+
+    [[nodiscard]] const ClosingScreen& Closing() const {
+      return std::get<ClosingScreen>(game.CurrentScreen());
     }
 
     [[nodiscard]] const Game& Played() const {
@@ -281,12 +295,13 @@ TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
   // Once for each replay, for each course's times, and for the rank.
   CHECK(player.Played().SaveCount() == before + 13);
   CHECK(player.Played().KeptReplayCount() == 6);
-  const Rank rank =
-      std::get<ClosingScreen>(player.Played().CurrentScreen()).StageRank();
+  const Rank rank = player.Closing().StageRank();
   CHECK(rank != Rank::NONE);
   CHECK(player.Played().Saved().bestRanks.front() == rank);
   CHECK(player.Played().Saved().IsOpen(1));
-  // It has its own tune, and the rank a sound; the opening is silent.
+  // Other stages are left, so there are no credits.
+  CHECK(!player.Closing().ShowsCredits());
+  // It has its own tune, and the rank a sound.
   CHECK(player.Played().Music().value_or(Tune{}).number == Tune::CLOSING);
   int sounds = 0;
   while (player.IsOn<ClosingScreen>()) {
@@ -294,8 +309,54 @@ TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {
     sounds += player.Played().Sounds().Starts(Sound::LAP) ? 1 : 0;
   }
   CHECK(sounds == 1);
+  REQUIRE(player.IsOn<MenuScreen>());
+  CHECK(player.Played().Music().value_or(Tune{}).number == Tune::MENU);
+}
+
+TEST_CASE("the button leads from the rank to the menu") {
+  // The rank is fully there by then, and long from gone.
+  constexpr int READ = 100;
+  // The doors close in fewer.
+  constexpr int SOON = 70;
+  Player player;
+  player.FinishStage(0);
+  for (int tick = 0; tick < READ; ++tick) {
+    player.Tick();
+  }
+  REQUIRE(player.IsOn<ClosingScreen>());
+  player.Press(Control::BUTTON);
+  for (int tick = 0; tick < SOON; ++tick) {
+    player.Tick();
+  }
+  CHECK(player.IsOn<MenuScreen>());
+}
+
+TEST_CASE("the last stage left brings the credits, once") {
+  // Whichever it is: here the third, as in a save made by hand.
+  constexpr int LEFT = 2;
+  SaveData save;
+  for (int stage = 0; stage < ace::game::STAGES; ++stage) {
+    if (stage != LEFT) {
+      save.Keep(stage, Rank::F);
+    }
+  }
+  Player player(CourseSet{}.set(), {}, save);
+  player.FinishStage(LEFT);
+  CHECK(player.Closing().ShowsCredits());
+  while (player.IsOn<ClosingScreen>()) {
+    player.Tick();
+  }
+  // As in the original, whose opening is silent.
   REQUIRE(player.IsOn<OpeningScreen>());
   CHECK(!player.Played().Music().has_value());
+
+  // The same stage again.
+  player.FinishStage(LEFT);
+  CHECK(!player.Closing().ShowsCredits());
+  while (player.IsOn<ClosingScreen>()) {
+    player.Tick();
+  }
+  CHECK(player.IsOn<MenuScreen>());
 }
 
 TEST_CASE("a stage of the remix has four courses, then the closing") {
@@ -312,6 +373,7 @@ TEST_CASE("a stage of the remix has four courses, then the closing") {
     CHECK(player.Played().Saved().RecordOf(number).raceTime < 30.0);
   }
   REQUIRE(player.IsOn<ClosingScreen>());
+  CHECK(!player.Closing().ShowsCredits());
   CHECK(player.Played().SaveCount() == before + 9);
   // All in time: the best, with every retry left.
   CHECK(player.Played().Saved().bestRanks.at(7) == Rank::A);

@@ -59,8 +59,9 @@ TEST_CASE("skipping the opening shows its last part at once") {
 
 TEST_CASE("the closing sequence lasts as long as the original's") {
   ClosingScreen closing;
-  CHECK(Near(TicksUntilOver([&](const Controls&) { return closing.Advance(); }),
-             1636));
+  CHECK(Near(
+      TicksUntilOver([&](const Controls& c) { return closing.Advance(c); }),
+      1636));
 }
 
 TEST_CASE("the course demo's last part can't be cut short") {

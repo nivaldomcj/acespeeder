@@ -825,7 +825,7 @@ TEST_CASE("the closing shows its cards, which fade, and the stage's rank") {
   bool hasRank = false;
   std::size_t most = 0;
   for (bool isOver = false; !isOver;) {
-    isOver = closing.Advance();
+    isOver = closing.Advance({});
     const Overlay now = ace::app::ClosingOverlay(closing, Texts());
     const bool hasCard = closing.CardShown().has_value();
     const float brightness =

@@ -411,6 +411,7 @@ if(ACE_TESTS)
     tests/game/race/SoundsTest.cpp
     tests/game/race/VibrationTest.cpp
     tests/game/screens/AttractModeTest.cpp
+    tests/game/screens/ClosingScreenTest.cpp
     tests/game/screens/CourseDemoScreenTest.cpp
     tests/game/screens/DoorsTest.cpp
     tests/game/screens/MenuScreenTest.cpp

@@ -31,6 +31,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - Gamepads can be plugged in at any time; they and phones vibrate when you hit something, land or take a boost.
 - One program for a window and for fullscreen, which starts as you left it, with the race you picked last.
 - The original's stages and the remix's in one game.
+- The credits play once, when you have finished all six stages, and not after each of them: there you only see your rank.
 - The game waits while it can't be seen, and a race pauses by itself when you leave the app on a phone, lock a PC or lose the gamepad.
 - A replay you save never writes over the one that came with the game.
 - The music sounds the same on every system, played with one free sound bank.

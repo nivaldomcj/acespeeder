@@ -388,7 +388,7 @@ TEST_CASE("the closing goes as the original's") {
   ClosingScreen closing(Rank::C);
   for (int tick = 0; tick < ticks; ++tick) {
     INFO("tick " << tick);
-    REQUIRE(closing.Advance() == (tick == ticks - 1));
+    REQUIRE(closing.Advance({}) == (tick == ticks - 1));
     REQUIRE(IsNear(ClosingScreen::Camera(), ReadStand(file)));
     REQUIRE(Length(ClosingScreen::Light() - ReadVector(file)) < NEAR_LOOK);
     REQUIRE(closing.SoundsRank() == (file.Int() == 2));

@@ -8,11 +8,48 @@
 
 namespace ace::game {
 
-  bool ClosingScreen::Advance() {
+  namespace {
+
+    // All on the screen's own clock. When it is over: with the credits, and
+    // with the rank alone.
+    constexpr double CREDITS_END = 2700.0;
+    constexpr double RANK_END = 450.0;
+
+    // The doors take this long to open at the start and to close at the end.
+    constexpr double DOORS = 100.0;
+
+    // When the rank's card comes, among the credits and alone.
+    constexpr double RANK_AMONG_CREDITS = 2000.0;
+    constexpr double RANK_ALONE = 50.0;
+    // How long after that its sound starts.
+    constexpr double RANK_SOUND = 100.0;
+
+    // A card comes a while after its time has begun, and is gone as long
+    // before it ends.
+    constexpr double EDGE = 30.0;
+    constexpr double FADE = 60.0;
+
+    double RankFrom(ClosingScreen::Kind kind) {
+      return kind == ClosingScreen::Kind::CREDITS ? RANK_AMONG_CREDITS
+                                                  : RANK_ALONE;
+    }
+
+  }  // namespace
+
+  ClosingScreen::ClosingScreen(Rank rank, Kind kind)
+      : rank(rank),
+        kind(kind),
+        end(kind == Kind::CREDITS ? CREDITS_END : RANK_END) {}
+
+  bool ClosingScreen::Advance(const Controls& controls) {
     constexpr double SPIN = -0.02;
-    constexpr double OPEN = 100.0;
-    constexpr double CLOSING = 2600.0;
     const double time = ScreenTimeAt(ticks);
+    // Not before the card is fully there: who presses through the results
+    // still sees it.
+    if (kind == Kind::RANK && controls.IsPressed(Control::BUTTON) &&
+        time > RANK_ALONE + EDGE + FADE) {
+      end = std::min(end, time + DOORS);
+    }
     props.Advance();
     props.Put({
         .kind = PropKind::ROLL,
@@ -23,18 +60,17 @@ namespace ace::game {
             },
     });
     doors.Advance();
-    if (ScreenTimeAt(ticks + 1) < OPEN) {
+    if (ScreenTimeAt(ticks + 1) < DOORS) {
       doors.Open(time);
-    } else if (time > CLOSING) {
-      doors.Close(time - CLOSING);
+    } else if (time > end - DOORS) {
+      doors.Close(time - (end - DOORS));
     }
-    const bool isOver = ticks >= LENGTH;
     ++ticks;
-    return isOver;
+    return time > end;
   }
 
-  int ClosingScreen::TicksLeft() const {
-    return std::max(LENGTH - ticks, 0);
+  bool ClosingScreen::ShowsCredits() const {
+    return kind == Kind::CREDITS;
   }
 
   Rank ClosingScreen::StageRank() const {
@@ -55,35 +91,38 @@ namespace ace::game {
         Span{.card = Card::GRAPHICS, .from = 1000.0},
         Span{.card = Card::SOUND, .from = 1300.0},
         Span{.card = Card::MUSIC, .from = 1600.0},
-        Span{.card = Card::RANK, .from = 2000.0},
+        Span{.card = Card::RANK, .from = RANK_AMONG_CREDITS},
         Span{.card = Card::PRODUCTION, .from = 2400.0},
     };
     const double time = ScreenTimeAt(ticks);
-    for (const Span& span : SPANS) {
-      const double part = (time - span.from) / LENGTH_OF_CARD;
-      if (part < 0.0 || part >= 1.0) {
-        continue;
+    // The card, if it can be seen between these two times.
+    const auto shownIn = [time](Card card, double from,
+                                double to) -> std::optional<ShownCard> {
+      const double brightness = std::clamp(
+          (std::min(time - from, to - time) - EDGE) / FADE, 0.0, 1.0);
+      if (brightness == 0.0) {
+        return std::nullopt;
       }
-      // It comes from a tenth of its time on, and is gone a tenth before
-      // the end.
-      constexpr double EDGE = 0.1;
-      constexpr double FADE = 0.2;
-      const double brightness =
-          std::clamp((std::min(part, 1.0 - part) - EDGE) / FADE, 0.0, 1.0);
-      if (brightness > 0.0) {
-        return ShownCard{
-            .card = span.card,
-            .brightness = static_cast<float>(brightness),
-        };
+      return ShownCard{
+          .card = card,
+          .brightness = static_cast<float>(brightness),
+      };
+    };
+    if (kind == Kind::RANK) {
+      return shownIn(Card::RANK, RANK_ALONE, end);
+    }
+    for (const Span& span : SPANS) {
+      if (const auto shown =
+              shownIn(span.card, span.from, span.from + LENGTH_OF_CARD)) {
+        return shown;
       }
     }
     return std::nullopt;
   }
 
   bool ClosingScreen::SoundsRank() const {
-    // The tick after which its clock is past 2,100.
-    constexpr int SOUND = 1273;
-    return ticks == SOUND + 1;
+    const double sound = RankFrom(kind) + RANK_SOUND;
+    return ScreenTimeAt(ticks - 1) > sound && ScreenTimeAt(ticks - 2) <= sound;
   }
 
   const Props& ClosingScreen::Models() const {
@@ -108,6 +147,8 @@ namespace ace::game {
 
   void ClosingScreen::AddTo(Fingerprint& fingerprint) const {
     fingerprint.Add(static_cast<int>(rank));
+    fingerprint.Add(static_cast<int>(kind));
+    fingerprint.Add(end);
     fingerprint.Add(ticks);
     props.AddTo(fingerprint);
     doors.AddTo(fingerprint);

@@ -110,6 +110,10 @@ namespace ace::game {
     // Replay needs only the replays. Original: 0x420510, in Menu_Update.
     [[nodiscard]] bool IsOpen(int stage) const;
 
+    // Whether each of the original's stages has a rank. The remix's don't
+    // count.
+    [[nodiscard]] bool HasFinishedOriginal() const;
+
     [[nodiscard]] const CourseRecord& RecordOf(CourseNumber course) const;
 
     // Keeps whichever is less than the best so far. Original: 0x419a20.

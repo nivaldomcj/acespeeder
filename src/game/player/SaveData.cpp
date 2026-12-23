@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 
 namespace ace::game {
 
@@ -35,6 +36,12 @@ namespace ace::game {
     };
     return stage == 0 || hasRank(stage - 1) ||
            (IsRemix(stage) && hasRank(stage));
+  }
+
+  bool SaveData::HasFinishedOriginal() const {
+    return std::ranges::none_of(
+        std::span(bestRanks).first<static_cast<std::size_t>(STAGES)>(),
+        [](Rank rank) { return rank == Rank::NONE; });
   }
 
   const CourseRecord& SaveData::RecordOf(CourseNumber course) const {
