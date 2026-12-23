@@ -1,17 +1,19 @@
 #pragma once
 
 #include "assets/formats/Model.hpp"
+#include "assets/formats/Picture.hpp"
 #include "assets/formats/TextureFiles.hpp"
 #include "render/gpu/Renderer.hpp"
 #include "render/gpu/Scene.hpp"
 #include "render/models/ModelLook.hpp"
 
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace ace::render {
@@ -22,13 +24,23 @@ namespace ace::render {
   public:
     TextureCache(const Gpu& gpu, const std::filesystem::path& folder);
 
+    // Makes the texture of a picture that isn't used as it is in its file.
+    using Arrange = assets::Picture (*)(const assets::Picture&);
+
     // The texture of this name, or none if the game doesn't have it.
-    const Texture* Find(std::string_view name);
+    const Texture* Find(std::string_view name, Arrange arrange = nullptr,
+                        Texture::Sizes sizes = Texture::Sizes::ALL);
+
+    // The picture itself, read anew each time.
+    [[nodiscard]] std::optional<assets::Picture> Read(
+        std::string_view name) const;
 
   private:
     const Gpu* gpu;
     assets::TextureFiles files;
-    std::map<std::string, std::unique_ptr<Texture>, std::less<>> textures;
+    std::map<std::tuple<std::string, Arrange, Texture::Sizes>,
+             std::unique_ptr<Texture>>
+        textures;
   };
 
   // One of the game's models, ready to be drawn. The Gpu and the textures

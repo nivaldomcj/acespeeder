@@ -26,8 +26,9 @@ namespace ace::render {
     // Makes a scene of what there is around a viewer. ticks is how long the
     // course has been shown. The camera's place and direction are the
     // caller's; the scene's are set for a race.
-    // What is too far away is left out, always measured from the viewer; the
-    // original measures scenery and searchlights from the player's machine.
+    // Everything is in it, however far away; the original leaves out the
+    // road beyond 5,000 units and the rest beyond 9,000, and so shows things
+    // all at once when one comes near.
     // sign: where the sign with the game's name stands, if not where it does
     // in a race.
     [[nodiscard]] Scene MakeScene(
@@ -42,12 +43,13 @@ namespace ace::render {
     // Adds the searchlights, which shine over everything else.
     void AddSearchlights(Scene& scene, float ticks) const;
 
+    // For what else there is on the course.
+    [[nodiscard]] const Fog& Haze() const;
+
   private:
     struct Piece {
       std::optional<Mesh> textured;
       std::optional<Mesh> plain;
-      // How far it can be seen.
-      game::Reach reach;
     };
     struct StandingGate {
       const DrawnModel* model = nullptr;
@@ -65,6 +67,8 @@ namespace ace::render {
     Light light;
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;
+    const Texture* skyTexture = nullptr;
+    Fog haze;
     const Texture* roadTexture = nullptr;
     std::vector<Piece> road;
     std::vector<StandingGate> gates;

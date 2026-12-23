@@ -7,8 +7,10 @@
 #include "game/Game.hpp"
 #include "game/course/Course.hpp"
 #include "game/course/CourseDressing.hpp"
+#include "game/player/SaveData.hpp"
 #include "render/course/DrawnCourse.hpp"
 #include "render/gpu/Gpu.hpp"
+#include "render/gpu/Renderer.hpp"
 #include "render/gpu/Scene.hpp"
 #include "render/models/ModelCache.hpp"
 #include "render/models/ParticleCloud.hpp"
@@ -18,6 +20,9 @@
 #include <optional>
 
 namespace ace::app {
+
+  // How smooth the player has the pictures.
+  render::Smoothing SmoothingOf(const game::Options& options);
 
   // What the game's screens look like.
   class ScreenPictures {
@@ -36,9 +41,11 @@ namespace ace::app {
     bool Dress(const game::Game& game);
 
     // The picture part of the way (0 to 1) from the last tick but one to the
-    // last. frame: how it lies in the window.
+    // last. frame: how it lies in the window. rate: the pictures a second,
+    // to be written on it.
     [[nodiscard]] render::Scene Draw(const game::Game& game, float part,
-                                     const PictureFrame& frame = {});
+                                     const PictureFrame& frame = {},
+                                     const std::optional<int>& rate = {});
 
   private:
     [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part,

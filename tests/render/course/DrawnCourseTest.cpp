@@ -47,12 +47,12 @@ namespace {
     });
   }
 
-  constexpr Vector3 GROUND{.x = 32'000.0f, .y = 32'000.0f, .z = 32'000.0f};
-  constexpr Vector3 SKY{.x = 16'200.0f, .y = 10'125.0f, .z = 16'200.0f};
+  constexpr Vector3 GROUND{.x = 128'000.0f, .y = 128'000.0f, .z = 128'000.0f};
+  constexpr Vector3 SKY{.x = 64'800.0f, .y = 40'500.0f, .z = 64'800.0f};
 
 }  // namespace
 
-TEST_CASE("the sky and the ground go along with the viewer, without fog") {
+TEST_CASE("the sky and the ground go along with the viewer") {
   const TestGpu gpu;
   const MadeData data(CourseModels());
   ModelCache models(gpu.Get(), data.Path());
@@ -65,16 +65,26 @@ TEST_CASE("the sky and the ground go along with the viewer, without fog") {
     if (item.placement.scale == GROUND) {
       // In steps of 8,000.
       CHECK(item.placement.position == Vector3{.x = 8000.0f, .z = -8000.0f});
-      CHECK_FALSE(item.look.fog.has_value());
+      // Its texture isn't stretched.
+      CHECK(item.look.scaleU == 4.0f);
+      CHECK(item.look.scaleV == 4.0f);
+      // It has gone over into the haze where it meets the sky.
+      CHECK(item.look.fog.value_or(ace::render::Fog{.end = SKY.x}).end <
+            0.95f * SKY.x);
     }
     if (item.placement.scale == SKY) {
       CHECK(item.placement.position == Vector3{.x = 8100.0f, .z = -100.0f});
       CHECK_FALSE(item.look.fog.has_value());
+      // Its foot, at 0, stays off the texture's edge, where the sky's top
+      // would shine through; its top stays where it is.
+      CHECK(item.look.moveV > 0.01f);
+      CHECK(item.look.moveV < 0.03f);
+      CHECK(item.look.scaleV + item.look.moveV == 1.0f);
     }
   }
 }
 
-TEST_CASE("what is far from the viewer is left out") {
+TEST_CASE("everything is drawn, however far away it is") {
   const TestGpu gpu;
   const MadeData data(CourseModels());
   ModelCache models(gpu.Get(), data.Path());
@@ -82,17 +92,18 @@ TEST_CASE("what is far from the viewer is left out") {
   ring.buildings.push_back({.position = 0.5f});
   const DrawnCourse course(gpu.Get(), ring, models,
                            {{.position = 1.0f, .sideways = 2000.0f}});
-  const auto count = [&](float x) {
+  // The largest course is 52,000 units across.
+  for (const float x : {0.0f, 8000.0f, 20'000.0f, 52'000.0f}) {
+    CAPTURE(x);
     Scene scene = course.MakeScene({.x = x}, {}, 0.0f);
-    const std::size_t before = scene.items.size();
+    // Ground, sky, two parts of the sign, four road pieces and a building.
+    CHECK(scene.items.size() == 9);
     course.AddSearchlights(scene, 0.0f);
-    return std::pair(before, scene.items.size() - before);
-  };
-  // Ground, sky, two parts of the sign, four road pieces and a building.
-  CHECK(count(0.0f) == std::pair(std::size_t{9}, std::size_t{1}));
-  // The ring is 1,000 units around the origin.
-  CHECK(count(8000.0f) == std::pair(std::size_t{3}, std::size_t{1}));
-  CHECK(count(20'000.0f) == std::pair(std::size_t{2}, std::size_t{0}));
+    CHECK(scene.items.size() == 10);
+    // Nothing of it is behind the sky, and the sky not too far to be drawn.
+    CHECK(x < 0.95f * SKY.x);
+    CHECK(Length(Vector3{.x = SKY.x, .y = SKY.y}) < scene.camera.far);
+  }
 }
 
 TEST_CASE("the open ground is only that, and the sky") {
@@ -182,6 +193,9 @@ TEST_CASE("without the sky, the objects or the lights they are not drawn") {
   const Scene dark = draw({.sky = false});
   CHECK(CountAt(dark, SKY) == 0);
   CHECK(dark.background.blue > 0.0f);
+  // The ground goes over into that.
+  CHECK(dark.items.front().look.fog.value_or(ace::render::Fog{}).color ==
+        dark.background);
   CHECK(dark.items.size() == all.items.size() - 1);
   CHECK(draw({.objects = false}).items.size() == all.items.size() - 1);
   CHECK(draw({.lights = false}).items.size() == all.items.size() - 1);

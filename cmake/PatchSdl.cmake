@@ -331,6 +331,32 @@ replace_in_text(
 )
 file(WRITE ${file} "${text}")
 
+# The samples that smooth the edges are averaged at the end of a picture and
+# never read again. Apple's graphics processors can keep them to themselves,
+# which saves some 350 MB on a large screen; SDL gives them memory. We never
+# load or store such a texture, which this doesn't allow.
+set(file src/gpu/metal/SDL_gpu_metal.m)
+file(READ ${file} text)
+replace_in_text(
+"    textureDescriptor.storageMode = MTLStorageModePrivate;
+
+    textureDescriptor.usage = 0;
+"
+"    textureDescriptor.storageMode = MTLStorageModePrivate;
+#if !TARGET_OS_SIMULATOR
+    if (createinfo->sample_count > SDL_GPU_SAMPLECOUNT_1) {
+        if (@available(macOS 11.0, *)) {
+            if ([renderer->device supportsFamily:MTLGPUFamilyApple3]) {
+                textureDescriptor.storageMode = MTLStorageModeMemoryless;
+            }
+        }
+    }
+#endif
+
+    textureDescriptor.usage = 0;
+")
+file(WRITE ${file} "${text}")
+
 # The simulator says it has an older graphics processor than SDL asks for,
 # yet draws all we draw: there SDL doesn't ask.
 if(SIMULATOR)

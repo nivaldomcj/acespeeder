@@ -2,10 +2,15 @@
 
 #include "render/course/CourseMesh.hpp"
 #include "render/course/Effects.hpp"
+#include "render/course/Horizon.hpp"
+#include "render/course/RoadSheet.hpp"
 #include "render/course/Scenery.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
+#include <string>
 #include <utility>
 
 namespace ace::render {
@@ -20,14 +25,17 @@ namespace ace::render {
       return Mesh(gpu, corners);
     }
 
-    // Gates, buildings and searchlights show up to this distance.
-    constexpr float SCENERY_SIGHT = 9000.0f;
+    // The original's ground and sky, this many times as large, so that the
+    // largest course lies between them.
+    constexpr float LARGER = 4.0f;
+    // To the top of the sky and a little farther.
+    constexpr float FARTHEST = 80'000.0f;
 
     // The ground is a square that moves with the viewer in steps as wide as
     // its texture, so it never seems to move. Original: 0x413357.
     Placement GroundAround(const math::Vector3& viewer) {
       constexpr float STEP = 8000.0f;
-      constexpr float SIZE = 32'000.0f;
+      constexpr float SIZE = LARGER * 32'000.0f;
       return {
           .position =
               {
@@ -42,7 +50,9 @@ namespace ace::render {
     Placement SkyAround(const math::Vector3& viewer) {
       return {
           .position = {.x = viewer.x, .z = viewer.z},
-          .scale = {.x = 16'200.0f, .y = 10'125.0f, .z = 16'200.0f},
+          .scale =
+              LARGER *
+              math::Vector3{.x = 16'200.0f, .y = 10'125.0f, .z = 16'200.0f},
       };
     }
 
@@ -60,18 +70,24 @@ namespace ace::render {
         course(course),
         searchlights(std::move(searchlights)),
         detail(detail),
-        padTexture(models.Textures().Find("jboard.bmp")) {
+        padTexture(models.Textures().Find("jboard.bmp", nullptr,
+                                          Texture::Sizes::OF_SHEET)) {
     const int set = course.scenerySet + 1;
     sky = &models.Get(std::format("sky{}.x", set));
     ground = &models.Get(std::format("ground{}.x", set));
-    roadTexture = models.Textures().Find(std::format("course{}.bmp", set));
+    const std::string skyName = std::format("sky{}.bmp", set);
+    skyTexture = models.Textures().Find(skyName, HazySky);
+    const auto picture = models.Textures().Read(skyName);
+    haze = RaceHaze(detail.sky && picture ? HorizonOf(*picture) : NO_SKY);
+    roadTexture =
+        models.Textures().Find(std::format("course{}.bmp", set), RoadSheet);
     light.direction = CourseLight(course).forward;
 
-    for (const RoadPiece& piece : BuildRoad(course, tinted)) {
+    for (RoadPiece& piece : BuildRoad(course, tinted)) {
+      std::ranges::for_each(piece.textured, MoveToRoadSheet);
       road.push_back({
           .textured = MeshOf(gpu, piece.textured),
           .plain = MeshOf(gpu, piece.plain),
-          .reach = piece.reach,
       });
     }
     for (const game::Gate& gate : course.gates) {
@@ -104,11 +120,6 @@ namespace ace::render {
                                const math::Orientation& orientation,
                                float ticks,
                                const std::optional<math::Pose>& sign) const {
-    constexpr float SIGN_SIGHT = 5000.0f;
-    const auto within = [&](const Placement& placement, float sight) {
-      return Length(placement.position - viewer) < sight;
-    };
-
     Scene scene = MakeOpenGround(viewer, orientation);
     for (const Standing& standing : startSign) {
       Placement placement = standing.placement;
@@ -116,15 +127,10 @@ namespace ace::render {
         placement.position = sign->position;
         placement.orientation = sign->orientation;
       }
-      if (within(placement, SIGN_SIGHT)) {
-        standing.model->AddTo(scene.items, placement);
-      }
+      standing.model->AddTo(scene.items, placement, haze);
     }
     for (const Piece& piece : road) {
-      if (!InSight(piece.reach, viewer)) {
-        continue;
-      }
-      const Look look{.fog = RaceFog()};
+      const Look look{.fog = haze};
       if (piece.textured) {
         scene.items.push_back({
             .mesh = &*piece.textured,
@@ -137,19 +143,14 @@ namespace ace::render {
       }
     }
     for (const StandingGate& gate : gates) {
-      const Placement placement = PlaceGate(course, gate.gate, ticks);
-      if (within(placement, SCENERY_SIGHT)) {
-        gate.model->AddTo(scene.items, placement, RaceFog());
-      }
+      gate.model->AddTo(scene.items, PlaceGate(course, gate.gate, ticks), haze);
     }
     for (const Standing& building : buildings) {
-      if (within(building.placement, SCENERY_SIGHT)) {
-        building.model->AddTo(scene.items, building.placement, RaceFog());
-      }
+      building.model->AddTo(scene.items, building.placement, haze);
     }
     if (pads) {
       Look look = PadLook(ticks);
-      look.fog = RaceFog();
+      look.fog = haze;
       scene.items.push_back(
           {.mesh = &*pads, .texture = padTexture, .look = look});
     }
@@ -159,12 +160,31 @@ namespace ace::render {
   Scene DrawnCourse::MakeOpenGround(
       const math::Vector3& viewer, const math::Orientation& orientation) const {
     Scene scene{
-        .camera = {.position = viewer, .orientation = orientation},
+        .camera =
+            {
+                .position = viewer,
+                .orientation = orientation,
+                .far = FARTHEST,
+            },
         .light = light,
     };
-    ground->AddTo(scene.items, GroundAround(viewer));
+    ground->AddTo(scene.items, GroundAround(viewer), haze);
+    for (SceneItem& item : scene.items) {
+      item.look.scaleU = LARGER;
+      item.look.scaleV = LARGER;
+    }
     if (detail.sky) {
+      const std::size_t first = scene.items.size();
       sky->AddTo(scene.items, SkyAround(viewer));
+      for (std::size_t i = first; i < scene.items.size(); ++i) {
+        SceneItem& item = scene.items.at(i);
+        item.texture = skyTexture;
+        // The sky's foot lies on the texture's edge, at 0, where the
+        // opposite edge, the top of the sky, would show as a line.
+        constexpr float INSIDE = 4.0f / 256.0f;
+        item.look.scaleV = 1.0f - INSIDE;
+        item.look.moveV = INSIDE;
+      }
     } else {
       scene.background = NO_SKY;
     }
@@ -176,12 +196,14 @@ namespace ace::render {
       return;
     }
     for (const Searchlight& searchlight : searchlights) {
-      const Placement placement = PlaceSearchlight(course, searchlight, ticks);
-      if (Length(placement.position - scene.camera.position) < SCENERY_SIGHT) {
-        AddEffect(scene.items, *models, Effect::SEARCHLIGHT, placement, 0.0f,
-                  ticks, RaceFog());
-      }
+      AddEffect(scene.items, *models, Effect::SEARCHLIGHT,
+                PlaceSearchlight(course, searchlight, ticks), 0.0f, ticks,
+                haze);
     }
+  }
+
+  const Fog& DrawnCourse::Haze() const {
+    return haze;
   }
 
 }  // namespace ace::render

@@ -477,6 +477,13 @@ namespace ace::game {
       case SettingRow::PICTURE:
         options.widePicture = !options.widePicture;
         break;
+      case SettingRow::SMOOTHING:
+        options.smoothing =
+            Around(options.smoothing, step, Options::SMOOTHINGS);
+        break;
+      case SettingRow::FRAME_RATE:
+        options.showsFrameRate = !options.showsFrameRate;
+        break;
       case SettingRow::VIBRATION:
         options.vibration = !options.vibration;
         break;
@@ -641,6 +648,8 @@ namespace ace::game {
       }
     }
     rows.push_back(SettingRow::PICTURE);
+    rows.push_back(SettingRow::SMOOTHING);
+    rows.push_back(SettingRow::FRAME_RATE);
     rows.push_back(SettingRow::VIBRATION);
     return rows;
   }

@@ -1,6 +1,7 @@
 #include "render/gpu/Gpu.hpp"
 
 #include <utility>
+#include <vector>
 
 #ifdef SDL_PLATFORM_ANDROID
 #include <android/choreographer.h>
@@ -17,7 +18,7 @@ namespace ace::render {
     constexpr bool GPU_DEBUG = true;
 #endif
 
-    SDL_GPUDevice* OpenDevice(bool prefersLowPower) {
+    SDL_GPUDevice* OpenDevice(const GpuWishes& wished) {
       const SDL_PropertiesID wishes = SDL_CreateProperties();
       // SDL takes Direct3D 12 before Vulkan where a system has both.
       for (const char* const wish : {
@@ -33,15 +34,17 @@ namespace ace::render {
               SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN,
               SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN,
               SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN,
-              SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN,
           }) {
         SDL_SetBooleanProperty(wishes, wish, false);
       }
       SDL_SetBooleanProperty(
+          wishes, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN,
+          wished.isAnisotropic);
+      SDL_SetBooleanProperty(
           wishes, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, GPU_DEBUG);
       SDL_SetBooleanProperty(wishes,
                              SDL_PROP_GPU_DEVICE_CREATE_PREFERLOWPOWER_BOOLEAN,
-                             prefersLowPower);
+                             wished.prefersLowPower);
       SDL_GPUDevice* const device = SDL_CreateGPUDeviceWithProperties(wishes);
       SDL_DestroyProperties(wishes);
       return device;
@@ -75,22 +78,41 @@ namespace ace::render {
     SDL_DestroyGPUDevice(handle);
   }
 
-  Gpu::Gpu(bool prefersLowPower) : device(OpenDevice(prefersLowPower)) {
-    if (!device && prefersLowPower) {
-      SDL_Log(
-          "The low-power graphics processor can't be used (%s); the "
-          "default one draws",
-          SDL_GetError());
-      device.reset(OpenDevice(false));
+  Gpu::Gpu(const GpuWishes& wishes) {
+    // The screen's own graphics processor counts more than sharp textures.
+    std::vector<GpuWishes> tries;
+    for (const bool prefersLowPower : {true, false}) {
+      for (const bool isAnisotropic : {true, false}) {
+        if ((wishes.prefersLowPower || !prefersLowPower) &&
+            (wishes.isAnisotropic || !isAnisotropic)) {
+          tries.push_back({
+              .prefersLowPower = prefersLowPower,
+              .isAnisotropic = isAnisotropic,
+          });
+        }
+      }
     }
-    if (!device) {
-      throw RenderError(
-          "finding a graphics driver for Metal, Direct3D 12 or Vulkan");
+    for (const GpuWishes& next : tries) {
+      device.reset(OpenDevice(next));
+      if (device) {
+        hasAnisotropy = next.isAnisotropic;
+        return;
+      }
+      SDL_Log("No graphics processor%s%s can be used: %s",
+              next.prefersLowPower ? " with low power" : "",
+              next.isAnisotropic ? " with anisotropic filtering" : "",
+              SDL_GetError());
     }
+    throw RenderError(
+        "finding a graphics driver for Metal, Direct3D 12 or Vulkan");
   }
 
   SDL_GPUDevice* Gpu::Device() const {
     return device.get();
+  }
+
+  bool Gpu::HasAnisotropy() const {
+    return hasAnisotropy;
   }
 
   void WindowPicture::Submit::operator()(SDL_GPUCommandBuffer* handle) const {

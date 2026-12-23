@@ -29,14 +29,16 @@ struct Input {
 
 struct Output {
   float4 position : SV_Position;
-  float4 smoothColor : TEXCOORD0;
-  float3 smoothHighlight : TEXCOORD1;
+  centroid float4 smoothColor : TEXCOORD0;
+  centroid float3 smoothHighlight : TEXCOORD1;
   nointerpolation float4 flatColor : TEXCOORD2;
   nointerpolation float3 flatHighlight : TEXCOORD3;
   float2 place : TEXCOORD4;
+  // From the viewer.
+  centroid float3 away : TEXCOORD5;
 #ifdef WIRES
   // 1 at one corner of the triangle and 0 at the others, for each corner.
-  float3 corner : TEXCOORD5;
+  float3 corner : TEXCOORD6;
 #endif
 };
 
@@ -70,6 +72,7 @@ Output main(Input input) {
   output.flatColor = output.smoothColor;
   output.flatHighlight = highlight;
   output.place = input.place * texturePlace.xy + texturePlace.zw;
+  output.away = world.xyz - viewer.xyz;
 #ifdef WIRES
   // Every triangle has three corners of its own.
   uint corner = number % 3;

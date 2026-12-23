@@ -28,10 +28,11 @@ namespace ace::render {
 
   // Adds a machine (number 1 to 8) with its flame, which is as large as the
   // machine pushes hard: 1 is its best. Its shadow, if there is one, has a
-  // place of its own on the road. The placements' scales are not used.
+  // place of its own on the road. The placements' scales are not used. The
+  // fog is for all of it.
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
                   const Placement& placement,
                   const std::optional<Placement>& shadow, float push,
-                  float ticks);
+                  float ticks, const std::optional<Fog>& fog = std::nullopt);
 
 }  // namespace ace::render

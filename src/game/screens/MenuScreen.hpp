@@ -63,6 +63,10 @@ namespace ace::game {
       START_MAXIMIZED,
       // Wide, or the original's 4:3.
       PICTURE,
+      // How smooth its edges are.
+      SMOOTHING,
+      // Whether it is written on the screen.
+      FRAME_RATE,
       VIBRATION,
     };
 

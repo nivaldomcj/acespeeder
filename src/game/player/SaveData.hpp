@@ -36,6 +36,7 @@ namespace ace::game {
     // How many values graphics and each screen size can take.
     static constexpr int GRAPHICS_LEVELS = 8;
     static constexpr int SCREEN_SIZES = 3;
+    static constexpr int SMOOTHINGS = 3;
 
     // Which of the sky, the scenery and the lights are drawn: 0 for all
     // three, 7 for none.
@@ -57,6 +58,11 @@ namespace ace::game {
     bool fullscreen = false;
     // Out of fullscreen.
     bool startsMaximized = false;
+    // How smooth edges are, with nothing that flickers far away: 0 for
+    // neither, as in the original, 1 for 2x, 2 for 4x.
+    int smoothing = 1;
+    // Whether the pictures a second are written on the screen.
+    bool showsFrameRate = false;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;

@@ -137,6 +137,15 @@ TEST_CASE("a place goes over into the next segment and back") {
   CHECK(place == middle);
 }
 
+TEST_CASE("a segment reaches from its middle to its ends") {
+  const ace::game::Reach reach =
+      ace::game::ReachOf(ace::tests::RingCourse(), 1);
+  // Half way along, and a quarter circle's chord away from its ends.
+  CHECK(Length(reach.middle - ace::math::Vector3{.x = 750.0f, .z = 750.0f}) <
+        0.001f);
+  CHECK(std::abs(reach.radius - std::hypot(750.0f, 250.0f)) < 0.001f);
+}
+
 TEST_CASE("the game's roads lie where the original puts them") {
   // Made by the original's own functions (analysis/phase2/tracer).
   const std::string samples = ace::assets::ReadTextFile(

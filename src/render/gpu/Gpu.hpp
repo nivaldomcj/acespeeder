@@ -17,21 +17,30 @@ namespace ace::render {
         : std::runtime_error(what + " failed: " + SDL_GetError()) {}
   };
 
+  // What a graphics processor should be like. It is done without what there
+  // isn't.
+  struct GpuWishes {
+    // The low-power one where a computer has two.
+    bool prefersLowPower = false;
+    // One that keeps textures sharp at a flat angle; some phones have none.
+    bool isAnisotropic = true;
+  };
+
   // The connection to the graphics processor. SDL's video must be running.
   class Gpu {
   public:
-    // prefersLowPower: asks for the low-power graphics processor where a
-    // computer has two. Throws RenderError when there is no graphics system
-    // we can use.
-    explicit Gpu(bool prefersLowPower = false);
+    // Throws RenderError when there is no graphics system we can use.
+    explicit Gpu(const GpuWishes& wishes = {});
 
     [[nodiscard]] SDL_GPUDevice* Device() const;
+    [[nodiscard]] bool HasAnisotropy() const;
 
   private:
     struct Destroy {
       void operator()(SDL_GPUDevice* handle) const;
     };
     std::unique_ptr<SDL_GPUDevice, Destroy> device;
+    bool hasAnisotropy = false;
   };
 
   // A picture for a window, to be drawn. It goes to the screen when this

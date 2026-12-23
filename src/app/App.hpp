@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/ScreenPictures.hpp"
+#include "app/display/FrameRate.hpp"
 #include "app/display/PictureFrame.hpp"
 #include "app/display/PlayersWindow.hpp"
 #include "app/input/TouchButtons.hpp"
@@ -133,6 +134,7 @@ namespace ace::app {
     game::Vibration vibration;
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;
+    FrameRate frameRate;
     // Set while iOS has the app inactive or in the background: no GPU work
     // is allowed then, and that time is not game time.
     bool inBackground = false;

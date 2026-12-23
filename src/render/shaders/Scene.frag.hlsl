@@ -6,20 +6,25 @@ SamplerState pictureSampler : register(s0, space2);
 
 cbuffer Look : register(b0, space3) {
   float4 fogColor;
-  // x: where the fog starts, y: where it hides everything, z: 1 for fog,
-  // w: 1 if each triangle has one color.
+  // x: where the fog starts, y: where it hides everything, z: 1 for fog that
+  // counts how far ahead something is, 2 for how far away, w: 1 if each
+  // triangle has one color.
   float4 fogAndShading;
 };
 
+// At a triangle's edge the middle of a pixel can be outside it. The colors
+// and the fog come from a place inside (centroid); the texture doesn't, as
+// the steps from pixel to pixel, which decide its size, have to be even.
 struct Input {
   float4 position : SV_Position;
-  float4 smoothColor : TEXCOORD0;
-  float3 smoothHighlight : TEXCOORD1;
+  centroid float4 smoothColor : TEXCOORD0;
+  centroid float3 smoothHighlight : TEXCOORD1;
   nointerpolation float4 flatColor : TEXCOORD2;
   nointerpolation float3 flatHighlight : TEXCOORD3;
   float2 place : TEXCOORD4;
+  centroid float3 away : TEXCOORD5;
 #ifdef WIRES
-  float3 corner : TEXCOORD5;
+  float3 corner : TEXCOORD6;
 #endif
 };
 
@@ -39,7 +44,9 @@ float4 main(Input input) : SV_Target0 {
   color = saturate(
       color * picture.Sample(pictureSampler, input.place).rgb + highlight);
   if (fogAndShading.z > 0.5) {
-    float hidden = saturate((input.smoothColor.w - fogAndShading.x) /
+    float distance =
+        fogAndShading.z > 1.5 ? length(input.away) : input.smoothColor.w;
+    float hidden = saturate((distance - fogAndShading.x) /
                             (fogAndShading.y - fogAndShading.x));
     color = lerp(color, fogColor.rgb, hidden);
   }

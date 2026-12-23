@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +23,7 @@ using ace::render::Scene;
 using ace::render::SceneItem;
 using ace::render::Shading;
 using ace::render::Texture;
+using Sizes = ace::render::Texture::Sizes;
 using ace::render::Vertex;
 using ace::tests::TestGpu;
 
@@ -88,6 +90,18 @@ namespace {
       }
     }
     return true;
+  }
+
+  // Black and white pixels that take turns.
+  Picture Checkers(std::size_t size) {
+    Picture picture{.width = size, .height = size};
+    for (std::size_t y = 0; y < size; ++y) {
+      for (std::size_t x = 0; x < size; ++x) {
+        const std::uint8_t value = (x + y) % 2 == 0 ? 0 : 255;
+        picture.pixels.insert(picture.pixels.end(), {value, value, value, 255});
+      }
+    }
+    return picture;
   }
 
   // The square's color when lit in this way.
@@ -163,6 +177,31 @@ TEST_CASE("what is nearer hides what is farther, in any order") {
         SceneOf(nearFirst ? std::vector{near, far} : std::vector{far, near});
     CHECK(
         Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 32), {.red = 1.0f}));
+  }
+}
+
+TEST_CASE("what is nearer also hides what is farther very far away") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh red(gpu.Get(), Square({.red = 1.0f}));
+  const Mesh green(gpu.Get(), Square({.green = 1.0f}));
+  const auto at = [&](const Mesh& mesh, float distance) {
+    SceneItem item = At(mesh, distance);
+    item.placement.scale = {.x = 9'000.0f, .y = 9'000.0f, .z = 1.0f};
+    return item;
+  };
+  for (const float distance : {8'000.0f, 30'000.0f, 60'000.0f}) {
+    CAPTURE(distance);
+    // As far apart as a pad and the road under it.
+    const SceneItem near = at(red, distance);
+    const SceneItem far = at(green, distance + 5.0f);
+    for (const std::vector<SceneItem>& items :
+         {std::vector{near, far}, std::vector{far, near}}) {
+      Scene scene = SceneOf(items);
+      scene.camera.far = 80'000.0f;
+      CHECK(Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 32),
+                 {.red = 1.0f}));
+    }
   }
 }
 
@@ -291,6 +330,36 @@ TEST_CASE("fog covers what is far and takes lights away") {
   CHECK(Near(middle(26.0f), {.blue = 0.5f}));
 }
 
+TEST_CASE("haze is as thick at the side as it is ahead") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  // How green the mesh is when it stands this far away and to the side.
+  const auto greenAt = [&](float ahead, float aside, bool isAllAround) {
+    const Fog fog{
+        .color = {.green = 1.0f},
+        .start = 5.0f,
+        .end = 25.0f,
+        .isAllAround = isAllAround,
+    };
+    SceneItem item = At(mesh, ahead, {.fog = fog});
+    item.placement.position.x = aside;
+    Scene scene = SceneOf({item});
+    scene.camera.halfHeight = 1.5f;
+    // The mesh's middle.
+    const float x = 32.0f + 32.0f * aside / ahead / 1.5f;
+    return PixelAt(renderer.Draw(scene, SIZE, SIZE),
+                   static_cast<std::size_t>(x), 32)
+        .at(1);
+  };
+  // 15 away: half of it.
+  CHECK(std::abs(greenAt(15.0f, 0.0f, true) - 179) <= 2);
+  CHECK(std::abs(greenAt(12.0f, 9.0f, true) - 179) <= 4);
+  // As the original counts, only how far ahead.
+  CHECK(std::abs(greenAt(15.0f, 0.0f, false) - 179) <= 2);
+  CHECK(std::abs(greenAt(12.0f, 9.0f, false) - 156) <= 2);
+}
+
 TEST_CASE("added meshes brighten and don't hide what comes after") {
   const TestGpu gpu;
   PictureRenderer renderer(gpu.Get());
@@ -311,19 +380,26 @@ TEST_CASE("a wireframe shows only the triangles' edges") {
   const TestGpu gpu;
   PictureRenderer renderer(gpu.Get());
   const Mesh mesh(gpu.Get(), Square(ORANGE));
-  const Picture picture = renderer.Draw(
-      SceneOf({At(mesh, 10.0f, {.wireframe = true})}), SIZE, SIZE);
-  std::size_t drawn = 0;
-  for (std::size_t y = 0; y < SIZE; ++y) {
-    for (std::size_t x = 0; x < SIZE; ++x) {
-      drawn += Near(PixelAt(picture, x, y), ORANGE) ? 1U : 0U;
+  const Scene scene = SceneOf({At(mesh, 10.0f, {.wireframe = true})});
+  for (const int samples : {1, 4}) {
+    CAPTURE(samples);
+    renderer.Set({.samples = samples});
+    const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+    // In pixels as bright as the mesh: with more samples a line's light is
+    // spread over two.
+    float drawn = 0.0f;
+    for (std::size_t y = 0; y < SIZE; ++y) {
+      for (std::size_t x = 0; x < SIZE; ++x) {
+        drawn += static_cast<float>(PixelAt(picture, x, y).at(0)) /
+                 (255.0f * ORANGE.red);
+      }
     }
+    // Four sides and a diagonal of 32 pixels each, give or take. A phone
+    // draws the diagonal on both sides of it.
+    CHECK(drawn > 100.0f);
+    CHECK(drawn < 260.0f);
+    CHECK(Near(PixelAt(picture, 24, 28), {}));
   }
-  // Four sides and a diagonal of 32 pixels each, give or take. A phone draws
-  // the diagonal on both sides of it.
-  CHECK(drawn > 130);
-  CHECK(drawn < 260);
-  CHECK(Near(PixelAt(picture, 24, 28), {}));
 }
 
 TEST_CASE("a look can color a mesh and move its texture") {
@@ -367,6 +443,209 @@ TEST_CASE("a look can color a mesh and move its texture") {
              {.red = 0.5f * 63.0f / 64.0f}));
   item.look.moveU = 0.75f;
   CHECK(Near(PixelAt(renderer.Draw(SceneOf({item}), SIZE, SIZE), 32, 32), {}));
+}
+
+TEST_CASE("a graphics processor takes the samples nearest to those wanted") {
+  const auto nearest = [](int wanted, const std::vector<int>& possible) {
+    return ace::render::NearestSamples(wanted, [&](int samples) {
+      return std::ranges::find(possible, samples) != possible.end();
+    });
+  };
+  for (const int wanted : {1, 2, 4}) {
+    CHECK(nearest(wanted, {1, 2, 4}) == wanted);
+    CHECK(nearest(wanted, {1}) == 1);
+  }
+  // Rather more than none: some can do four, but not two.
+  CHECK(nearest(2, {1, 4}) == 4);
+  CHECK(nearest(4, {1, 2}) == 2);
+  CHECK(nearest(1, {1, 4}) == 1);
+}
+
+TEST_CASE("a slanted edge has values in between, an upright one has none") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  const Scene upright = SceneOf({At(mesh, 10.0f)});
+  Scene slanted = upright;
+  slanted.items.front().placement.orientation = ace::math::AroundZ(0.3f);
+  // A flat picture whose sides lean by an eighth of the screen.
+  Scene leaning;
+  leaning.flats.push_back({
+      .to = {.left = 100.0f, .top = 100.0f, .right = 400.0f, .bottom = 380.0f},
+      .tint = ORANGE,
+      .lean = 80.0f,
+  });
+  const auto between = [&](const Scene& scene) {
+    const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+    int count = 0;
+    for (std::size_t y = 0; y < SIZE; ++y) {
+      for (std::size_t x = 0; x < SIZE; ++x) {
+        const auto pixel = PixelAt(picture, x, y);
+        count += Near(pixel, ORANGE) || Near(pixel, {}) ? 0 : 1;
+      }
+    }
+    return count;
+  };
+  for (const int samples : {2, 4}) {
+    CAPTURE(samples);
+    renderer.Set({.samples = samples});
+    // Two may be four; every graphics processor that we use can do four.
+    CHECK(renderer.Samples() >= samples);
+    // Four sides of 32 pixels.
+    CHECK(between(slanted) > 60);
+    CHECK(between(leaning) > 20);
+    CHECK(between(upright) == 0);
+  }
+  renderer.Set({.samples = 1});
+  CHECK(renderer.Samples() == 1);
+  CHECK(between(slanted) == 0);
+  CHECK(between(leaning) == 0);
+}
+
+TEST_CASE("how smooth it is can change from picture to picture") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  Scene scene = SceneOf({At(mesh, 10.0f, {.wireframe = true})});
+  scene.items.front().placement.orientation = ace::math::AroundZ(0.3f);
+  const auto draw = [&](int samples, std::uint32_t size) {
+    renderer.Set({.samples = samples});
+    return renderer.Draw(scene, size, size);
+  };
+  const Picture plain = draw(1, SIZE);
+  const Picture smooth = draw(4, SIZE);
+  CHECK(renderer.Samples() == 4);
+  CHECK(plain != smooth);
+  // Also with another size in between.
+  CHECK(draw(4, 2 * SIZE).width == 2 * SIZE);
+  CHECK(draw(1, SIZE) == plain);
+  CHECK(draw(4, SIZE) == smooth);
+}
+
+TEST_CASE("the pictures of a sheet stay apart far away") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  // Four by four, all green but the one that shows.
+  Picture sheet{.width = 256, .height = 256};
+  for (std::size_t y = 0; y < sheet.height; ++y) {
+    for (std::size_t x = 0; x < sheet.width; ++x) {
+      const bool isShown = x / 64 == 1 && y / 64 == 2;
+      const std::uint8_t red = isShown ? 255 : 0;
+      const std::uint8_t green = isShown ? 0 : 255;
+      sheet.pixels.insert(sheet.pixels.end(), {red, green, 0, 255});
+    }
+  }
+  const Texture texture(gpu.Get(), sheet, Sizes::OF_SHEET);
+  const Mesh mesh(gpu.Get(), Square(ace::render::WHITE));
+  renderer.Set({.samples = 1});
+  // 32 pixels wide, 8, 2 and one and a half: there the pixel lies near the
+  // edge.
+  for (const float distance : {10.0f, 40.0f, 160.0f, 213.0f}) {
+    SceneItem item = At(mesh, distance);
+    item.look = {
+        .scaleU = 0.25f,
+        .scaleV = 0.25f,
+        .moveU = 0.25f,
+        .moveV = 0.5f,
+    };
+    item.texture = &texture;
+    CAPTURE(distance);
+    const Picture picture = renderer.Draw(SceneOf({item}), SIZE, SIZE);
+    CHECK(Near(PixelAt(picture, 32, 32), {.red = 1.0f}));
+  }
+}
+
+TEST_CASE("a fine pattern far away comes out even") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ace::render::WHITE));
+  const Texture texture(gpu.Get(), Checkers(64), Sizes::ALL);
+  // 32 pixels for the texture's 64, and 13.
+  for (const float distance : {10.0f, 25.0f}) {
+    SceneItem item = At(mesh, distance);
+    // A part that isn't whole, so that no pixel sees the same as the next.
+    item.look.scaleU = 0.97f;
+    item.look.scaleV = 0.97f;
+    item.texture = &texture;
+    const Scene scene = SceneOf({item});
+    const auto spread = [&](bool isSmooth) {
+      renderer.Set({.isSmoothFarAway = isSmooth});
+      const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+      int least = 255;
+      int most = 0;
+      for (std::size_t y = 27; y < 37; ++y) {
+        for (std::size_t x = 27; x < 37; ++x) {
+          least = std::min(least, PixelAt(picture, x, y).at(0));
+          most = std::max(most, PixelAt(picture, x, y).at(0));
+        }
+      }
+      return most - least;
+    };
+    CHECK(spread(false) > 60);
+    CHECK(spread(true) < 20);
+  }
+}
+
+TEST_CASE("lines that run away from the camera stay apart far away") {
+  // The ground, with lines along the way one looks.
+  std::vector<Vertex> corners = Square(ace::render::WHITE);
+  for (Vertex& corner : corners) {
+    corner.position = {.x = corner.position.x, .z = corner.position.y + 1.0f};
+    corner.u *= 8.0f;
+    corner.v *= 40.0f;
+  }
+  Picture lines{.width = 64, .height = 64};
+  for (std::size_t at = 0; at < lines.width * lines.height; ++at) {
+    const std::uint8_t value = at / 8 % 2 == 0 ? 0 : 255;
+    lines.pixels.insert(lines.pixels.end(), {value, value, value, 255});
+  }
+  // How much darker than the brightest the darkest pixel of a row is.
+  const auto contrast = [&](const ace::render::Gpu& gpu) {
+    PictureRenderer renderer(gpu);
+    const Mesh mesh(gpu, corners);
+    const Texture texture(gpu, lines, Sizes::ALL);
+    SceneItem item = At(mesh, 1.0f);
+    item.placement.position.y = -1.0f;
+    item.placement.scale = {.x = 10.0f, .y = 1.0f, .z = 50.0f};
+    item.texture = &texture;
+    Scene scene = SceneOf({item});
+    scene.camera.halfHeight = 0.1f;
+    const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+    int least = 255;
+    int most = 0;
+    // 15 units away: a line is seven pixels wide, and a pixel shows 1 by 18
+    // of the texture's.
+    const std::size_t row = 53;
+    for (std::size_t x = 10; x < 54; ++x) {
+      least = std::min(least, PixelAt(picture, x, row).at(0));
+      most = std::max(most, PixelAt(picture, x, row).at(0));
+    }
+    return most - least;
+  };
+  const TestGpu gpu;
+  if (gpu.Get().HasAnisotropy()) {
+    CHECK(contrast(gpu.Get()) > 200);
+  }
+  // As on a phone that can't.
+  const ace::render::Gpu without({.isAnisotropic = false});
+  CHECK_FALSE(without.HasAnisotropy());
+  CHECK(contrast(without) < 100);
+}
+
+TEST_CASE("flat pictures keep their own pixels, also small ones") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Texture texture(gpu.Get(), Checkers(64), Sizes::ALL);
+  Scene scene;
+  scene.flats.push_back({
+      .texture = &texture,
+      .from = {.right = 64.0f, .bottom = 64.0f},
+      .to = {.left = 100.0f, .top = 100.0f, .right = 300.0f, .bottom = 250.0f},
+  });
+  renderer.Set({.isSmoothFarAway = false});
+  const Picture before = renderer.Draw(scene, SIZE, SIZE);
+  renderer.Set({.isSmoothFarAway = true});
+  CHECK(renderer.Draw(scene, SIZE, SIZE) == before);
 }
 
 TEST_CASE("a picture keeps its shape in the middle of what it is drawn into") {
@@ -459,6 +738,16 @@ TEST_CASE("flat pictures lie over the scene, and more can stand before them") {
       Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 20, 18), {.green = 1.0f}));
   scene.front = {At(green, 20.0f)};
   CHECK(Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 33, 33), ORANGE));
+
+  // Over what is in front, too.
+  scene.front = {At(green, 5.0f)};
+  scene.above.push_back({
+      .to = {.right = 320.0f, .bottom = 480.0f},
+      .tint = {.red = 1.0f, .blue = 1.0f},
+  });
+  picture = renderer.Draw(scene, SIZE, SIZE);
+  CHECK(Near(PixelAt(picture, 20, 18), {.red = 1.0f, .blue = 1.0f}));
+  CHECK(Near(PixelAt(picture, 40, 18), {.green = 1.0f}));
 }
 
 TEST_CASE("beside a picture with a shape of its own it is black") {

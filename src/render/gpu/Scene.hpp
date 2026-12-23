@@ -56,6 +56,9 @@ namespace ace::render {
     // How far ahead of the viewer it starts, and where it hides everything.
     float start = 0.0f;
     float end = 0.0f;
+    // Counts how far away something is, also at the sides, and not only how
+    // far ahead: what one turns past keeps its color.
+    bool isAllAround = false;
   };
 
   // Everything about how a mesh looks, except its shape and its texture.
@@ -157,6 +160,8 @@ namespace ace::render {
     // Over all of those, and then what stands in front of these again.
     std::vector<FlatItem> flats;
     std::vector<SceneItem> front;
+    // Over the front too, in the units of the flats.
+    std::vector<FlatItem> above;
     // How many times wider than high the picture is. It is as large as it
     // can be and in the middle, with black around it, and has the more units
     // across the wider it is, counted from its left edge. None: it fills

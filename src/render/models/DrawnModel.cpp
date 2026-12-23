@@ -1,7 +1,6 @@
 #include "render/models/DrawnModel.hpp"
 
 #include "assets/files/Files.hpp"
-#include "assets/formats/Picture.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -44,17 +43,28 @@ namespace ace::render {
                              const std::filesystem::path& folder)
       : gpu(&gpu), files(folder) {}
 
-  const Texture* TextureCache::Find(std::string_view name) {
-    auto found = textures.find(name);
+  const Texture* TextureCache::Find(std::string_view name, Arrange arrange,
+                                    Texture::Sizes sizes) {
+    const std::tuple key(std::string(name), arrange, sizes);
+    auto found = textures.find(key);
     if (found == textures.end()) {
       std::unique_ptr<Texture> texture;
-      if (const auto file = files.Find(name)) {
+      if (const auto picture = Read(name)) {
         texture = std::make_unique<Texture>(
-            *gpu, assets::ReadPicture(assets::ReadFile(*file), name));
+            *gpu, arrange == nullptr ? *picture : arrange(*picture), sizes);
       }
-      found = textures.emplace(name, std::move(texture)).first;
+      found = textures.emplace(key, std::move(texture)).first;
     }
     return found->second.get();
+  }
+
+  std::optional<assets::Picture> TextureCache::Read(
+      std::string_view name) const {
+    const auto file = files.Find(name);
+    if (!file) {
+      return std::nullopt;
+    }
+    return assets::ReadPicture(assets::ReadFile(*file), name);
   }
 
   DrawnModel::DrawnModel(const Gpu& gpu, const assets::Model& model,

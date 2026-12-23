@@ -345,7 +345,8 @@ TEST_CASE("no touch button lies over a part of the race's display") {
     REQUIRE(buttons.size() == (isRacing ? 5 : 4));
     const PictureFrame frame =
         ace::app::FrameIn(isWide, width, height, window, buttons);
-    const Overlay now = shown.Now({}, frame);
+    Overlay now = shown.Now({}, frame);
+    AddFrameRate(now, 120, frame.room);
     const float unit =
         window.width / static_cast<float>(width) * frame.scale.across;
     const float left = (window.width - 480.0f * frame.aspect * unit) / 2.0f;
@@ -383,6 +384,68 @@ TEST_CASE("no touch button lies over a part of the race's display") {
   shown.race.FlyBy();
   shown.race.Hold({}, 60);
   check(true);
+}
+
+TEST_CASE("the frame rate stands in the bottom right corner") {
+  const auto rate = [](const PictureFrame& frame) {
+    Overlay overlay;
+    AddFrameRate(overlay, 165, frame.room);
+    // Over its shadow, for the sky can be as white as the letters.
+    REQUIRE(overlay.lines.size() == 2);
+    const TextLine& shadow = overlay.lines.front();
+    const TextLine& line = overlay.lines.back();
+    CHECK(shadow.text == line.text);
+    CHECK(shadow.color.green < 0.1f);
+    CHECK(shadow.x > line.x);
+    CHECK(shadow.y > line.y);
+    CHECK(shadow.align == line.align);
+    CHECK(line.text == "165 FPS");
+    CHECK(line.color == ace::render::WHITE);
+    CHECK(line.align == Align::RIGHT);
+    return line;
+  };
+  const TextLine line = rate({});
+  CHECK(line.x > 620.0f);
+  CHECK(line.x < 640.0f);
+  CHECK(line.y > 440.0f);
+  CHECK(line.y + 2.0f * line.size < 480.0f);
+  // A wide picture's corner is farther to the right.
+  CHECK(rate(Wide()).x == line.x + Wide().room.Right(0.0f, 480.0f) - 640.0f);
+  // Beside a button that is there, not under it.
+  constexpr Rectangle BUTTON{
+      .left = 500.0f,
+      .top = 400.0f,
+      .right = 640.0f,
+      .bottom = 480.0f,
+  };
+  CHECK(rate({.room = {0.0f, 640.0f, {BUTTON}}}).x < 500.0f);
+}
+
+TEST_CASE("the frame rate stands clear of the race's display") {
+  const RaceMode mode = GENERATE(RaceMode::RACING, RaceMode::REPLAY);
+  Overlay rate;
+  AddFrameRate(rate, 165);
+  const TextLine& line = rate.lines.back();
+  // A letter is at most as wide as its cell is high.
+  const float left = line.x - 7.0f * 2.0f * line.size;
+
+  Shown shown(ace::tests::StraightCourse(), {.mode = mode, .retries = 3});
+  const auto check = [&] {
+    const Overlay now = shown.Now();
+    for (const SheetPart& part : now.pictures) {
+      CAPTURE(part.to.left, part.to.top);
+      CHECK((part.to.bottom <= line.y || part.to.right <= left));
+    }
+    for (const TextLine& other : now.lines) {
+      CAPTURE(other.text);
+      CHECK(other.y + 2.0f * other.size <= line.y);
+    }
+  };
+  shown.race.Tick();
+  check();
+  shown.race.FlyBy();
+  shown.race.Hold({}, 60);
+  check();
 }
 
 TEST_CASE("the pause, the results and the menu stay in the middle") {
@@ -592,8 +655,8 @@ TEST_CASE("the settings show what is set") {
   menu.OpenSettings();
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  // The title, the cursor and seven rows.
-  CHECK(now.lines.size() == 16);
+  // The title, the cursor and nine rows.
+  CHECK(now.lines.size() == 20);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_GRAPHICS_OBJECTS_LIGHT));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
@@ -617,6 +680,8 @@ TEST_CASE("the settings show what is set") {
            std::string("Display"),
            std::string("Start Maximized"),
            std::string("Picture"),
+           std::string("Smooth Edges"),
+           std::string("FPS Counter"),
            std::string("Vibration"),
        }) {
     CAPTURE(label);
@@ -637,6 +702,16 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Vibration") == off);
   menu.Press(Control::UP);
+  CHECK(valueOf("FPS Counter") == off);
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("FPS Counter") == "ON");
+  menu.Press(Control::UP);
+  CHECK(valueOf("Smooth Edges") == "2X");
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("Smooth Edges") == "4X");
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("Smooth Edges") == off);
+  menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Picture") == "WIDE");
   menu.Press(Control::UP);
@@ -645,7 +720,7 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Display") == "FULLSCREEN");
-  CHECK(menu.Now().lines.size() == 14);
+  CHECK(menu.Now().lines.size() == 18);
 }
 
 TEST_CASE("the resolution is the one the window has") {

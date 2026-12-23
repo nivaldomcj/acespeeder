@@ -19,8 +19,26 @@ namespace ace::render {
 
     constexpr SDL_GPUTextureFormat DEPTH_FORMAT =
         SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    // The most first.
+    struct SampleCount {
+      int number = 1;
+      SDL_GPUSampleCount count = SDL_GPU_SAMPLECOUNT_1;
+    };
+    constexpr std::array<SampleCount, 3> SAMPLE_COUNTS{
+        {
+            {.number = 4, .count = SDL_GPU_SAMPLECOUNT_4},
+            {.number = 2, .count = SDL_GPU_SAMPLECOUNT_2},
+            {.number = 1, .count = SDL_GPU_SAMPLECOUNT_1},
+        },
+    };
     constexpr SDL_GPUTextureFormat PICTURE_FORMAT =
         SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+
+    // More halves than any texture has.
+    constexpr float SMALLEST_SIZE = 32.0f;
+
+    // Twice as much, the most there is, looks no better on the courses.
+    constexpr float MOST_ANISOTROPY = 8.0f;
 
     using Float4 = std::array<float, 4>;
     // By rows; a vector stands to its left.
@@ -77,12 +95,14 @@ namespace ace::render {
     }
 
     // From the world to the screen's own space: x and y from -1 to 1, z
-    // from 0 (near) to 1 (far), all still multiplied by the distance.
+    // from 1 (near) to 0 (far), all still multiplied by the distance. That
+    // way around because a float is finest near 0: things far away, of which
+    // z hardly differs, stay apart.
     Matrix4 ToClipMatrix(const Camera& camera, float aspect) {
       const auto& [right, up, forward] = camera.orientation;
       const float scaleY = 1.0f / camera.halfHeight;
       const float scaleX = scaleY / aspect;
-      const float depth = camera.far / (camera.far - camera.near);
+      const float depth = -camera.near / (camera.far - camera.near);
       const auto row = [&](float x, float y, float z) {
         return Float4{x * scaleX, y * scaleY, z * depth, z};
       };
@@ -92,7 +112,7 @@ namespace ace::render {
           .z = -Dot(camera.position, forward),
       };
       Float4 last = row(origin.x, origin.y, origin.z);
-      last.at(2) -= camera.near * depth;
+      last.at(2) -= camera.far * depth;
       return {
           row(right.x, up.x, forward.x),
           row(right.y, up.y, forward.y),
@@ -195,7 +215,8 @@ namespace ace::render {
 
     GpuTexture MakeTexture(SDL_GPUDevice* device, SDL_GPUTextureFormat format,
                            SDL_GPUTextureUsageFlags usage, std::uint32_t width,
-                           std::uint32_t height) {
+                           std::uint32_t height, std::uint32_t sizes = 1,
+                           SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1) {
       const SDL_GPUTextureCreateInfo info{
           .type = SDL_GPU_TEXTURETYPE_2D,
           .format = format,
@@ -203,7 +224,8 @@ namespace ace::render {
           .width = width,
           .height = height,
           .layer_count_or_depth = 1,
-          .num_levels = 1,
+          .num_levels = sizes,
+          .sample_count = samples,
       };
       return Checked(GpuTexture(SDL_CreateGPUTexture(device, &info), {device}),
                      "SDL_CreateGPUTexture");
@@ -289,25 +311,41 @@ namespace ace::render {
     });
   }
 
-  Texture::Texture(const Gpu& gpu, const assets::Picture& picture)
+  Texture::Texture(const Gpu& gpu, const assets::Picture& picture, Sizes sizes)
       : width(static_cast<float>(picture.width)),
         height(static_cast<float>(picture.height)) {
     SDL_GPUDevice* const device = gpu.Device();
-    const auto wide = static_cast<std::uint32_t>(picture.width);
-    const auto high = static_cast<std::uint32_t>(picture.height);
+    // The largest first, then each one's half.
+    std::vector<assets::Picture> pictures{picture};
+    // Eight pixels for each of the four pictures along a side of a sheet.
+    const std::size_t smallest = sizes == Sizes::OF_SHEET ? 32 : 1;
+    while (sizes != Sizes::ONE &&
+           std::min(pictures.back().width, pictures.back().height) > smallest) {
+      pictures.push_back(assets::HalfSize(pictures.back()));
+    }
     texture = MakeTexture(device, PICTURE_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER,
-                          wide, high);
-    const GpuTransferBuffer upload =
-        Upload(device, std::as_bytes(std::span(picture.pixels)));
+                          static_cast<std::uint32_t>(picture.width),
+                          static_cast<std::uint32_t>(picture.height),
+                          static_cast<std::uint32_t>(pictures.size()));
+    std::vector<GpuTransferBuffer> uploads;
+    uploads.reserve(pictures.size());
+    for (const assets::Picture& size : pictures) {
+      uploads.push_back(Upload(device, std::as_bytes(std::span(size.pixels))));
+    }
     Copy(device, [&](SDL_GPUCopyPass* pass) {
-      const SDL_GPUTextureTransferInfo from{.transfer_buffer = upload.get()};
-      const SDL_GPUTextureRegion to{
-          .texture = texture.get(),
-          .w = wide,
-          .h = high,
-          .d = 1,
-      };
-      SDL_UploadToGPUTexture(pass, &from, &to, false);
+      for (std::size_t i = 0; i < pictures.size(); ++i) {
+        const SDL_GPUTextureTransferInfo from{
+            .transfer_buffer = uploads.at(i).get(),
+        };
+        const SDL_GPUTextureRegion to{
+            .texture = texture.get(),
+            .mip_level = static_cast<std::uint32_t>(i),
+            .w = static_cast<std::uint32_t>(pictures.at(i).width),
+            .h = static_cast<std::uint32_t>(pictures.at(i).height),
+            .d = 1,
+        };
+        SDL_UploadToGPUTexture(pass, &from, &to, false);
+      }
     });
   }
 
@@ -357,10 +395,96 @@ namespace ace::render {
     };
   }
 
-  Renderer::Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat)
+  int NearestSamples(int wanted, const std::function<bool(int)>& canDo) {
+    if (wanted > 1) {
+      for (const int samples : {wanted, 4, 2}) {
+        if (canDo(samples)) {
+          return samples;
+        }
+      }
+    }
+    return 1;
+  }
+
+  Renderer::Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat,
+                     const Smoothing& smoothing)
       : device(gpu.Device()),
         colorFormat(colorFormat),
+        smoothing(smoothing),
+        samples(SamplesFor(smoothing.samples)),
+        pipelines(MakePipelines()),
         white(gpu, WhitePixel()) {
+    // As the original asks of Direct3D: smooth, and no smaller copies of a
+    // texture for far away. Textures repeat past their edges.
+    SDL_GPUSamplerCreateInfo samplerInfo{
+        .min_filter = SDL_GPU_FILTER_LINEAR,
+        .mag_filter = SDL_GPU_FILTER_LINEAR,
+        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+    };
+    const auto makeSampler = [&] {
+      return Checked(
+          GpuSampler(SDL_CreateGPUSampler(device, &samplerInfo), {device}),
+          "SDL_CreateGPUSampler");
+    };
+    plainSampler = makeSampler();
+    // Blends from one size to the next.
+    samplerInfo.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+    samplerInfo.max_lod = SMALLEST_SIZE;
+    // At a flat angle a pixel shows a long and narrow piece of the texture:
+    // several places along it are read, instead of a size as small as the
+    // piece is long.
+    samplerInfo.enable_anisotropy = gpu.HasAnisotropy();
+    samplerInfo.max_anisotropy = MOST_ANISOTROPY;
+    smoothSampler = makeSampler();
+  }
+
+  SDL_GPUSampleCount Renderer::SamplesFor(int wanted) const {
+    const auto countOf = [](int number) {
+      const auto* const found =
+          std::ranges::find(SAMPLE_COUNTS, number, &SampleCount::number);
+      return found == SAMPLE_COUNTS.end() ? SDL_GPU_SAMPLECOUNT_1
+                                          : found->count;
+    };
+    return countOf(NearestSamples(wanted, [&](int number) {
+      const SDL_GPUSampleCount count = countOf(number);
+      return SDL_GPUTextureSupportsSampleCount(device, colorFormat, count) &&
+             SDL_GPUTextureSupportsSampleCount(device, DEPTH_FORMAT, count);
+    }));
+  }
+
+  void Renderer::Set(const Smoothing& next) {
+    const bool isOther = next.samples != smoothing.samples;
+    smoothing = next;
+    if (isOther) {
+      Take(SamplesFor(next.samples));
+    }
+  }
+
+  void Renderer::Take(SDL_GPUSampleCount next) {
+    if (samples == next) {
+      return;
+    }
+    const SDL_GPUSampleCount last = std::exchange(samples, next);
+    try {
+      pipelines = MakePipelines();
+    } catch (const RenderError&) {
+      samples = last;
+      throw;
+    }
+    sampled = {};
+  }
+
+  int Renderer::Samples() const {
+    const auto* const found =
+        std::ranges::find(SAMPLE_COUNTS, samples, &SampleCount::count);
+    return found == SAMPLE_COUNTS.end() ? 1 : found->number;
+  }
+
+  Renderer::Pipelines Renderer::MakePipelines() const {
+    Pipelines made;
     const GpuShader vertexShader = MakeShader(device,
                                               {
                                                   .metal = SCENE_VERT_MSL,
@@ -380,47 +504,34 @@ namespace ace::render {
       return MakePipeline(vertexShader.get(), fragmentShader.get(), blend,
                           wireframe);
     };
-    covering = pipeline(Blend::COVER, false);
-    adding = pipeline(Blend::ADD, false);
+    made.covering = pipeline(Blend::COVER, false);
+    made.adding = pipeline(Blend::ADD, false);
 #ifdef SDL_PLATFORM_ANDROID
     // Many phones can't draw lines in place of surfaces, and SDL would fill
     // them without a word. These shaders leave out what is inside.
-    wires = MakePipeline(MakeShader(device,
-                                    {
-                                        .metal = WIRES_VERT_MSL,
-                                        .vulkan = WIRES_VERT_SPIRV,
-                                        .direct3d = WIRES_VERT_DXIL,
-                                    },
-                                    SDL_GPU_SHADERSTAGE_VERTEX, 0)
-                             .get(),
-                         MakeShader(device,
-                                    {
-                                        .metal = WIRES_FRAG_MSL,
-                                        .vulkan = WIRES_FRAG_SPIRV,
-                                        .direct3d = WIRES_FRAG_DXIL,
-                                    },
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1)
-                             .get(),
-                         Blend::COVER, false);
+    made.wires = MakePipeline(MakeShader(device,
+                                         {
+                                             .metal = WIRES_VERT_MSL,
+                                             .vulkan = WIRES_VERT_SPIRV,
+                                             .direct3d = WIRES_VERT_DXIL,
+                                         },
+                                         SDL_GPU_SHADERSTAGE_VERTEX, 0)
+                                  .get(),
+                              MakeShader(device,
+                                         {
+                                             .metal = WIRES_FRAG_MSL,
+                                             .vulkan = WIRES_FRAG_SPIRV,
+                                             .direct3d = WIRES_FRAG_DXIL,
+                                         },
+                                         SDL_GPU_SHADERSTAGE_FRAGMENT, 1)
+                                  .get(),
+                              Blend::COVER, false);
 #else
-    wires = pipeline(Blend::COVER, true);
+    made.wires = pipeline(Blend::COVER, true);
 #endif
-    flatCovering = MakeFlatPipeline(Blend::COVER);
-    flatAdding = MakeFlatPipeline(Blend::ADD);
-
-    // As the original asks of Direct3D: smooth, and no smaller copies of a
-    // texture for far away. Textures repeat past their edges.
-    const SDL_GPUSamplerCreateInfo samplerInfo{
-        .min_filter = SDL_GPU_FILTER_LINEAR,
-        .mag_filter = SDL_GPU_FILTER_LINEAR,
-        .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
-        .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
-        .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
-        .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
-    };
-    sampler = Checked(
-        GpuSampler(SDL_CreateGPUSampler(device, &samplerInfo), {device}),
-        "SDL_CreateGPUSampler");
+    made.flatCovering = MakeFlatPipeline(Blend::COVER);
+    made.flatAdding = MakeFlatPipeline(Blend::ADD);
+    return made;
   }
 
   GpuPipeline Renderer::MakePipeline(SDL_GPUShader* vertexShader,
@@ -488,9 +599,10 @@ namespace ace::render {
                 // What is nearer than the camera's near is cut off.
                 .enable_depth_clip = true,
             },
+        .multisample_state = {.sample_count = samples},
         .depth_stencil_state =
             {
-                .compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL,
+                .compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL,
                 .enable_depth_test = true,
                 // Light doesn't hide what is drawn behind it later.
                 .enable_depth_write = blend == Blend::COVER,
@@ -548,6 +660,7 @@ namespace ace::render {
         .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
         // Nothing lies outside here, and older phones know no other way.
         .rasterizer_state = {.enable_depth_clip = true},
+        .multisample_state = {.sample_count = samples},
         .target_info =
             {
                 .color_target_descriptions = &target,
@@ -561,21 +674,53 @@ namespace ace::render {
         "SDL_CreateGPUGraphicsPipeline");
   }
 
+  void Renderer::Fit(Layer& layer, SDL_GPUTextureFormat format,
+                     SDL_GPUTextureUsageFlags usage, std::uint32_t width,
+                     std::uint32_t height) const {
+    if (layer.texture && layer.width == width && layer.height == height &&
+        layer.samples == samples) {
+      return;
+    }
+    // The old one first: two large ones may be too much.
+    layer = {};
+    layer = {
+        .texture =
+            MakeTexture(device, format, usage, width, height, 1, samples),
+        .width = width,
+        .height = height,
+        .samples = samples,
+    };
+  }
+
+  void Renderer::FitLayers(std::uint32_t width, std::uint32_t height) {
+    try {
+      Fit(depth, DEPTH_FORMAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width,
+          height);
+      if (samples != SDL_GPU_SAMPLECOUNT_1) {
+        Fit(sampled, colorFormat, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, width,
+            height);
+      }
+    } catch (const RenderError& error) {
+      if (samples == SDL_GPU_SAMPLECOUNT_1) {
+        throw;
+      }
+      // Too large for its memory: better with steps than no picture.
+      SDL_Log("%s: no smooth edges", error.what());
+      Take(SDL_GPU_SAMPLECOUNT_1);
+      FitLayers(width, height);
+    }
+  }
+
   void Renderer::Draw(const Scene& scene, SDL_GPUCommandBuffer* commands,
                       SDL_GPUTexture* target, std::uint32_t width,
                       std::uint32_t height) {
-    if (!depth || depthWidth != width || depthHeight != height) {
-      depth =
-          MakeTexture(device, DEPTH_FORMAT,
-                      SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height);
-      depthWidth = width;
-      depthHeight = height;
-    }
+    FitLayers(width, height);
+    const bool isSampled = samples != SDL_GPU_SAMPLECOUNT_1;
     const Area area = AreaOf(scene.aspect, width, height);
     const bool isWhole = area == Area{.width = width, .height = height};
     const Color around = isWhole ? scene.background : Color{};
     const SDL_GPUColorTargetInfo colorTarget{
-        .texture = target,
+        .texture = isSampled ? sampled.texture.get() : target,
         .clear_color =
             {
                 .r = around.red,
@@ -584,11 +729,13 @@ namespace ace::render {
                 .a = 1.0f,
             },
         .load_op = SDL_GPU_LOADOP_CLEAR,
-        .store_op = SDL_GPU_STOREOP_STORE,
+        // Averages the samples into the target.
+        .store_op = isSampled ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE,
+        .resolve_texture = isSampled ? target : nullptr,
     };
     const SDL_GPUDepthStencilTargetInfo depthTarget{
-        .texture = depth.get(),
-        .clear_depth = 1.0f,
+        .texture = depth.texture.get(),
+        .clear_depth = 0.0f,
         .load_op = SDL_GPU_LOADOP_CLEAR,
         .store_op = SDL_GPU_STOREOP_DONT_CARE,
         .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
@@ -630,6 +777,9 @@ namespace ace::render {
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, aspect, commands, pass);
     }
+    for (const FlatItem& item : scene.above) {
+      DrawFlat(item, across, SCREEN_HEIGHT, commands, pass);
+    }
     if (!scene.top.empty()) {
       const SDL_GPUViewport everything{
           .w = static_cast<float>(width),
@@ -669,13 +819,14 @@ namespace ace::render {
     // Fog hides a light by taking it away, not by shining itself.
     const Fog fog = look.fog.value_or(Fog{});
     const Color fogColor = look.blend == Blend::ADD ? Color{} : fog.color;
+    const float fogKind = fog.isAllAround ? 2.0f : 1.0f;
     const LookUniforms lookUniforms{
         .fogColor = With(fogColor),
         .fogAndShading =
             {
                 fog.start,
                 fog.end,
-                look.fog ? 1.0f : 0.0f,
+                look.fog ? fogKind : 0.0f,
                 look.shading == Shading::FLAT ? 1.0f : 0.0f,
             },
     };
@@ -683,15 +834,17 @@ namespace ace::render {
     SDL_PushGPUFragmentUniformData(commands, 0, &lookUniforms,
                                    sizeof lookUniforms);
 
-    const GpuPipeline& solid = look.blend == Blend::ADD ? adding : covering;
-    SDL_BindGPUGraphicsPipeline(pass,
-                                look.wireframe ? wires.get() : solid.get());
+    const GpuPipeline& solid =
+        look.blend == Blend::ADD ? pipelines.adding : pipelines.covering;
+    SDL_BindGPUGraphicsPipeline(
+        pass, look.wireframe ? pipelines.wires.get() : solid.get());
     const SDL_GPUBufferBinding buffer{.buffer = item.mesh->buffer.get()};
     SDL_BindGPUVertexBuffers(pass, 0, &buffer, 1);
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
     const SDL_GPUTextureSamplerBinding binding{
         .texture = texture.texture.get(),
-        .sampler = sampler.get(),
+        .sampler = smoothing.isSmoothFarAway ? smoothSampler.get()
+                                             : plainSampler.get(),
     };
     SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
     SDL_DrawGPUPrimitives(pass, item.mesh->cornerCount, 1, 0, 0);
@@ -735,20 +888,22 @@ namespace ace::render {
     };
     SDL_PushGPUVertexUniformData(commands, 0, &place, sizeof place);
     SDL_PushGPUFragmentUniformData(commands, 0, &look, sizeof look);
-    const GpuPipeline& pipeline =
-        item.blend == Blend::ADD ? flatAdding : flatCovering;
+    const GpuPipeline& pipeline = item.blend == Blend::ADD
+                                      ? pipelines.flatAdding
+                                      : pipelines.flatCovering;
     SDL_BindGPUGraphicsPipeline(pass, pipeline.get());
     const SDL_GPUTextureSamplerBinding binding{
         .texture = texture.texture.get(),
-        .sampler = sampler.get(),
+        .sampler = plainSampler.get(),
     };
     SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
     SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
   }
 
-  void Renderer::DrawTo(GpuWindow& window, const Scene& scene) {
+  bool Renderer::DrawTo(GpuWindow& window, const Scene& scene) {
     WindowPicture picture = window.TakePicture();
-    if (picture.target != nullptr) {
+    const bool isShown = picture.target != nullptr;
+    if (isShown) {
       Draw(scene, picture.commands.get(), picture.target, picture.width,
            picture.height);
     }
@@ -757,10 +912,19 @@ namespace ace::render {
     // Not before drawing: whatever the caller does next, such as taking the
     // keys, is then as new as it can be when it is shown.
     window.WaitForPicture();
+    return isShown;
   }
 
   PictureRenderer::PictureRenderer(const Gpu& gpu)
       : device(gpu.Device()), renderer(gpu, PICTURE_FORMAT) {}
+
+  void PictureRenderer::Set(const Smoothing& next) {
+    renderer.Set(next);
+  }
+
+  int PictureRenderer::Samples() const {
+    return renderer.Samples();
+  }
 
   assets::Picture PictureRenderer::Draw(const Scene& scene, std::uint32_t width,
                                         std::uint32_t height) {

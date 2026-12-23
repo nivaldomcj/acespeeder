@@ -99,3 +99,47 @@ TEST_CASE("black pixels, and only those, can be left out") {
   CHECK(without.pixels == std::vector<std::uint8_t>{0, 0, 0, 0, 0, 1, 0, 255, 9,
                                                     9, 9, 255, 0, 0, 0, 0});
 }
+
+namespace {
+
+  // The red parts of a picture whose pixels have the same in all four.
+  Picture GrayPicture(std::size_t width, std::size_t height,
+                      const std::vector<std::uint8_t>& values) {
+    Picture picture{.width = width, .height = height};
+    for (const std::uint8_t value : values) {
+      picture.pixels.insert(picture.pixels.end(), 4, value);
+    }
+    return picture;
+  }
+
+}  // namespace
+
+TEST_CASE("a picture half as large holds the averages") {
+  using ace::assets::HalfSize;
+  CHECK(HalfSize(GrayPicture(4, 2,
+                             {
+                                 0,
+                                 10,
+                                 200,
+                                 100,  //
+                                 20,
+                                 30,
+                                 0,
+                                 100,
+                             })) == GrayPicture(2, 1, {15, 100}));
+  // Each part of the color by itself, halves rounded up.
+  CHECK(HalfSize({.width = 2, .height = 1, .pixels = {0, 1, 2, 3, 4, 2, 2, 0}})
+            .pixels == std::vector<std::uint8_t>{2, 2, 2, 2});
+}
+
+TEST_CASE("half of a picture of an odd size counts every pixel the same") {
+  using ace::assets::HalfSize;
+  // Five into two: two and a half each.
+  CHECK(HalfSize(GrayPicture(5, 1, {100, 50, 20, 200, 90})) ==
+        GrayPicture(2, 1, {64, 120}));
+  // One row stays one.
+  CHECK(HalfSize(GrayPicture(1, 3, {30, 60, 90})) == GrayPicture(1, 1, {60}));
+  CHECK(HalfSize(GrayPicture(1, 1, {77})) == GrayPicture(1, 1, {77}));
+  // Nothing has no half.
+  CHECK(HalfSize({}) == Picture{});
+}

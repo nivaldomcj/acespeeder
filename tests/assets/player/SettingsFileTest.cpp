@@ -39,6 +39,8 @@ namespace {
                 .widePicture = false,
                 .fullscreen = true,
                 .startsMaximized = true,
+                .smoothing = 2,
+                .showsFrameRate = true,
             },
         .lastRace =
             {
@@ -60,11 +62,13 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "[screen]\n"
                                          "graphics = 5\n"
                                          "wide = off\n"
+                                         "smooth = 4x\n"
                                          "size = 800x600\n"
                                          "window =\n"
                                          "picked =\n"
                                          "fullscreen = on\n"
                                          "maximized = on\n"
+                                         "fps = on\n"
                                          "\n"
                                          "[controls]\n"
                                          "vibration = off\n"
@@ -77,9 +81,10 @@ TEST_CASE("the settings are written in sections, a line each") {
   const std::string first = WriteSettings({});
   CHECK(first.starts_with('#'));
   CHECK(first.find("music = on\neffects = on\n") != std::string::npos);
-  CHECK(
-      first.find("graphics = 0\nwide = on\nsize = 640x480\nwindow =\npicked =\n"
-                 "fullscreen = off\nmaximized = off\n") != std::string::npos);
+  CHECK(first.find("graphics = 0\nwide = on\nsmooth = 2x\nsize = "
+                   "640x480\nwindow =\npicked =\n"
+                   "fullscreen = off\nmaximized = off\nfps = off\n") !=
+        std::string::npos);
   CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
   CHECK(first.ends_with("mode = racing\nmachine = 1\nstage = 1\ncourse = 1\n"));
 }
@@ -87,6 +92,13 @@ TEST_CASE("the settings are written in sections, a line each") {
 TEST_CASE("the settings read back as they were written") {
   const Settings settings = GENERATE(Changed(), Settings{});
   CHECK(ReadSettings(WriteSettings(settings)) == settings);
+}
+
+TEST_CASE("the smoothing is kept, off too") {
+  Settings settings;
+  settings.options.smoothing = GENERATE(0, 1, 2);
+  CHECK(ReadSettings(WriteSettings(settings)) == settings);
+  CHECK(ReadSettings("[screen]\nsmooth = off\n").options.smoothing == 0);
 }
 
 TEST_CASE("the size chosen is the size at the next start") {
@@ -143,20 +155,22 @@ TEST_CASE("older settings, without the wide picture's, have the first ones") {
   CHECK(read.widePicture);
   CHECK(read.fullscreen);
   CHECK(!read.startsMaximized);
+  CHECK(read.smoothing == 1);
+  CHECK(!read.showsFrameRate);
   CHECK(read.chosenScreenSize == 0);
 }
 
 TEST_CASE("a setting that can't be read keeps its first value") {
   CHECK(ReadSettings("") == Settings{});
   // Out of range, misspelt, or in another section.
-  CHECK(
-      ReadSettings("[sound]\nmusic = maybe\n"
-                   "[screen]\ngraphics = 8\nsize = 1024x768\n"
-                   "fullscreen = 1\nwide = 16:9\nmaximized = yes\npicked = 1\n"
-                   "[controls]\nvibration = strong\n"
-                   "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
-                   "course = x\n"
-                   "[sound]\ngraphics = 3\n") == Settings{});
+  CHECK(ReadSettings("[sound]\nmusic = maybe\n"
+                     "[screen]\ngraphics = 8\nsize = 1024x768\n"
+                     "fullscreen = 1\nwide = 16:9\nsmooth = 8x\nmaximized = "
+                     "yes\npicked = 1\n"
+                     "[controls]\nvibration = strong\n"
+                     "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
+                     "course = x\n"
+                     "[sound]\ngraphics = 3\n") == Settings{});
   // A damaged line after a good one: the first value, not the earlier one.
   CHECK(ReadSettings("[menu]\nmode = replay\nmode = sailing\n") == Settings{});
   // Before any section, or without its equals sign.

@@ -2,7 +2,6 @@
 
 #include "game/base/Ticks.hpp"
 #include "math/numbers/Trigonometry.hpp"
-#include "render/course/Scenery.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -101,7 +100,7 @@ namespace ace::render {
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
                   const Placement& placement,
                   const std::optional<Placement>& shadow, float push,
-                  float ticks) {
+                  float ticks, const std::optional<Fog>& fog) {
     constexpr float MACHINE_SIZE = 18.0f;
     constexpr float SHADOW_SIZE = 20.0f;
     constexpr float FULL_FLAME = 3.5f;
@@ -111,12 +110,12 @@ namespace ace::render {
     };
     if (shadow) {
       models.Get(std::format("shadow{}.x", number))
-          .AddTo(items, sized(*shadow, SHADOW_SIZE));
+          .AddTo(items, sized(*shadow, SHADOW_SIZE), fog);
     }
     models.Get(std::format("machine{}.x", number))
-        .AddTo(items, sized(placement, MACHINE_SIZE));
+        .AddTo(items, sized(placement, MACHINE_SIZE), fog);
     AddEffect(items, models, Effect::BACKFIRE, placement, FULL_FLAME * push,
-              ticks, RaceFog());
+              ticks, fog);
   }
 
 }  // namespace ace::render

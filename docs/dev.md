@@ -69,7 +69,8 @@ The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scrip
 To see the Vulkan version on a Mac (`brew install molten-vk vulkan-loader`):
 
 ```sh
-SDL_GPU_DRIVER=vulkan SDL_VULKAN_LIBRARY=/opt/homebrew/lib/libvulkan.dylib \
+DYLD_LIBRARY_PATH=/opt/homebrew/lib SDL_GPU_DRIVER=vulkan \
+  SDL_VULKAN_LIBRARY=/opt/homebrew/lib/libvulkan.dylib \
   VK_ICD_FILENAMES=/opt/homebrew/opt/molten-vk/etc/vulkan/icd.d/MoltenVK_icd.json \
   build/dev/ace_viewer 1-1
 ```
@@ -215,8 +216,10 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - To look at a picture: `build/dev/ace_viewer 1-1 --picture view.png`; through Vulkan as "Shaders" above says. On Windows `ace_tests` draws the small scenes of `tests/render` with Direct3D 12 and, with `SDL_GPU_DRIVER=vulkan`, with Vulkan.
 - The game's axes are left-handed (x right, y up, z forward), and a face's front has its corners clockwise. Debug builds turn on SDL's debug mode and Metal's validation.
 - **Lettering upside down or mirrored.** The textures that `.x` files name are stored with the bottom row first, so `DrawnModel` turns their v around. The road's textures and those the game gives its effects are upright. Find out which kind a new texture is before touching the shader.
-- **Fog.** It is worked out for each pixel from the distance ahead of the camera (the clip position's `w`), passed on in an ordinary value.
-- **Shimmering in the distance.** The original has no smaller versions of its textures (mipmaps), so the port has none yet either. It is not a bug in the shader.
+- **Fog.** It is worked out for each pixel, for what the original fogs from the distance ahead of the camera (the clip position's `w`), for the port's haze over a course from the straight distance (`Fog::isAllAround`), so that it doesn't move when the camera turns.
+- **Depth.** It runs from 1 near the camera to 0 far away, cleared to 0 and compared with `GREATER_OR_EQUAL`: only so do surfaces 80,000 units away stay in order.
+- **Shimmering in the distance.** The original has no smaller versions of its textures (mipmaps); the port makes them as it loads a texture (`Texture::Sizes::ALL`), halving with the exact mean. A road's texture holds many surfaces side by side, whose colors would run into each other there, so `RoadSheet` first gives each a frame of its own colors.
+- **Smooth edges.** With several samples a pixel, a value at a triangle's edge can be read outside of it, and a texture then shows its neighbor: values that must not be are `centroid`. On Metal the samples have no memory of their own ("What we change in SDL"), so a texture of samples is always cleared at the start of a pass and never stored at its end.
 
 ### tdd and systematic-debugging
 
@@ -240,4 +243,5 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - With Vulkan, as on Linux, the drivers queue pictures too. Where they can say when a picture is on the screen (`VK_KHR_present_wait`, which Mesa's for real graphics processors can), ours waits for that before it makes the next: 6 ms from start to screen instead of 20 to 24. A picture that takes longer than one step of the screen, such as a large one that a second graphics processor has to copy over, would leave steps without a new one, so there as many may queue as it takes, and ours keeps trying with fewer. Where a driver can't say, the queue stays as it is.
 - On Android the phone can be turned, or its window change its size, between the moment SDL asks for the size and the moment the picture is shown, and the old size then stays, with the game stretched in it. Ours compares the two before each picture and starts over with the new size.
 - On Android SDL asks only every three seconds which gamepads there are, so a race would go on that long after the player's is gone. Ours asks four times a second; Android keeps the list in the app, so it costs next to nothing.
+- With Metal, the samples that smooth the edges stay inside an Apple graphics processor, which averages them at the end of a picture; SDL gives them memory, some 350 MB on a 5120 x 2160 screen.
 - SDL refuses the iPhone simulator's graphics processor, which says it is of an older family than SDL asks for. The `simulator` preset takes that question out, for tests only.

@@ -144,7 +144,7 @@ TEST_CASE("a race shows its course and its machine, from its camera") {
   CHECK(ItemsAt(half, race.PictureOfCar(0.5f).machine.position) == 1);
 }
 
-TEST_CASE("a race shows the others near the camera, not the far ones") {
+TEST_CASE("a race shows the others however far away they are") {
   const TestGpu gpu;
   const MadeData data = AllModels();
   ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
@@ -159,20 +159,16 @@ TEST_CASE("a race shows the others near the camera, not the far ones") {
 
   const auto& race = std::get<RaceScreen>(game.CurrentScreen());
   const Scene scene = pictures.Draw(game, 0.5f);
-  int near = 0;
+  int far = 0;
   for (int car = 1; car < ace::game::CARS; ++car) {
-    // Where it is and where the camera is, not where they are drawn.
-    const auto& place =
-        race.Cars().at(static_cast<std::size_t>(car)).State().pose.position;
-    const bool isNear = Length(place - race.Camera().Now().position) < 4000.0f;
-    near += isNear ? 1 : 0;
     // Without a shadow.
     INFO("car " << car);
-    CHECK(ItemsAt(scene, race.PictureOf(car, 0.5f).machine.position) ==
-          (isNear ? 1 : 0));
+    const ace::math::Vector3 place = race.PictureOf(car, 0.5f).machine.position;
+    CHECK(ItemsAt(scene, place) == 1);
+    // Farther than the original shows them.
+    far += Length(place - scene.camera.position) > 4000.0f ? 1 : 0;
   }
-  CHECK(near > 0);
-  CHECK(near < ace::game::CARS - 1);
+  CHECK(far > 0);
 }
 
 TEST_CASE("every screen has the picture of its kind") {
@@ -217,8 +213,10 @@ TEST_CASE("every screen has the picture of its kind") {
   // The course has come.
   CHECK(count() > 2);
   run(800);
-  // In the tunnel: the sign, and then the doors.
+  // In the tunnel: the sign, and then the doors. One sees no farther into it
+  // than in the original, whose tunnel ends somewhere.
   CHECK(count() == 2);
+  CHECK(pictures.Draw(game, 0.5f).camera.far == 20'000.0f);
   run(180);
   CHECK(count() == 4);
   while (!std::holds_alternative<MenuScreen>(game.CurrentScreen())) {
@@ -258,6 +256,33 @@ TEST_CASE("every screen has the picture of its kind") {
   run(2);
   // The wheel, and the doors.
   CHECK(count() == 3);
+}
+
+TEST_CASE("the frame rate is written over any screen, when there is one") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          {ace::tests::MadeFont('F'), "made.ttf"});
+  Game game(1);
+  Run(game, 1);
+  REQUIRE(std::holds_alternative<OpeningScreen>(game.CurrentScreen()));
+  CHECK(pictures.Draw(game, 0.5f).above.empty());
+  // The one letter of 165 FPS that this font has, and its shadow. The doors,
+  // still shut, don't hide it.
+  const Scene scene = pictures.Draw(game, 0.5f, {}, 165);
+  CHECK(scene.front.size() == 2);
+  CHECK(scene.above.size() == 2);
+}
+
+TEST_CASE("the smoothing can be switched off") {
+  using ace::app::SmoothingOf;
+  using ace::render::Smoothing;
+  CHECK(SmoothingOf({}) == Smoothing{.samples = 2, .isSmoothFarAway = true});
+  CHECK(SmoothingOf({.smoothing = 2}) ==
+        Smoothing{.samples = 4, .isSmoothFarAway = true});
+  // As the original.
+  CHECK(SmoothingOf({.smoothing = 0}) ==
+        Smoothing{.samples = 1, .isSmoothFarAway = false});
 }
 
 TEST_CASE("every race puts its own tints and searchlights on the course") {

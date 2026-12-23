@@ -2,6 +2,8 @@
 
 #include "assets/files/DataError.hpp"
 
+#include <algorithm>
+#include <array>
 #include <format>
 
 namespace ace::assets {
@@ -65,6 +67,72 @@ namespace ace::assets {
       }
     }
     return picture;
+  }
+
+  namespace {
+
+    // A pixel of the larger picture, and how much of it a pixel of the
+    // smaller one covers.
+    struct Share {
+      std::size_t place = 0;
+      std::size_t weight = 0;
+    };
+
+    // What the pixel at this place covers when a row of so many pixels
+    // becomes one of fewer. All its weights together are the larger length.
+    std::vector<Share> SharesOf(std::size_t place, std::size_t large,
+                                std::size_t small) {
+      const std::size_t begin = place * large;
+      const std::size_t end = begin + large;
+      std::vector<Share> shares;
+      for (std::size_t at = begin / small; at * small < end; ++at) {
+        shares.push_back({
+            .place = at,
+            .weight =
+                std::min(end, (at + 1) * small) - std::max(begin, at * small),
+        });
+      }
+      return shares;
+    }
+
+  }  // namespace
+
+  Picture HalfSize(const Picture& picture) {
+    const std::size_t whole = picture.width * picture.height;
+    if (whole == 0) {
+      return picture;
+    }
+    Picture half{
+        .width = std::max(picture.width / 2, std::size_t{1}),
+        .height = std::max(picture.height / 2, std::size_t{1}),
+    };
+    half.pixels.reserve(half.width * half.height * Picture::BYTES_PER_PIXEL);
+    std::vector<std::vector<Share>> columns;
+    columns.reserve(half.width);
+    for (std::size_t x = 0; x < half.width; ++x) {
+      columns.push_back(SharesOf(x, picture.width, half.width));
+    }
+    for (std::size_t y = 0; y < half.height; ++y) {
+      const std::vector<Share> rows = SharesOf(y, picture.height, half.height);
+      for (const std::vector<Share>& across : columns) {
+        std::array<std::size_t, Picture::BYTES_PER_PIXEL> sums{};
+        for (const Share& row : rows) {
+          for (const Share& column : across) {
+            const std::size_t at =
+                (row.place * picture.width + column.place) * sums.size();
+            for (std::size_t part = 0; part < sums.size(); ++part) {
+              sums.at(part) += row.weight * column.weight *
+                               std::size_t{picture.pixels.at(at + part)};
+            }
+          }
+        }
+        for (const std::size_t sum : sums) {
+          half.pixels.push_back(
+              static_cast<std::uint8_t>((sum + whole / 2) / whole));
+        }
+      }
+    }
+    return half;
   }
 
 }  // namespace ace::assets

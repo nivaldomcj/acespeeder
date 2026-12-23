@@ -146,8 +146,6 @@ namespace ace::render {
         if (segment.endsDifferent) {
           AddEnd(index, ALMOST_ONE);
         }
-
-        piece.reach = game::ReachOf(*course, static_cast<int>(index));
         return std::move(piece);
       }
 
@@ -314,11 +312,6 @@ namespace ace::render {
     };
 
   }  // namespace
-
-  bool InSight(const game::Reach& reach, const math::Vector3& viewer) {
-    constexpr float SIGHT = 5000.0f;
-    return Length(reach.middle - viewer) < reach.radius + SIGHT;
-  }
 
   math::Orientation CourseLight(const game::Course& course) {
     return math::Facing({.x = 1.0f, .y = 1.0f}, {}) *

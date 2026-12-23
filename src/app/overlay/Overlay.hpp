@@ -68,6 +68,10 @@ namespace ace::app {
   std::string StageText(const assets::GameText& texts, assets::Text key,
                         int stage, std::optional<int> course = std::nullopt);
 
+  // Writes the pictures a second into the bottom right corner of the room,
+  // where no screen has anything.
+  void AddFrameRate(Overlay& overlay, int rate, const Room& room = {});
+
   // Each shows its screen part of the way (0 to 1) from the last tick but one
   // to the last. What the original has at its picture's sides goes along to
   // those of the frame's room; everything else stays in the middle.

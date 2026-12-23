@@ -125,12 +125,6 @@ TEST_CASE("the game's courses have a pad for every zone") {
   }
 }
 
-TEST_CASE("road pieces are in sight up to 5,000 units past their ends") {
-  const ace::game::Reach reach{.middle = {.x = 100.0f}, .radius = 50.0f};
-  CHECK(ace::render::InSight(reach, {.x = 5149.0f}));
-  CHECK_FALSE(ace::render::InSight(reach, {.x = 5151.0f}));
-}
-
 TEST_CASE("the game's gates and buildings stand where the original puts them") {
   // Made by the original's own functions (analysis/phase2/tracer).
   std::istringstream lines(ace::assets::ReadTextFile(

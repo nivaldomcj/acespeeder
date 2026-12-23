@@ -199,6 +199,18 @@ namespace ace::app {
               .label = "Picture",
               .value = options.widePicture ? "WIDE" : "4:3",
           };
+        case SettingRow::SMOOTHING:
+          return {
+              .label = "Smooth Edges",
+              .value = options.smoothing == 0
+                           ? texts.Get(Text::OPTION_OFF)
+                           : std::format("{}X", 2 * options.smoothing),
+          };
+        case SettingRow::FRAME_RATE:
+          return {
+              .label = "FPS Counter",
+              .value = OnOrOff(options.showsFrameRate, texts),
+          };
         case SettingRow::VIBRATION:
           return {
               .label = "Vibration",
@@ -212,9 +224,9 @@ namespace ace::app {
       // The board has come down by then.
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
-      constexpr float TOP = 205.0f;
-      // Seven rows fit on the board.
-      constexpr float ROW = 29.0f;
+      constexpr float TOP = 180.0f;
+      // Nine rows fit on the board.
+      constexpr float ROW = 25.0f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
@@ -277,6 +289,28 @@ namespace ace::app {
       text.replace(word, ORIGINALS.size(), REMIX);
     }
     return text;
+  }
+
+  void AddFrameRate(Overlay& overlay, int rate, const Room& room) {
+    constexpr float SIZE = 8.0f;
+    constexpr float EDGE = 8.0f;
+    // Just under a replay's label.
+    constexpr float TOP = 460.0f;
+    constexpr float SHADOW = 1.0f;
+    const TextLine line{
+        .text = std::format("{} FPS", rate),
+        .x = room.Right(TOP, TOP + 2.0f * SIZE) - EDGE,
+        .y = TOP,
+        .size = SIZE,
+        .align = Align::RIGHT,
+    };
+    // To be read before a white sky too.
+    TextLine shadow = line;
+    shadow.x += SHADOW;
+    shadow.y += SHADOW;
+    shadow.color = Color{};
+    overlay.lines.push_back(shadow);
+    overlay.lines.push_back(line);
   }
 
   Overlay MenuOverlay(const MenuScreen& menu, const game::CourseSet& replays,

@@ -114,11 +114,12 @@ namespace ace::render {
     return corners;
   }
 
-  Fog RaceFog() {
+  Fog RaceHaze(const Color& horizon) {
     return {
-        .color = {.red = 12.0f / 255.0f, .green = 0.0f, .blue = 25.0f / 255.0f},
+        .color = horizon,
         .start = 6000.0f,
-        .end = 8000.0f,
+        .end = 60'000.0f,
+        .isAllAround = true,
     };
   }
 

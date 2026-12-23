@@ -50,8 +50,10 @@ namespace ace::app {
         SDL_Log("No gamepads: %s", SDL_GetError());
       }
       // The window opens on the main screen: drawn by what drives it.
-      return render::Gpu(platform::PrefersLowPower(
-          platform::GpuChoiceFor(SDL_GetPrimaryDisplay())));
+      return render::Gpu({
+          .prefersLowPower = platform::PrefersLowPower(
+              platform::GpuChoiceFor(SDL_GetPrimaryDisplay())),
+      });
     }
 
     // Alt and Enter, or F11. A Mac's own keys and the window's green button
@@ -172,7 +174,8 @@ namespace ace::app {
         keptSettings(settingsAtStart),
         gpu(StartVideo()),
         window(gpu, game.Saved().options),
-        renderer(gpu, window.Get().ColorFormat()),
+        renderer(gpu, window.Get().ColorFormat(),
+                 SmoothingOf(game.Saved().options)),
         startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
         touches(platform::IS_PHONE) {
@@ -284,7 +287,9 @@ namespace ace::app {
     if (std::holds_alternative<game::ExitScreen>(game.CurrentScreen())) {
       return SDL_APP_SUCCESS;
     }
-    render::Scene scene = pictures->Draw(game, runner.Fraction(), Frame());
+    render::Scene scene = pictures->Draw(
+        game, runner.Fraction(), Frame(),
+        game.Saved().options.showsFrameRate ? frameRate.Shown() : std::nullopt);
     touchButtons.AddTo(scene, touches,
                        SDL_GetWindowDisplayScale(window.Handle()));
     Draw(scene);
@@ -476,13 +481,17 @@ namespace ace::app {
   void App::RestartClock() {
     runner.Reset();
     lastFrameNs = SDL_GetTicksNS();
+    frameRate.Restart();
     // The start message is shown for its whole time, too.
     startedNs.reset();
   }
 
   void App::Draw(const render::Scene& scene) {
     try {
-      renderer.DrawTo(window.Get(), scene);
+      renderer.Set(SmoothingOf(game.Saved().options));
+      if (renderer.DrawTo(window.Get(), scene)) {
+        frameRate.Count(SDL_GetTicksNS());
+      }
     } catch (const render::RenderError& error) {
       // One picture less; the next one may do.
       SDL_Log("%s", error.what());

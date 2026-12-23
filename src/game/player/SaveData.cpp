@@ -72,6 +72,8 @@ namespace ace::game {
     fingerprint.Add(options.widePicture);
     fingerprint.Add(options.fullscreen);
     fingerprint.Add(options.startsMaximized);
+    fingerprint.Add(options.smoothing);
+    fingerprint.Add(options.showsFrameRate);
     const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
     fingerprint.Add(ownSize.width);
     fingerprint.Add(ownSize.height);

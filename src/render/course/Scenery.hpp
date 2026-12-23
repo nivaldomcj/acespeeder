@@ -32,8 +32,9 @@ namespace ace::render {
   Placement PlaceSearchlight(const game::Course& course,
                              const Searchlight& light, float ticks);
 
-  // The fog of a race, on the course and all that stands on it.
-  Fog RaceFog();
+  // The haze of a race, on the course, all that stands on it and the ground.
+  // It has the color of the sky where that meets the ground.
+  Fog RaceHaze(const Color& horizon);
 
   // The patches of light on the road where its zones are, two triangles for
   // each zone; all kinds look the same. Original: 0x41a420.

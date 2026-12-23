@@ -137,6 +137,8 @@ add_library(ace_render STATIC
   src/render/course/CourseMesh.cpp
   src/render/course/DrawnCourse.cpp
   src/render/course/Effects.cpp
+  src/render/course/Horizon.cpp
+  src/render/course/RoadSheet.cpp
   src/render/course/Scenery.cpp
   src/render/gpu/Gpu.cpp
   src/render/gpu/Renderer.cpp
@@ -214,6 +216,7 @@ set(appSources
   src/app/App.cpp
   src/app/Main.cpp
   src/app/ScreenPictures.cpp
+  src/app/display/FrameRate.cpp
   src/app/display/PictureFrame.cpp
   src/app/display/PlayersWindow.cpp
   src/app/display/Room.cpp
@@ -416,6 +419,7 @@ if(ACE_TESTS)
   if(NOT IOS)
     set(testSources
       src/app/ScreenPictures.cpp
+      src/app/display/FrameRate.cpp
       src/app/display/PictureFrame.cpp
       src/app/display/Room.cpp
       src/app/display/WindowControl.cpp
@@ -430,6 +434,7 @@ if(ACE_TESTS)
       src/viewer/views/Options.cpp
       tests/DifferencesTest.cpp
       tests/app/ScreenPicturesTest.cpp
+      tests/app/display/FrameRateTest.cpp
       tests/app/display/PictureFrameTest.cpp
       tests/app/display/RoomTest.cpp
       tests/app/display/WindowControlTest.cpp
@@ -468,6 +473,8 @@ if(ACE_TESTS)
       tests/render/course/CourseMeshTest.cpp
       tests/render/course/DrawnCourseTest.cpp
       tests/render/course/EffectsTest.cpp
+      tests/render/course/HorizonTest.cpp
+      tests/render/course/RoadSheetTest.cpp
       tests/render/course/SceneryTest.cpp
       tests/render/gpu/RendererTest.cpp
       tests/render/models/DrawnModelTest.cpp

@@ -87,7 +87,8 @@ namespace ace::app {
     // What a boost pad, a jump or a ramp does to a machine.
     void AddZone(render::Scene& scene, render::ModelCache& models,
                  const std::optional<RaceScreen::ZoneShown>& zone,
-                 const render::Placement& machine, float ticks) {
+                 const render::Placement& machine, float ticks,
+                 const render::Fog& haze) {
       if (!zone) {
         return;
       }
@@ -102,33 +103,33 @@ namespace ace::app {
         }
       };
       AddEffect(scene.items, models, effect(), machine, zone->progress, ticks,
-                render::RaceFog());
+                haze);
     }
 
     // The others, after the player's machine, as the original draws them:
-    // those near the camera, without a shadow, their flames at full size.
-    // Which ones is decided for each tick, from where they and the camera
-    // are, not where they are drawn. Original: 0x413aeb, in Race_Draw.
+    // without a shadow, their flames at full size. The original leaves out
+    // those 4,000 units away. Original: 0x413aeb, in Race_Draw.
     void AddRivals(render::Scene& scene, render::ModelCache& models,
                    const RaceScreen& race, const game::Course& course,
-                   float part, float ticks) {
-      constexpr float FARTHEST = 4000.0f;
-      const math::Vector3& camera = race.Camera().Now().position;
+                   float part, float ticks, const render::Fog& haze) {
       for (int car = 1; car < game::CARS; ++car) {
-        const math::Vector3& place =
-            race.Cars().at(static_cast<std::size_t>(car)).State().pose.position;
-        if (Length(place - camera) < FARTHEST) {
-          const render::Placement machine =
-              PlacementOf(race.PictureOf(car, part).machine);
-          AddMachine(scene.items, models, race.MachineOf(car) + 1, machine,
-                     std::nullopt, 1.0f, ticks);
-          AddZone(scene, models, race.ZoneOn(course, car, part), machine,
-                  ticks);
-        }
+        const render::Placement machine =
+            PlacementOf(race.PictureOf(car, part).machine);
+        AddMachine(scene.items, models, race.MachineOf(car) + 1, machine,
+                   std::nullopt, 1.0f, ticks, haze);
+        AddZone(scene, models, race.ZoneOn(course, car, part), machine, ticks,
+                haze);
       }
     }
 
   }  // namespace
+
+  render::Smoothing SmoothingOf(const game::Options& options) {
+    if (options.smoothing == 0) {
+      return {.samples = 1, .isSmoothFarAway = false};
+    }
+    return {.samples = 2 * options.smoothing};
+  }
 
   ScreenPictures::ScreenPictures(const render::Gpu& gpu,
                                  const std::filesystem::path& data,
@@ -195,7 +196,8 @@ namespace ace::app {
   }
 
   render::Scene ScreenPictures::Draw(const game::Game& game, float part,
-                                     const PictureFrame& frame) {
+                                     const PictureFrame& frame,
+                                     const std::optional<int>& rate) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
     render::Scene scene = DrawModels(game, part);
@@ -209,6 +211,12 @@ namespace ace::app {
                frame.aspect);
     }
     painter.Add(scene.flats, OverlayOf(game, part, frame), frame);
+    if (rate) {
+      // Shut doors don't hide it.
+      Overlay overlay;
+      AddFrameRate(overlay, *rate, frame.room);
+      painter.Add(scene.above, overlay, frame);
+    }
     return scene;
   }
 
@@ -291,16 +299,16 @@ namespace ace::app {
       shadow = PlacementOf(*car.shadow);
     }
     AddMachine(scene.items, models, game.Setup().machine + 1,
-               PlacementOf(car.machine), shadow, car.push, ticks);
+               PlacementOf(car.machine), shadow, car.push, ticks,
+               around.Haze());
     const game::Course& road = game.CurrentCourse();
     AddZone(scene, models, race.ZoneOn(road, 0, part), PlacementOf(car.machine),
-            ticks);
+            ticks, around.Haze());
     if (const auto ring = race.RingAround(part)) {
       AddEffect(scene.items, models, render::Effect::RING,
-                PlacementOf(ring->pose), ring->progress, ticks,
-                render::RaceFog());
+                PlacementOf(ring->pose), ring->progress, ticks, around.Haze());
     }
-    AddRivals(scene, models, race, road, part, ticks);
+    AddRivals(scene, models, race, road, part, ticks, around.Haze());
     around.AddSearchlights(scene, ticks);
     particles.Add(scene.items, models.Textures(), race.SparksOff(), car.machine,
                   camera.orientation, part);
@@ -325,6 +333,8 @@ namespace ace::app {
         // Nothing but the sign and the tunnel, in the course's light.
         scene = around.MakeOpenGround(camera.position, camera.orientation);
         scene.items.clear();
+        // The tunnel ends somewhere past that.
+        scene.camera.far = render::Camera{}.far;
         for (const game::Prop& prop : props) {
           AddProp(scene.items, models, prop);
         }

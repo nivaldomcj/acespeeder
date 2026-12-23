@@ -5,6 +5,7 @@
 #include "render/gpu/Scene.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 
@@ -25,7 +26,18 @@ namespace ace::render {
   // A picture on the graphics processor. The Gpu must outlive it.
   class Texture {
   public:
-    Texture(const Gpu& gpu, const assets::Picture& picture);
+    enum class Sizes : std::uint8_t {
+      ONE,
+      // Also half of it, half of that and so on, for meshes far away, until
+      // one side is a single pixel.
+      ALL,
+      // The same for a sheet of four by four pictures, only while each has
+      // room enough not to run into the next.
+      OF_SHEET,
+    };
+
+    Texture(const Gpu& gpu, const assets::Picture& picture,
+            Sizes sizes = Sizes::ONE);
 
     // In pixels.
     [[nodiscard]] float Width() const;
@@ -55,11 +67,35 @@ namespace ace::render {
   // The pixels of a unit where flat pictures go into that area.
   PixelScale PixelScaleOf(const Area& area, float aspect);
 
+  // What makes pictures smoother than the original's.
+  struct Smoothing {
+    // In how many places each pixel is looked at, for smooth edges: 1, 2
+    // or 4, or what the graphics processor can do instead.
+    int samples = 4;
+    // Meshes far away show the smaller sizes of their textures, instead of
+    // a few pixels of the largest one, which flicker.
+    bool isSmoothFarAway = true;
+
+    bool operator==(const Smoothing&) const = default;
+  };
+
+  // How many samples to take where a graphics processor can't do every
+  // number: rather more than wanted than none.
+  int NearestSamples(int wanted, const std::function<bool(int)>& canDo);
+
   // Draws scenes, into a window or into a picture in memory.
   class Renderer {
   public:
     // colorFormat is the window's. The Gpu must outlive the renderer.
-    Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat);
+    Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat,
+             const Smoothing& smoothing = {});
+
+    // For the pictures from now on. Another number of samples takes a
+    // moment. When it throws a RenderError, the number stays as it was, and
+    // the same wish isn't tried again.
+    void Set(const Smoothing& next);
+    // As many as there really are.
+    [[nodiscard]] int Samples() const;
 
     // Draws the scene over the whole target, whose format is colorFormat.
     void Draw(const Scene& scene, SDL_GPUCommandBuffer* commands,
@@ -67,14 +103,41 @@ namespace ace::render {
               std::uint32_t height);
 
     // Draws the scene into a window, then waits until the screen can take
-    // the next picture. Nothing is drawn while the window can't be seen.
-    void DrawTo(GpuWindow& window, const Scene& scene);
+    // the next picture. Nothing is drawn while the window can't be seen:
+    // then it returns false.
+    bool DrawTo(GpuWindow& window, const Scene& scene);
 
   private:
+    // The ways to draw, all for the same number of samples.
+    struct Pipelines {
+      GpuPipeline covering;
+      GpuPipeline adding;
+      GpuPipeline wires;
+      GpuPipeline flatCovering;
+      GpuPipeline flatAdding;
+    };
+
+    // A picture that is drawn into and then not kept.
+    struct Layer {
+      GpuTexture texture;
+      std::uint32_t width = 0;
+      std::uint32_t height = 0;
+      SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1;
+    };
+
+    [[nodiscard]] SDL_GPUSampleCount SamplesFor(int wanted) const;
+    void Take(SDL_GPUSampleCount next);
+    [[nodiscard]] Pipelines MakePipelines() const;
     GpuPipeline MakePipeline(SDL_GPUShader* vertexShader,
                              SDL_GPUShader* fragmentShader, Blend blend,
                              bool wireframe) const;
     [[nodiscard]] GpuPipeline MakeFlatPipeline(Blend blend) const;
+    // Makes the layer anew if it isn't of this size and the samples of now.
+    void Fit(Layer& layer, SDL_GPUTextureFormat format,
+             SDL_GPUTextureUsageFlags usage, std::uint32_t width,
+             std::uint32_t height) const;
+    // All that a picture of this size needs.
+    void FitLayers(std::uint32_t width, std::uint32_t height);
     void DrawItem(const SceneItem& item, const Scene& scene, float aspect,
                   SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass);
     // width and height: of the screen the item is placed on, in its units.
@@ -83,24 +146,28 @@ namespace ace::render {
 
     SDL_GPUDevice* device;
     SDL_GPUTextureFormat colorFormat;
-    GpuPipeline covering;
-    GpuPipeline adding;
-    GpuPipeline wires;
-    GpuPipeline flatCovering;
-    GpuPipeline flatAdding;
-    GpuSampler sampler;
+    Smoothing smoothing;
+    SDL_GPUSampleCount samples;
+    Pipelines pipelines;
+    // Reads only a texture's largest size.
+    GpuSampler plainSampler;
+    GpuSampler smoothSampler;
     // For meshes without a texture: one white pixel.
     Texture white;
     // As large as the last target.
-    GpuTexture depth;
-    std::uint32_t depthWidth = 0;
-    std::uint32_t depthHeight = 0;
+    Layer depth;
+    // With more than one sample: what is drawn, before the samples of each
+    // pixel become one color.
+    Layer sampled;
   };
 
   // Draws scenes into pictures in memory, without a window.
   class PictureRenderer {
   public:
     explicit PictureRenderer(const Gpu& gpu);
+
+    void Set(const Smoothing& next);
+    [[nodiscard]] int Samples() const;
 
     assets::Picture Draw(const Scene& scene, std::uint32_t width,
                          std::uint32_t height);

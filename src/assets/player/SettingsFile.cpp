@@ -27,6 +27,10 @@ namespace ace::assets {
         "800x600",
     };
 
+    // In the order of Options' smoothing.
+    constexpr std::array<std::string_view, game::Options::SMOOTHINGS>
+        SMOOTHINGS{"off", "2x", "4x"};
+
     constexpr std::string_view HEADING =
         "# AceSpeeder's settings, written again whenever one changes. A line\n"
         "# that can't be read gives its setting the first value.\n";
@@ -177,6 +181,12 @@ namespace ace::assets {
       } else if (name == "maximized") {
         options.startsMaximized =
             ReadOnOrOff(value).value_or(first.startsMaximized);
+      } else if (name == "smooth") {
+        options.smoothing =
+            PlaceIn(SMOOTHINGS, value).value_or(first.smoothing);
+      } else if (name == "fps") {
+        options.showsFrameRate =
+            ReadOnOrOff(value).value_or(first.showsFrameRate);
       }
     }
 
@@ -245,14 +255,16 @@ namespace ace::assets {
     return std::format(
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
-        "[screen]\ngraphics = {}\nwide = {}\n{}fullscreen = {}\n"
-        "maximized = {}\n\n"
+        "[screen]\ngraphics = {}\nwide = {}\nsmooth = {}\n{}fullscreen = {}\n"
+        "maximized = {}\nfps = {}\n\n"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
-        options.graphics, OnOrOffText(options.widePicture), SizeLines(options),
-        OnOrOffText(options.fullscreen), OnOrOffText(options.startsMaximized),
-        OnOrOffText(options.vibration),
+        options.graphics, OnOrOffText(options.widePicture),
+        SMOOTHINGS.at(static_cast<std::size_t>(options.smoothing)),
+        SizeLines(options), OnOrOffText(options.fullscreen),
+        OnOrOffText(options.startsMaximized),
+        OnOrOffText(options.showsFrameRate), OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

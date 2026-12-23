@@ -172,7 +172,7 @@ namespace ace::viewer {
       render::Placement shadow = machinePlacement;
       shadow.position = shadow.position - SHADOW_BELOW * shadow.orientation.up;
       AddMachine(scene.items, models, machine, machinePlacement, shadow, 0.0f,
-                 ticks);
+                 ticks, drawn->Haze());
     }
     drawn->AddSearchlights(scene, ticks);
     return scene;
