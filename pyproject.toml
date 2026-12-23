@@ -29,3 +29,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
 # Markdown is never hard-wrapped: one paragraph per line.
 disable = ["MD013"]
 respect-gitignore = true
+
+# Only HTML can put a picture in the middle; GitHub ignores <center>.
+[tool.rumdl.MD033]
+allowed-elements = ["p", "img"]
