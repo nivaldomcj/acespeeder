@@ -64,22 +64,26 @@ namespace ace::render {
     return AboveStart(course, -90.0f, 500.0f);
   }
 
-  Placement PlaceSearchlight(const game::Course& course,
-                             const Searchlight& light, float ticks) {
-    constexpr float PHASE_PER_TICK = 0.02f;
-    constexpr float WIDEST = 0.4f;
+  Placement StillSearchlight(const game::Course& course,
+                             const Searchlight& light) {
     const game::RoadPlace place =
         PlaceOnRoad(light.position, ROAD_MIDDLE, 0.0f);
     math::Vector3 position =
         PositionInWorld(course, place) +
         light.sideways * UprightOrientation(course, place).right;
     position.y = 0.0f;
+    return {.position = position, .orientation = math::AroundY(light.turn)};
+  }
+
+  Placement PlaceSearchlight(const game::Course& course,
+                             const Searchlight& light, float ticks) {
+    constexpr float PHASE_PER_TICK = 0.02f;
+    Placement placement = StillSearchlight(course, light);
     const auto sway =
         static_cast<float>(math::Sin(light.phase + PHASE_PER_TICK * ticks));
-    return {
-        .position = position,
-        .orientation = math::AroundX(WIDEST * sway) * math::AroundY(light.turn),
-    };
+    placement.orientation =
+        math::AroundX(SEARCHLIGHT_SWAY * sway) * placement.orientation;
+    return placement;
   }
 
   std::vector<Vertex> BuildPads(const game::Course& course) {

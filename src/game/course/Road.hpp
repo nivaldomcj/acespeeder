@@ -39,6 +39,10 @@ namespace ace::game {
   // How wide the road between the walls is there.
   double RoadWidth(const Course& course, const RoadPlace& place);
 
+  // How far the road goes on from a place to its nearer side, its walls
+  // counted in. It is below 0 beside the road.
+  float RoomBeside(const Course& course, const RoadPlace& place);
+
   // Where a move in world units takes something from a place on the road, as
   // the road runs there. It stays in its segment: the result can lie before
   // its start or past its end. Original: 0x4083f0.

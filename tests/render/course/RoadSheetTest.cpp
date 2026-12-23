@@ -182,3 +182,26 @@ TEST_CASE("a road's sheet can be made from any picture") {
   CHECK(RoadSheet({.width = 1, .height = 1, .pixels = {1, 2, 3, 255}}).width ==
         40);
 }
+
+TEST_CASE("the green lamp of the sheet shines, and nothing else does") {
+  // Bright green all over: only the fourth small surface is the lamp.
+  const Picture green = MadeSheet([](std::size_t, std::size_t) {
+    return std::array<std::uint8_t, 3>{40, 240, 40};
+  });
+  // The wall around a lamp is no greener than it is red.
+  const Picture wall = MadeSheet([](std::size_t, std::size_t) {
+    return std::array<std::uint8_t, 3>{90, 90, 60};
+  });
+  const auto shineAt = [](const Picture& sheet, std::size_t surface) {
+    // In the middle of the surface, of which there are ten in the row.
+    const std::size_t x = (2 * surface + 1) * sheet.width / 20;
+    const std::size_t at =
+        (sheet.height / 4 * sheet.width + x) * Picture::BYTES_PER_PIXEL;
+    return static_cast<int>(sheet.pixels.at(at + 3));
+  };
+  for (std::size_t surface = 0; surface < 10; ++surface) {
+    CAPTURE(surface);
+    CHECK((shineAt(RoadSheet(green), surface) > 150) == (surface == 3));
+    CHECK(shineAt(RoadSheet(wall), surface) == 0);
+  }
+}

@@ -184,4 +184,6 @@ TEST_CASE(
   CHECK(detail(5) == Detail{.sky = false, .lights = false});
   CHECK(detail(6) == Detail{.sky = false, .objects = false});
   CHECK(detail(7) == Detail{.sky = false, .objects = false, .lights = false});
+  // The glow goes by itself.
+  CHECK(DetailOf(ace::game::Options{.glow = false}) == Detail{.glow = false});
 }

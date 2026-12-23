@@ -19,7 +19,7 @@ namespace ace::render {
   class DrawnCourse {
   public:
     DrawnCourse(const Gpu& gpu, const game::Course& course, ModelCache& models,
-                std::vector<Searchlight> searchlights = {},
+                const std::vector<Searchlight>& searchlights = {},
                 std::span<const TintedStretch> tinted = {},
                 const game::Detail& detail = {});
 
@@ -43,13 +43,32 @@ namespace ace::render {
     // Adds the searchlights, which shine over everything else.
     void AddSearchlights(Scene& scene, float ticks) const;
 
+    // Lets the player's flame light the course around it, as bright as the
+    // machine pushes hard. machine: where it stands. The original has
+    // nothing like it.
+    void AddFlameLight(Scene& scene, const Placement& machine,
+                       float push) const;
+
+    // The same for another machine: a soft spot of light on the road behind
+    // it, which costs only its own pixels, where the player's light is worked
+    // out for all of the road near it. shadow: where the machine's is, on
+    // the road below it. room: how far the road goes on to its nearer side,
+    // for the light must not hang in the air beside it.
+    void AddFlameSpot(Scene& scene, const Placement& machine,
+                      const Placement& shadow, float room) const;
+
     // For what else there is on the course.
     [[nodiscard]] const Fog& Haze() const;
 
   private:
+    [[nodiscard]] Scene EmptyScene(const math::Vector3& viewer,
+                                   const math::Orientation& orientation) const;
+    void AddGroundAndSky(Scene& scene) const;
+
     struct Piece {
       std::optional<Mesh> textured;
       std::optional<Mesh> plain;
+      bool hasLamps = false;
     };
     struct StandingGate {
       const DrawnModel* model = nullptr;
@@ -60,10 +79,12 @@ namespace ace::render {
       Placement placement;
     };
 
-    ModelCache* models;
     game::Course course;
     std::vector<Searchlight> searchlights;
     game::Detail detail;
+    Mesh beam;
+    Mesh spot;
+    const Texture* beamTexture = nullptr;
     Light light;
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;
@@ -74,7 +95,8 @@ namespace ace::render {
     std::vector<StandingGate> gates;
     std::vector<Standing> buildings;
     std::vector<Standing> startSign;
-    std::optional<Mesh> pads;
+    // One for each of the course's zones, for only those in sight are drawn.
+    std::vector<Mesh> pads;
     const Texture* padTexture = nullptr;
   };
 

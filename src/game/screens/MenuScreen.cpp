@@ -454,10 +454,15 @@ namespace ace::game {
         options.soundEffects = sounds % 2 == 1;
         break;
       }
-      case SettingRow::GRAPHICS:
-        options.graphics =
-            Around(options.graphics, step, Options::GRAPHICS_LEVELS);
+      case SettingRow::GRAPHICS: {
+        // Each of the original's with the glow and then without it.
+        const int graphics =
+            Around(2 * options.graphics + (options.glow ? 0 : 1), step,
+                   2 * Options::GRAPHICS_LEVELS);
+        options.graphics = graphics / 2;
+        options.glow = graphics % 2 == 0;
         break;
+      }
       case SettingRow::SCREEN_SIZE:
         if (options.fullscreen || options.ownSize) {
           // Back to a window of the size picked last.

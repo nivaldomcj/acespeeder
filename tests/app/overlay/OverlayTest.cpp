@@ -658,7 +658,6 @@ TEST_CASE("the settings show what is set") {
   // The title, the cursor and nine rows.
   CHECK(now.lines.size() == 20);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
-  CHECK(Has(now, Text::OPTION_GRAPHICS_OBJECTS_LIGHT));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
   const auto rowOf = [&](const std::string& label) {
     return LineOf(menu.Now(), label).value_or(TextLine{}).y;
@@ -721,6 +720,27 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Display") == "FULLSCREEN");
   CHECK(menu.Now().lines.size() == 18);
+}
+
+TEST_CASE("the graphics' value names the glow after the original's words") {
+  const auto shown = [&](int graphics, bool glow) {
+    SaveData save;
+    save.options.graphics = graphics;
+    save.options.glow = glow;
+    Menu menu(save);
+    menu.OpenSettings();
+    const Overlay now = menu.Now();
+    const auto place = std::ranges::find(
+        now.lines, Texts().Get(Text::OPTION_GRAPHICS), &TextLine::text);
+    REQUIRE(place != now.lines.end());
+    return std::next(place)->text;
+  };
+  CHECK(shown(0, true) == Texts().Get(Text::OPTION_GRAPHICS_ALL) + "&GLOW");
+  CHECK(shown(0, false) == Texts().Get(Text::OPTION_GRAPHICS_ALL));
+  CHECK(shown(3, true) ==
+        Texts().Get(Text::OPTION_GRAPHICS_OBJECTS_LIGHT) + "&GLOW");
+  CHECK(shown(7, true) == "GLOW");
+  CHECK(shown(7, false) == Texts().Get(Text::OPTION_OFF));
 }
 
 TEST_CASE("the resolution is the one the window has") {

@@ -70,6 +70,14 @@ namespace ace::render {
     std::optional<Fog> fog;
     // Multiplies the mesh's own colors.
     Color tint = WHITE;
+    // Whether the scene's point light falls on it.
+    bool catchesLight = false;
+    // How bright a glow there is around it, 0 for none, in a scene that has
+    // any.
+    float glow = 0.0f;
+    // Whether only those places of its texture glow whose fourth number says
+    // so, each as much as that number.
+    bool glowsInPlaces = false;
     // Scales and then moves the places in the texture.
     float scaleU = 1.0f;
     float scaleV = 1.0f;
@@ -82,6 +90,17 @@ namespace ace::render {
     math::Vector3 position;
     math::Orientation orientation;
     math::Vector3 scale{.x = 1.0f, .y = 1.0f, .z = 1.0f};
+  };
+
+  struct Ball {
+    math::Vector3 middle;
+    float radius = 0.0f;
+  };
+
+  // Along the axes, from its lowest corner to its highest.
+  struct Box {
+    math::Vector3 low;
+    math::Vector3 high;
   };
 
   struct SceneItem {
@@ -102,11 +121,25 @@ namespace ace::render {
     float far = 20'000.0f;
   };
 
+  // Whether any of a ball can be in the camera's picture, which is so many
+  // times wider than high.
+  bool IsInSight(const Ball& ball, const Camera& camera, float aspect);
+
   struct Light {
     Color ambient{.red = 0.5f, .green = 0.5f, .blue = 0.5f};
     Color color{.red = 0.5f, .green = 0.5f, .blue = 0.5f};
     // The way it shines, one unit long.
     math::Vector3 direction{.z = 1.0f};
+  };
+
+  // A small light, such as a flame's, that shines to all sides. What it
+  // falls on shows its own colors, only lighter.
+  struct PointLight {
+    math::Vector3 position;
+    // How many times lighter it makes what is right beside it, less one.
+    Color color;
+    // Nothing farther away is lit.
+    float reach = 0.0f;
   };
 
   // Flat pictures are placed as on the original's screen, which is so many
@@ -155,6 +188,9 @@ namespace ace::render {
   struct Scene {
     Camera camera;
     Light light;
+    std::optional<PointLight> pointLight;
+    // Whether there is a glow around what shines (Look::glow).
+    bool hasGlow = false;
     Color background;
     std::vector<SceneItem> items;
     // Over all of those, and then what stands in front of these again.

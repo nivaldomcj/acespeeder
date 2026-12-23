@@ -75,6 +75,26 @@ TEST_CASE("the road runs through its segments' ends and leans in between") {
         1.0e-5f);
 }
 
+TEST_CASE("the road goes on to its nearer side, with its walls") {
+  Course course = ace::tests::RingCourse();
+  const auto roomAt = [&](float across) {
+    return ace::game::RoomBeside(course, PlaceOnRoad(1.5f, across, 0.0f));
+  };
+  // It is 300 wide between walls that take up 60 on each side.
+  CHECK(std::abs(roomAt(3.5f) - 210.0f) < 0.01f);
+  CHECK(std::abs(roomAt(3.1f) - 90.0f) < 0.01f);
+  CHECK(std::abs(roomAt(3.9f) - 90.0f) < 0.01f);
+  // Without walls it ends at once.
+  ace::tests::SetKind(course.segments.at(1), ace::game::RoadKind::SLAB);
+  CHECK(std::abs(roomAt(3.5f) - 150.0f) < 0.01f);
+  CHECK(std::abs(roomAt(3.1f) - 30.0f) < 0.01f);
+  // Half way to an outline twice as wide.
+  for (float& x : course.segments.at(1).endSection.x) {
+    x *= 2.0f;
+  }
+  CHECK(std::abs(roomAt(3.5f) - 225.0f) < 0.01f);
+}
+
 TEST_CASE("a move in the world is a move along, across and above the road") {
   const Course course = ace::tests::StraightCourse();
   const RoadPlace from = PlaceOnRoad(1.2f, 3.5f, 20.0f);

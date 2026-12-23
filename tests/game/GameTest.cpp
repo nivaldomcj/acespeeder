@@ -202,7 +202,7 @@ TEST_CASE("the settings are saved when their page is left") {
   player.Press(Control::DOWN);
   player.Press(Control::RIGHT);
   wait();
-  CHECK(player.Played().Saved().options.graphics == 1);
+  CHECK(!player.Played().Saved().options.glow);
   CHECK(player.Played().SaveCount() == before);
   player.Press(Control::BACK);
   wait();

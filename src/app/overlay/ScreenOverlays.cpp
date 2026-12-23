@@ -133,14 +133,23 @@ namespace ace::app {
                                   : Text::OPTION_OFF;
     }
 
-    Text GraphicsText(const game::Options& options) {
+    // The original's words, and the glow's after them.
+    std::string GraphicsText(const game::Options& options,
+                             const GameText& texts) {
       constexpr std::array TEXTS{
           Text::OPTION_GRAPHICS_ALL,       Text::OPTION_GRAPHICS_SKY_OBJECTS,
           Text::OPTION_GRAPHICS_SKY_LIGHT, Text::OPTION_GRAPHICS_OBJECTS_LIGHT,
           Text::OPTION_GRAPHICS_SKY,       Text::OPTION_GRAPHICS_OBJECTS,
           Text::OPTION_GRAPHICS_LIGHT,     Text::OPTION_OFF,
       };
-      return TEXTS.at(static_cast<std::size_t>(options.graphics));
+      constexpr std::string_view GLOW = "GLOW";
+      const Text text = TEXTS.at(static_cast<std::size_t>(options.graphics));
+      if (!options.glow) {
+        return texts.Get(text);
+      }
+      return text == Text::OPTION_OFF
+                 ? std::string(GLOW)
+                 : std::format("{}&{}", texts.Get(text), GLOW);
     }
 
     std::string OnOrOff(bool isOn, const GameText& texts) {
@@ -177,7 +186,7 @@ namespace ace::app {
         case SettingRow::GRAPHICS:
           return {
               .label = texts.Get(Text::OPTION_GRAPHICS),
-              .value = texts.Get(GraphicsText(options)),
+              .value = GraphicsText(options, texts),
           };
         case SettingRow::SCREEN_SIZE:
           return {

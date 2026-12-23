@@ -168,6 +168,8 @@ namespace ace::assets {
       if (name == "graphics") {
         options.graphics = Within(value, 0, game::Options::GRAPHICS_LEVELS - 1)
                                .value_or(first.graphics);
+      } else if (name == "glow") {
+        options.glow = ReadOnOrOff(value).value_or(first.glow);
       } else if (name == "wide") {
         options.widePicture = ReadOnOrOff(value).value_or(first.widePicture);
       } else if (name == "size") {
@@ -255,12 +257,14 @@ namespace ace::assets {
     return std::format(
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
-        "[screen]\ngraphics = {}\nwide = {}\nsmooth = {}\n{}fullscreen = {}\n"
+        "[screen]\ngraphics = {}\nglow = {}\nwide = {}\nsmooth = "
+        "{}\n{}fullscreen = {}\n"
         "maximized = {}\nfps = {}\n\n"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
-        options.graphics, OnOrOffText(options.widePicture),
+        options.graphics, OnOrOffText(options.glow),
+        OnOrOffText(options.widePicture),
         SMOOTHINGS.at(static_cast<std::size_t>(options.smoothing)),
         SizeLines(options), OnOrOffText(options.fullscreen),
         OnOrOffText(options.startsMaximized),

@@ -161,14 +161,31 @@ TEST_CASE("a race shows the others however far away they are") {
   const Scene scene = pictures.Draw(game, 0.5f);
   int far = 0;
   for (int car = 1; car < ace::game::CARS; ++car) {
-    // Without a shadow.
     INFO("car " << car);
-    const ace::math::Vector3 place = race.PictureOf(car, 0.5f).machine.position;
+    const ace::game::CarPicture picture = race.PictureOf(car, 0.5f);
+    const ace::math::Vector3 place = picture.machine.position;
     CHECK(ItemsAt(scene, place) == 1);
+    // Each with a shadow of its own, which the original gives the player's
+    // machine alone.
+    REQUIRE(picture.shadow.has_value());
+    CHECK(ItemsAt(scene, picture.shadow.value_or(ace::math::Pose{}).position) ==
+          1);
     // Farther than the original shows them.
     far += Length(place - scene.camera.position) > 4000.0f ? 1 : 0;
   }
   CHECK(far > 0);
+  // The player's flame lights the road as it pushes. The others' cast a spot
+  // of light each, but those that are far away.
+  CHECK(scene.pointLight.has_value() == race.PictureOfCar(0.5f).push > 0.0f);
+  int near = 0;
+  for (int car = 1; car < ace::game::CARS; ++car) {
+    const ace::math::Vector3 place = race.PictureOf(car, 0.5f).machine.position;
+    near += Length(place - scene.camera.position) < 5000.0f ? 1 : 0;
+  }
+  CHECK(std::ranges::count_if(scene.items, [](const auto& item) {
+          return item.look.blend == ace::render::Blend::ADD &&
+                 item.texture == nullptr && item.placement.scale.z == 230.0f;
+        }) == near);
 }
 
 TEST_CASE("every screen has the picture of its kind") {

@@ -1,6 +1,7 @@
 #include "game/course/Road.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <iterator>
@@ -260,6 +261,21 @@ namespace ace::game {
   double RoadWidth(const Course& course, const RoadPlace& place) {
     return WidthOf(*StretchAt(course, place).from, place.along,
                    1.0f - place.along);
+  }
+
+  float RoomBeside(const Course& course, const RoadPlace& place) {
+    const CourseSegment& segment = *StretchAt(course, place).from;
+    std::array<double, CrossSection::CORNERS> corners{};
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+      corners.at(i) = CornerAt(segment.startSection.x, segment.endSection.x, i,
+                               place.along);
+    }
+    const auto lane = static_cast<std::size_t>(place.lane);
+    const double here =
+        corners.at(lane) +
+        (corners.at(lane + 1) - corners.at(lane)) * place.across;
+    const auto [left, right] = std::ranges::minmax(corners);
+    return static_cast<float>(std::min(here - left, right - here));
   }
 
   RoadPlace Moved(const Course& course, const RoadPlace& place,

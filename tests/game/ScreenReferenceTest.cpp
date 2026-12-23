@@ -238,17 +238,17 @@ namespace {
           isApart || menu.ChosenRow() > MenuScreen::SettingRow::SCREEN_SIZE;
       if (isApart && menu.CurrentPage() != MenuScreen::Page::SETTINGS) {
         isApart = false;
-        save.options.graphics = tick.options.at(0);
         save.options.music = tick.options.at(1) != 0;
         save.options.soundEffects = tick.options.at(2) != 0;
         save.options.chosenScreenSize = tick.options.at(3);
       }
+      CheckGraphics(tick, menu, save.options);
       if (isApart) {
         return;
       }
       REQUIRE(tick.row == static_cast<int>(menu.ChosenRow()));
       REQUIRE(tick.options ==
-              std::array{save.options.graphics,
+              std::array{tick.options.at(0),
                          static_cast<int>(save.options.music),
                          static_cast<int>(save.options.soundEffects),
                          save.options.chosenScreenSize});
@@ -261,6 +261,25 @@ namespace {
     }
 
   private:
+    // Ours has each of the original's eight values twice, with the glow and
+    // without: a press goes half as far.
+    void CheckGraphics(const MenuTick& tick, const MenuScreen& menu,
+                       ace::game::Options& options) {
+      const int its = tick.options.at(0);
+      if (menu.CurrentPage() != MenuScreen::Page::SETTINGS) {
+        options.graphics = its;
+        options.glow = true;
+        atOpening = its;
+        return;
+      }
+      if (isApart) {
+        return;
+      }
+      const int ours = 2 * options.graphics + (options.glow ? 0 : 1);
+      REQUIRE(ours % 8 == (atOpening + its) % 8);
+    }
+
+    int atOpening = 0;
     bool isApart = false;
     int ticksTogether = 0;
   };

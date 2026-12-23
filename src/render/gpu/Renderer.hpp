@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <span>
 
@@ -17,10 +18,17 @@ namespace ace::render {
     // Takes three corners for each triangle, at least one triangle.
     Mesh(const Gpu& gpu, std::span<const Vertex> corners);
 
+    // Around all of it.
+    [[nodiscard]] const Ball& Around() const;
+    [[nodiscard]] const Box& Bounds() const;
+
   private:
     friend class Renderer;
+    friend class Glow;
     GpuBuffer buffer;
     std::uint32_t cornerCount = 0;
+    Ball around;
+    Box bounds;
   };
 
   // A picture on the graphics processor. The Gpu must outlive it.
@@ -45,6 +53,7 @@ namespace ace::render {
 
   private:
     friend class Renderer;
+    friend class Glow;
     GpuTexture texture;
     float width = 0.0f;
     float height = 0.0f;
@@ -83,12 +92,28 @@ namespace ace::render {
   // number: rather more than wanted than none.
   int NearestSamples(int wanted, const std::function<bool(int)>& canDo);
 
+  // A picture that is drawn into and then not kept.
+  struct Layer {
+    GpuTexture texture;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1;
+  };
+
+  class Glow;
+  class PassState;
+
   // Draws scenes, into a window or into a picture in memory.
   class Renderer {
   public:
     // colorFormat is the window's. The Gpu must outlive the renderer.
     Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat,
              const Smoothing& smoothing = {});
+    ~Renderer();
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+    Renderer(Renderer&&) = delete;
+    Renderer& operator=(Renderer&&) = delete;
 
     // For the pictures from now on. Another number of samples takes a
     // moment. When it throws a RenderError, the number stays as it was, and
@@ -113,41 +138,31 @@ namespace ace::render {
       GpuPipeline covering;
       GpuPipeline adding;
       GpuPipeline wires;
+      // For meshes on which the scene's light doesn't fall.
+      GpuPipeline plainCovering;
+      GpuPipeline plainAdding;
       GpuPipeline flatCovering;
       GpuPipeline flatAdding;
-    };
-
-    // A picture that is drawn into and then not kept.
-    struct Layer {
-      GpuTexture texture;
-      std::uint32_t width = 0;
-      std::uint32_t height = 0;
-      SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1;
     };
 
     [[nodiscard]] SDL_GPUSampleCount SamplesFor(int wanted) const;
     void Take(SDL_GPUSampleCount next);
     [[nodiscard]] Pipelines MakePipelines() const;
-    GpuPipeline MakePipeline(SDL_GPUShader* vertexShader,
-                             SDL_GPUShader* fragmentShader, Blend blend,
-                             bool wireframe) const;
-    [[nodiscard]] GpuPipeline MakeFlatPipeline(Blend blend) const;
-    // Makes the layer anew if it isn't of this size and the samples of now.
-    void Fit(Layer& layer, SDL_GPUTextureFormat format,
-             SDL_GPUTextureUsageFlags usage, std::uint32_t width,
-             std::uint32_t height) const;
     // All that a picture of this size needs.
     void FitLayers(std::uint32_t width, std::uint32_t height);
-    void DrawItem(const SceneItem& item, const Scene& scene, float aspect,
-                  SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass);
+    [[nodiscard]] SDL_GPUGraphicsPipeline* PipelineFor(const Look& look) const;
+    void DrawItem(const SceneItem& item, const Scene& scene,
+                  SDL_GPUCommandBuffer* commands, PassState& state);
     // width and height: of the screen the item is placed on, in its units.
     void DrawFlat(const FlatItem& item, float width, float height,
-                  SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* pass);
+                  SDL_GPUCommandBuffer* commands, PassState& state);
 
     SDL_GPUDevice* device;
     SDL_GPUTextureFormat colorFormat;
     Smoothing smoothing;
     SDL_GPUSampleCount samples;
+    // None where it can't be made.
+    std::unique_ptr<Glow> glow;
     Pipelines pipelines;
     // Reads only a texture's largest size.
     GpuSampler plainSampler;

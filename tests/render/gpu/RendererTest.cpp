@@ -2,6 +2,7 @@
 #include "render/gpu/Renderer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 using ace::assets::Picture;
@@ -55,7 +57,7 @@ namespace {
   // At distance 10 the square fills the middle half of the picture, from
   // pixel 16 to pixel 48.
   Scene SceneOf(const std::vector<SceneItem>& items) {
-    Scene scene{.items = items};
+    Scene scene{.hasGlow = true, .items = items};
     scene.camera.halfHeight = 0.2f;
     return scene;
   }
@@ -309,6 +311,225 @@ TEST_CASE("a glossy mesh mirrors the light over its texture") {
   CHECK(std::abs(highlight({.z = 1.0f}) - 186) <= 2);
   // Off to the side nothing is mirrored: 0.2 x 0.75.
   CHECK(std::abs(highlight({.x = 0.8660254f, .z = 0.5f}) - 38) <= 2);
+}
+
+TEST_CASE("a point light falls on what is near it and catches light") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  constexpr Look CATCHES{.catchesLight = true};
+  const Picture unlit = renderer.Draw(SceneOf({At(mesh, 10.0f)}), SIZE, SIZE);
+  // Right before the square's left edge, a sixteenth of a unit a pixel.
+  const auto draw = [&](const Look& look, const Color& light, float z = 10.0f) {
+    Scene scene = SceneOf({At(mesh, 10.0f, look)});
+    scene.pointLight = {
+        .position = {.x = -1.0f, .z = z},
+        .color = light,
+        .reach = 1.0f,
+    };
+    return renderer.Draw(scene, SIZE, SIZE);
+  };
+  constexpr Color BLUE{.blue = 2.0f};
+  const Picture lit = draw(CATCHES, BLUE);
+  // There as much lighter as the light says, in its color alone.
+  CHECK(Near(PixelAt(lit, 16, 32), {.red = 0.8f, .green = 0.4f, .blue = 0.6f},
+             4.0f));
+  // Less and less farther away, and nothing at all out of its reach.
+  int last = 255;
+  for (std::size_t x = 16; x < 32; ++x) {
+    CHECK(PixelAt(lit, x, 32).at(2) <= last);
+    last = PixelAt(lit, x, 32).at(2);
+  }
+  for (std::size_t x = 33; x < 48; ++x) {
+    CHECK(PixelAt(lit, x, 32) == PixelAt(unlit, x, 32));
+  }
+  CHECK(draw(CATCHES, BLUE, 8.9f).pixels == unlit.pixels);
+  // A look that doesn't catch it stays as it was.
+  CHECK(draw({}, BLUE).pixels == unlit.pixels);
+}
+
+TEST_CASE("a turned mesh far from its own middle is drawn where it stands") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  // A square that is 50 ahead of the mesh's own middle.
+  std::vector<Vertex> corners = Square(ORANGE);
+  for (Vertex& corner : corners) {
+    corner.position.z += 50.0f;
+  }
+  const Mesh mesh(gpu.Get(), corners);
+  // The mesh and the camera both turn to look along x.
+  const auto pixel = [&](float x, float scale) {
+    const ace::math::Orientation alongX = ace::math::AroundY(1.57079633f);
+    const SceneItem item{
+        .mesh = &mesh,
+        .placement =
+            {
+                .position = {.x = x},
+                .orientation = alongX,
+                .scale = {.x = 1.0f, .y = 1.0f, .z = scale},
+            },
+    };
+    Scene scene = SceneOf({item});
+    scene.camera.orientation = alongX;
+    return PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 32);
+  };
+  // Each time the square is 10 ahead of the camera: mirrored, it is 50
+  // behind the mesh's middle.
+  CHECK(Near(pixel(-40.0f, 1.0f), ORANGE));
+  CHECK(Near(pixel(60.0f, -1.0f), ORANGE));
+  // And here it is behind the camera.
+  CHECK(pixel(-60.0f, 1.0f) == std::array{0, 0, 0});
+}
+
+TEST_CASE("there is a soft glow around what shines, and only around that") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  const Look shines{.blend = GENERATE(Blend::COVER, Blend::ADD), .glow = 1.0f};
+  const Picture dull = renderer.Draw(SceneOf({At(mesh, 10.0f)}), SIZE, SIZE);
+  const Picture lit =
+      renderer.Draw(SceneOf({At(mesh, 10.0f, shines)}), SIZE, SIZE);
+  // Black around the square without it.
+  CHECK(PixelAt(dull, 14, 32) == std::array{0, 0, 0});
+  CHECK(PixelAt(lit, 14, 32).at(0) > 25);
+  // In its color, on both sides the same, and up and down nearly as wide.
+  CHECK(PixelAt(lit, 14, 32).at(0) > PixelAt(lit, 14, 32).at(1));
+  CHECK(PixelAt(lit, 14, 32).at(1) > PixelAt(lit, 14, 32).at(2));
+  const int left = PixelAt(lit, 14, 32).at(0);
+  const int above = PixelAt(lit, 32, 14).at(0);
+  CHECK(std::abs(PixelAt(lit, 49, 32).at(0) - left) <= 2);
+  CHECK(std::abs(PixelAt(lit, 32, 49).at(0) - above) <= 2);
+  CHECK(std::abs(above - left) <= 8);
+  // Less and less farther away.
+  for (std::size_t x = 1; x < 15; ++x) {
+    CHECK(PixelAt(lit, x, 32).at(0) >= PixelAt(lit, x - 1, 32).at(0));
+  }
+  CHECK(PixelAt(lit, 0, 32).at(0) < PixelAt(lit, 14, 32).at(0) / 2);
+  // A scene without any glow is as if nothing shone.
+  Scene without = SceneOf({At(mesh, 10.0f, shines)});
+  without.hasGlow = false;
+  CHECK(renderer.Draw(without, SIZE, SIZE).pixels == dull.pixels);
+}
+
+TEST_CASE("what stands before something that shines hides its glow's source") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  const Mesh wall(gpu.Get(),
+                  Square({.red = 0.1f, .green = 0.1f, .blue = 0.1f}));
+  // The wall covers all of it, and what is hidden doesn't glow around it.
+  const Picture hidden = renderer.Draw(
+      SceneOf({At(mesh, 10.0f, {.glow = 1.0f}), At(wall, 5.0f)}), SIZE, SIZE);
+  const Picture plain =
+      renderer.Draw(SceneOf({At(mesh, 10.0f), At(wall, 5.0f)}), SIZE, SIZE);
+  CHECK(hidden.pixels == plain.pixels);
+  // Beside the wall it shines over it.
+  SceneItem beside = At(wall, 5.0f);
+  beside.placement.position.x = 1.0f;
+  const Picture partly = renderer.Draw(
+      SceneOf({At(mesh, 10.0f, {.glow = 1.0f}), beside}), SIZE, SIZE);
+  CHECK(PixelAt(partly, 34, 32).at(0) > 40);
+}
+
+TEST_CASE("the glow reaches as far everywhere in the picture") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  // In a wide picture with black above and below, the square in the middle
+  // and near two of the corners. The picture is 180 pixels high, 10 to a
+  // unit, and 20 from the top: twice as high as the small one, so that the
+  // square covers as many of its pixels wherever it is.
+  const auto draw = [&](float x, float y) {
+    SceneItem item = At(mesh, 10.0f, {.glow = 1.0f});
+    item.placement.position.x = x;
+    item.placement.position.y = y;
+    Scene scene = SceneOf({item});
+    scene.camera.halfHeight = 0.9f;
+    scene.aspect = 2.0f;
+    return renderer.Draw(scene, 360, 220);
+  };
+  const Picture middle = draw(0.0f, 0.0f);
+  const Picture right = draw(16.0f, 7.0f);
+  const Picture left = draw(-16.0f, -7.0f);
+  int brightest = 0;
+  for (int y = -19; y <= 19; ++y) {
+    for (int x = -19; x <= 19; ++x) {
+      const auto at = [&](const Picture& picture, int across, int down) {
+        const int column = 180 + across + x;
+        const int row = 110 + down + y;
+        return PixelAt(picture, static_cast<std::size_t>(column),
+                       static_cast<std::size_t>(row));
+      };
+      const int wanted = at(middle, 0, 0).at(0);
+      brightest = std::max(brightest, wanted);
+      CHECK(std::abs(at(right, 160, -70).at(0) - wanted) <= 3);
+      CHECK(std::abs(at(left, -160, 70).at(0) - wanted) <= 3);
+    }
+  }
+  CHECK(brightest > 200);
+  // Nothing on the black around the picture.
+  for (std::size_t x = 0; x < 360; ++x) {
+    CHECK(PixelAt(right, x, 19) == std::array{0, 0, 0});
+    CHECK(PixelAt(left, x, 200) == std::array{0, 0, 0});
+  }
+}
+
+TEST_CASE("the glow fades far away and ends") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  // As large in the picture wherever it is: from pixel 16 to pixel 48.
+  const auto glowAt = [&](float distance) {
+    SceneItem item = At(mesh, distance, {.glow = 1.0f});
+    const float size = distance / 10.0f;
+    item.placement.scale = {.x = size, .y = size, .z = size};
+    return PixelAt(renderer.Draw(SceneOf({item}), SIZE, SIZE), 14, 32).at(0);
+  };
+  CHECK(glowAt(2000.0f) == glowAt(10.0f));
+  CHECK(glowAt(4500.0f) < glowAt(2000.0f) - 20);
+  CHECK(glowAt(4500.0f) > 20);
+  CHECK(glowAt(7000.0f) == 0);
+}
+
+TEST_CASE("only the places of a texture glow that say so") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ace::render::WHITE));
+  // Both halves are as bright, and the left one is a lamp.
+  const Picture halves{
+      .width = 2,
+      .height = 1,
+      .pixels = {200, 200, 200, 255, 200, 200, 200, 0},
+  };
+  const Texture texture(gpu.Get(), halves);
+  SceneItem item = At(mesh, 10.0f, {.glow = 1.0f, .glowsInPlaces = true});
+  item.texture = &texture;
+  item.look.scaleU = 0.5f;
+  item.look.moveU = 0.25f;
+  const Picture picture = renderer.Draw(SceneOf({item}), SIZE, SIZE);
+  CHECK(PixelAt(picture, 14, 32).at(0) >
+        3 * std::max(1, PixelAt(picture, 49, 32).at(0)));
+}
+
+TEST_CASE("the glow is as wide on a large picture, and under the flat ones") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  Scene scene = SceneOf({At(mesh, 10.0f, {.glow = 1.0f})});
+  const Picture small = renderer.Draw(scene, 256, 256);
+  const Picture large = renderer.Draw(scene, 1024, 1024);
+  CHECK(PixelAt(small, 56, 128).at(0) > 20);
+  for (const std::size_t x : {16U, 32U, 48U, 56U}) {
+    CHECK(std::abs(PixelAt(small, x, 128).at(0) -
+                   PixelAt(large, 4 * x + 2, 514).at(0)) <= 6);
+  }
+  // A flat picture covers it: the race's display isn't lit.
+  scene.flats.push_back({
+      .to = {.right = 160.0f, .bottom = 480.0f},
+      .tint = {.blue = 1.0f},
+  });
+  CHECK(PixelAt(renderer.Draw(scene, 256, 256), 56, 128) ==
+        std::array{0, 0, 255});
 }
 
 TEST_CASE("fog covers what is far and takes lights away") {

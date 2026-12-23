@@ -77,19 +77,6 @@ namespace ace::render {
       if (corners.empty()) {
         continue;
       }
-      for (const Vertex& corner : corners) {
-        const auto& [x, y, z] = corner.position;
-        low = {
-            .x = std::min(low.x, x),
-            .y = std::min(low.y, y),
-            .z = std::min(low.z, z),
-        };
-        high = {
-            .x = std::max(high.x, x),
-            .y = std::max(high.y, y),
-            .z = std::max(high.z, z),
-        };
-      }
       const std::string& texture =
           modelLook.texture.empty() ? material.texture : modelLook.texture;
       parts.push_back({
@@ -97,6 +84,17 @@ namespace ace::render {
           .texture = texture.empty() ? nullptr : textures.Find(texture),
           .look = LookOfPart(modelLook, material),
       });
+      const Box& bounds = parts.back().mesh.Bounds();
+      low = {
+          .x = std::min(low.x, bounds.low.x),
+          .y = std::min(low.y, bounds.low.y),
+          .z = std::min(low.z, bounds.low.z),
+      };
+      high = {
+          .x = std::max(high.x, bounds.high.x),
+          .y = std::max(high.y, bounds.high.y),
+          .z = std::max(high.z, bounds.high.z),
+      };
     }
     middle = 0.5f * (low + high);
     radius = 0.5f * Length(high - low);

@@ -772,6 +772,11 @@ namespace ace::game {
     return bumps;
   }
 
+  float RaceScreen::RoomBeside(const Course& course, int car) const {
+    return game::RoomBeside(
+        course, cars.at(static_cast<std::size_t>(car)).State().place);
+  }
+
   std::optional<RaceScreen::ZoneShown> RaceScreen::ZoneOn(const Course& course,
                                                           int car,
                                                           float part) const {

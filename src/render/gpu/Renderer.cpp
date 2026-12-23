@@ -1,5 +1,8 @@
 #include "render/gpu/Renderer.hpp"
 
+#include "render/gpu/Glow.hpp"
+#include "render/gpu/GpuParts.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,8 +20,6 @@ namespace ace::render {
 #include "render/shaders/Shaders.inc"
     // clang-format on
 
-    constexpr SDL_GPUTextureFormat DEPTH_FORMAT =
-        SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     // The most first.
     struct SampleCount {
       int number = 1;
@@ -40,98 +41,32 @@ namespace ace::render {
     // Twice as much, the most there is, looks no better on the courses.
     constexpr float MOST_ANISOTROPY = 8.0f;
 
-    using Float4 = std::array<float, 4>;
-    // By rows; a vector stands to its left.
-    using Matrix4 = std::array<Float4, 4>;
-
-    // What Scene.vert.hlsl calls Object.
-    struct ObjectUniforms {
-      Matrix4 toWorld;
-      Matrix4 toClip;
-      Float4 viewer;
-      Float4 lightDirection;
-      Float4 lightColor;
-      Float4 ambient;
-      Float4 specular;
-      Float4 emissive;
-      Float4 tint;
-      Float4 texturePlace;
-      Float4 lit;
-    };
-
     // What Scene.frag.hlsl calls Look.
     struct LookUniforms {
       Float4 fogColor;
       Float4 fogAndShading;
+      Float4 lightPlace;
+      Float4 lightColor;
     };
 
-    // What Flat.vert.hlsl calls Place and Flat.frag.hlsl calls Look.
-    struct FlatPlaceUniforms {
-      Float4 to;
-      Float4 from;
-      Float4 lean;
-    };
-    struct FlatLookUniforms {
-      Float4 tint;
-      Float4 bounds;
-    };
-
-    Float4 With(const math::Vector3& vector, float fourth = 0.0f) {
-      return {vector.x, vector.y, vector.z, fourth};
-    }
-
-    Float4 With(const Color& color, float fourth = 0.0f) {
-      return {color.red, color.green, color.blue, fourth};
-    }
-
-    Matrix4 ToWorldMatrix(const Placement& placement) {
-      const auto& [right, up, forward] = placement.orientation;
-      return {
-          With(placement.scale.x * right),
-          With(placement.scale.y * up),
-          With(placement.scale.z * forward),
-          With(placement.position, 1.0f),
-      };
-    }
-
-    // From the world to the screen's own space: x and y from -1 to 1, z
-    // from 1 (near) to 0 (far), all still multiplied by the distance. That
-    // way around because a float is finest near 0: things far away, of which
-    // z hardly differs, stay apart.
-    Matrix4 ToClipMatrix(const Camera& camera, float aspect) {
-      const auto& [right, up, forward] = camera.orientation;
-      const float scaleY = 1.0f / camera.halfHeight;
-      const float scaleX = scaleY / aspect;
-      const float depth = -camera.near / (camera.far - camera.near);
-      const auto row = [&](float x, float y, float z) {
-        return Float4{x * scaleX, y * scaleY, z * depth, z};
-      };
-      const math::Vector3 origin{
-          .x = -Dot(camera.position, right),
-          .y = -Dot(camera.position, up),
-          .z = -Dot(camera.position, forward),
-      };
-      Float4 last = row(origin.x, origin.y, origin.z);
-      last.at(2) -= camera.far * depth;
-      return {
-          row(right.x, up.x, forward.x),
-          row(right.y, up.y, forward.y),
-          row(right.z, up.z, forward.z),
-          last,
-      };
-    }
-
-    template <typename Handle>
-    Handle Checked(Handle handle, const char* what) {
-      if (!handle) {
-        throw RenderError(what);
+    // The scene's point light, if there is one that falls on the item.
+    const PointLight* LightOn(const SceneItem& item, const Scene& scene) {
+      if (!scene.pointLight || !item.look.catchesLight) {
+        return nullptr;
       }
-      return handle;
+      const PointLight& light = *scene.pointLight;
+      const Ball ball = BallAround(item);
+      const float away = Length(light.position - ball.middle);
+      return away < ball.radius + light.reach ? &light : nullptr;
     }
 
-    void Check(bool worked, const char* what) {
-      if (!worked) {
-        throw RenderError(what);
+    // A race without the glow is better than none.
+    std::unique_ptr<Glow> MakeGlow(const Gpu& gpu) {
+      try {
+        return std::make_unique<Glow>(gpu);
+      } catch (const RenderError& error) {
+        SDL_Log("%s: no glow", error.what());
+        return nullptr;
       }
     }
 
@@ -213,78 +148,6 @@ namespace ace::render {
       commands.Submit();
     }
 
-    GpuTexture MakeTexture(SDL_GPUDevice* device, SDL_GPUTextureFormat format,
-                           SDL_GPUTextureUsageFlags usage, std::uint32_t width,
-                           std::uint32_t height, std::uint32_t sizes = 1,
-                           SDL_GPUSampleCount samples = SDL_GPU_SAMPLECOUNT_1) {
-      const SDL_GPUTextureCreateInfo info{
-          .type = SDL_GPU_TEXTURETYPE_2D,
-          .format = format,
-          .usage = usage,
-          .width = width,
-          .height = height,
-          .layer_count_or_depth = 1,
-          .num_levels = sizes,
-          .sample_count = samples,
-      };
-      return Checked(GpuTexture(SDL_CreateGPUTexture(device, &info), {device}),
-                     "SDL_CreateGPUTexture");
-    }
-
-    // A shader as compiled for each graphics system.
-    struct ShaderCode {
-      std::string_view metal;
-      std::span<const std::uint32_t> vulkan;
-      std::span<const std::uint32_t> direct3d;
-    };
-
-    // The one a device takes.
-    struct ShaderVersion {
-      SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
-      std::span<const std::byte> bytes;
-      const char* start = "main";
-    };
-
-    ShaderVersion VersionFor(SDL_GPUDevice* device, const ShaderCode& code) {
-      const SDL_GPUShaderFormat formats = SDL_GetGPUShaderFormats(device);
-      if ((formats & SDL_GPU_SHADERFORMAT_MSL) != 0) {
-        return {
-            .format = SDL_GPU_SHADERFORMAT_MSL,
-            .bytes = std::as_bytes(std::span(code.metal)),
-            // SPIRV-Cross renames main, which Metal doesn't allow.
-            .start = "main0",
-        };
-      }
-      if ((formats & SDL_GPU_SHADERFORMAT_DXIL) != 0) {
-        return {
-            .format = SDL_GPU_SHADERFORMAT_DXIL,
-            .bytes = std::as_bytes(code.direct3d),
-        };
-      }
-      return {
-          .format = SDL_GPU_SHADERFORMAT_SPIRV,
-          .bytes = std::as_bytes(code.vulkan),
-      };
-    }
-
-    GpuShader MakeShader(SDL_GPUDevice* device, const ShaderCode& code,
-                         SDL_GPUShaderStage stage, std::uint32_t samplers) {
-      const ShaderVersion version = VersionFor(device, code);
-      const SDL_GPUShaderCreateInfo info{
-          .code_size = version.bytes.size(),
-          // Plain bytes, as SDL wants them.
-          // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-          .code = reinterpret_cast<const std::uint8_t*>(version.bytes.data()),
-          .entrypoint = version.start,
-          .format = version.format,
-          .stage = stage,
-          .num_samplers = samplers,
-          .num_uniform_buffers = 1,
-      };
-      return Checked(GpuShader(SDL_CreateGPUShader(device, &info), {device}),
-                     "SDL_CreateGPUShader");
-    }
-
     assets::Picture WhitePixel() {
       return {.width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
     }
@@ -293,6 +156,25 @@ namespace ace::render {
 
   Mesh::Mesh(const Gpu& gpu, std::span<const Vertex> corners)
       : cornerCount(static_cast<std::uint32_t>(corners.size())) {
+    auto& [low, high] = bounds;
+    low = high = corners.front().position;
+    for (const Vertex& corner : corners) {
+      const auto& [x, y, z] = corner.position;
+      low = {
+          .x = std::min(low.x, x),
+          .y = std::min(low.y, y),
+          .z = std::min(low.z, z),
+      };
+      high = {
+          .x = std::max(high.x, x),
+          .y = std::max(high.y, y),
+          .z = std::max(high.z, z),
+      };
+    }
+    around = {
+        .middle = 0.5f * (low + high),
+        .radius = 0.5f * Length(high - low),
+    };
     SDL_GPUDevice* const device = gpu.Device();
     const auto bytes = std::as_bytes(corners);
     const SDL_GPUBufferCreateInfo info{
@@ -309,6 +191,14 @@ namespace ace::render {
       const SDL_GPUBufferRegion to{.buffer = buffer.get(), .size = info.size};
       SDL_UploadToGPUBuffer(pass, &from, &to, false);
     });
+  }
+
+  const Ball& Mesh::Around() const {
+    return around;
+  }
+
+  const Box& Mesh::Bounds() const {
+    return bounds;
   }
 
   Texture::Texture(const Gpu& gpu, const assets::Picture& picture, Sizes sizes)
@@ -412,6 +302,7 @@ namespace ace::render {
         colorFormat(colorFormat),
         smoothing(smoothing),
         samples(SamplesFor(smoothing.samples)),
+        glow(MakeGlow(gpu)),
         pipelines(MakePipelines()),
         white(gpu, WhitePixel()) {
     // As the original asks of Direct3D: smooth, and no smaller copies of a
@@ -440,6 +331,8 @@ namespace ace::render {
     samplerInfo.max_anisotropy = MOST_ANISOTROPY;
     smoothSampler = makeSampler();
   }
+
+  Renderer::~Renderer() = default;
 
   SDL_GPUSampleCount Renderer::SamplesFor(int wanted) const {
     const auto countOf = [](int number) {
@@ -485,220 +378,104 @@ namespace ace::render {
 
   Renderer::Pipelines Renderer::MakePipelines() const {
     Pipelines made;
-    const GpuShader vertexShader = MakeShader(device,
-                                              {
-                                                  .metal = SCENE_VERT_MSL,
-                                                  .vulkan = SCENE_VERT_SPIRV,
-                                                  .direct3d = SCENE_VERT_DXIL,
-                                              },
-                                              SDL_GPU_SHADERSTAGE_VERTEX, 0);
-    const GpuShader fragmentShader =
-        MakeShader(device,
-                   {
-                       .metal = SCENE_FRAG_MSL,
-                       .vulkan = SCENE_FRAG_SPIRV,
-                       .direct3d = SCENE_FRAG_DXIL,
-                   },
-                   SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
-    const auto pipeline = [&](Blend blend, bool wireframe) {
-      return MakePipeline(vertexShader.get(), fragmentShader.get(), blend,
-                          wireframe);
+    const auto pipeline = [&](const ShaderCode& vertex,
+                              const ShaderCode& fragment, Blend blend,
+                              bool wireframe = false) {
+      return MakeMeshPipeline(
+          device, MakeShader(device, vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 2),
+          MakeShader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1),
+          {
+              .format = colorFormat,
+              .samples = samples,
+              .blend = blend,
+              .wireframe = wireframe,
+          });
     };
-    made.covering = pipeline(Blend::COVER, false);
-    made.adding = pipeline(Blend::ADD, false);
+    const ShaderCode vertex{
+        .metal = SCENE_VERT_MSL,
+        .vulkan = SCENE_VERT_SPIRV,
+        .direct3d = SCENE_VERT_DXIL,
+    };
+    const ShaderCode fragment{
+        .metal = SCENE_FRAG_MSL,
+        .vulkan = SCENE_FRAG_SPIRV,
+        .direct3d = SCENE_FRAG_DXIL,
+    };
+    made.covering = pipeline(vertex, fragment, Blend::COVER);
+    made.adding = pipeline(vertex, fragment, Blend::ADD);
+    const ShaderCode plainVertex{
+        .metal = PLAIN_VERT_MSL,
+        .vulkan = PLAIN_VERT_SPIRV,
+        .direct3d = PLAIN_VERT_DXIL,
+    };
+    const ShaderCode plainFragment{
+        .metal = PLAIN_FRAG_MSL,
+        .vulkan = PLAIN_FRAG_SPIRV,
+        .direct3d = PLAIN_FRAG_DXIL,
+    };
+    made.plainCovering = pipeline(plainVertex, plainFragment, Blend::COVER);
+    made.plainAdding = pipeline(plainVertex, plainFragment, Blend::ADD);
 #ifdef SDL_PLATFORM_ANDROID
     // Many phones can't draw lines in place of surfaces, and SDL would fill
     // them without a word. These shaders leave out what is inside.
-    made.wires = MakePipeline(MakeShader(device,
-                                         {
-                                             .metal = WIRES_VERT_MSL,
-                                             .vulkan = WIRES_VERT_SPIRV,
-                                             .direct3d = WIRES_VERT_DXIL,
-                                         },
-                                         SDL_GPU_SHADERSTAGE_VERTEX, 0)
-                                  .get(),
-                              MakeShader(device,
-                                         {
-                                             .metal = WIRES_FRAG_MSL,
-                                             .vulkan = WIRES_FRAG_SPIRV,
-                                             .direct3d = WIRES_FRAG_DXIL,
-                                         },
-                                         SDL_GPU_SHADERSTAGE_FRAGMENT, 1)
-                                  .get(),
-                              Blend::COVER, false);
-#else
-    made.wires = pipeline(Blend::COVER, true);
-#endif
-    made.flatCovering = MakeFlatPipeline(Blend::COVER);
-    made.flatAdding = MakeFlatPipeline(Blend::ADD);
-    return made;
-  }
-
-  GpuPipeline Renderer::MakePipeline(SDL_GPUShader* vertexShader,
-                                     SDL_GPUShader* fragmentShader, Blend blend,
-                                     bool wireframe) const {
-    const SDL_GPUVertexBufferDescription buffer{
-        .slot = 0,
-        .pitch = sizeof(Vertex),
-        .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
-    };
-    const std::array<SDL_GPUVertexAttribute, 4> attributes{
+    made.wires = pipeline(
         {
-            {
-                .location = 0,
-                .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
-                .offset = offsetof(Vertex, position),
-            },
-            {
-                .location = 1,
-                .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
-                .offset = offsetof(Vertex, normal),
-            },
-            {
-                .location = 2,
-                .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
-                .offset = offsetof(Vertex, u),
-            },
-            {
-                .location = 3,
-                .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
-                .offset = offsetof(Vertex, color),
-            },
+            .metal = WIRES_VERT_MSL,
+            .vulkan = WIRES_VERT_SPIRV,
+            .direct3d = WIRES_VERT_DXIL,
         },
-    };
-    const SDL_GPUColorTargetDescription target{
-        .format = colorFormat,
-        .blend_state =
-            {
-                .src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .color_blend_op = SDL_GPU_BLENDOP_ADD,
-                .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
-                .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
-                .enable_blend = blend == Blend::ADD,
-            },
-    };
-    const SDL_GPUGraphicsPipelineCreateInfo info{
-        .vertex_shader = vertexShader,
-        .fragment_shader = fragmentShader,
-        .vertex_input_state =
-            {
-                .vertex_buffer_descriptions = &buffer,
-                .num_vertex_buffers = 1,
-                .vertex_attributes = attributes.data(),
-                .num_vertex_attributes = attributes.size(),
-            },
-        .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
-        .rasterizer_state =
-            {
-                .fill_mode =
-                    wireframe ? SDL_GPU_FILLMODE_LINE : SDL_GPU_FILLMODE_FILL,
-                .cull_mode = SDL_GPU_CULLMODE_BACK,
-                .front_face = SDL_GPU_FRONTFACE_CLOCKWISE,
-                // What is nearer than the camera's near is cut off.
-                .enable_depth_clip = true,
-            },
-        .multisample_state = {.sample_count = samples},
-        .depth_stencil_state =
-            {
-                .compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL,
-                .enable_depth_test = true,
-                // Light doesn't hide what is drawn behind it later.
-                .enable_depth_write = blend == Blend::COVER,
-            },
-        .target_info =
-            {
-                .color_target_descriptions = &target,
-                .num_color_targets = 1,
-                .depth_stencil_format = DEPTH_FORMAT,
-                .has_depth_stencil_target = true,
-            },
-    };
-    return Checked(
-        GpuPipeline(SDL_CreateGPUGraphicsPipeline(device, &info), {device}),
-        "SDL_CreateGPUGraphicsPipeline");
-  }
-
-  GpuPipeline Renderer::MakeFlatPipeline(Blend blend) const {
-    const GpuShader vertexShader = MakeShader(device,
+        {
+            .metal = WIRES_FRAG_MSL,
+            .vulkan = WIRES_FRAG_SPIRV,
+            .direct3d = WIRES_FRAG_DXIL,
+        },
+        Blend::COVER);
+#else
+    made.wires = pipeline(vertex, fragment, Blend::COVER, true);
+#endif
+    const GpuShader flatVertex = MakeShader(device,
+                                            {
+                                                .metal = FLAT_VERT_MSL,
+                                                .vulkan = FLAT_VERT_SPIRV,
+                                                .direct3d = FLAT_VERT_DXIL,
+                                            },
+                                            SDL_GPU_SHADERSTAGE_VERTEX, 0);
+    const GpuShader flatFragment = MakeShader(device,
                                               {
-                                                  .metal = FLAT_VERT_MSL,
-                                                  .vulkan = FLAT_VERT_SPIRV,
-                                                  .direct3d = FLAT_VERT_DXIL,
+                                                  .metal = FLAT_FRAG_MSL,
+                                                  .vulkan = FLAT_FRAG_SPIRV,
+                                                  .direct3d = FLAT_FRAG_DXIL,
                                               },
-                                              SDL_GPU_SHADERSTAGE_VERTEX, 0);
-    const GpuShader fragmentShader =
-        MakeShader(device,
-                   {
-                       .metal = FLAT_FRAG_MSL,
-                       .vulkan = FLAT_FRAG_SPIRV,
-                       .direct3d = FLAT_FRAG_DXIL,
-                   },
-                   SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
-    const SDL_GPUColorTargetDescription target{
-        .format = colorFormat,
-        .blend_state =
-            {
-                .src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .dst_color_blendfactor =
-                    blend == Blend::ADD
-                        ? SDL_GPU_BLENDFACTOR_ONE
-                        : SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
-                .color_blend_op = SDL_GPU_BLENDOP_ADD,
-                .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
-                .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
-                .enable_blend = true,
-            },
+                                              SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+    const auto flatPipeline = [&](Blend blend) {
+      return MakeFlatPipeline(
+          device, flatVertex, flatFragment,
+          {.format = colorFormat, .samples = samples, .blend = blend});
     };
-    // Flat pictures neither look at what is near or far nor hide anything
-    // that comes after them.
-    const SDL_GPUGraphicsPipelineCreateInfo info{
-        .vertex_shader = vertexShader.get(),
-        .fragment_shader = fragmentShader.get(),
-        .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
-        // Nothing lies outside here, and older phones know no other way.
-        .rasterizer_state = {.enable_depth_clip = true},
-        .multisample_state = {.sample_count = samples},
-        .target_info =
-            {
-                .color_target_descriptions = &target,
-                .num_color_targets = 1,
-                .depth_stencil_format = DEPTH_FORMAT,
-                .has_depth_stencil_target = true,
-            },
-    };
-    return Checked(
-        GpuPipeline(SDL_CreateGPUGraphicsPipeline(device, &info), {device}),
-        "SDL_CreateGPUGraphicsPipeline");
-  }
-
-  void Renderer::Fit(Layer& layer, SDL_GPUTextureFormat format,
-                     SDL_GPUTextureUsageFlags usage, std::uint32_t width,
-                     std::uint32_t height) const {
-    if (layer.texture && layer.width == width && layer.height == height &&
-        layer.samples == samples) {
-      return;
-    }
-    // The old one first: two large ones may be too much.
-    layer = {};
-    layer = {
-        .texture =
-            MakeTexture(device, format, usage, width, height, 1, samples),
-        .width = width,
-        .height = height,
-        .samples = samples,
-    };
+    made.flatCovering = flatPipeline(Blend::COVER);
+    made.flatAdding = flatPipeline(Blend::ADD);
+    return made;
   }
 
   void Renderer::FitLayers(std::uint32_t width, std::uint32_t height) {
     try {
-      Fit(depth, DEPTH_FORMAT, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width,
-          height);
+      Fit(device, depth,
+          {
+              .format = DEPTH_FORMAT,
+              .usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+              .width = width,
+              .height = height,
+              .samples = samples,
+          });
       if (samples != SDL_GPU_SAMPLECOUNT_1) {
-        Fit(sampled, colorFormat, SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, width,
-            height);
+        Fit(device, sampled,
+            {
+                .format = colorFormat,
+                .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
+                .width = width,
+                .height = height,
+                .samples = samples,
+            });
       }
     } catch (const RenderError& error) {
       if (samples == SDL_GPU_SAMPLECOUNT_1) {
@@ -719,6 +496,11 @@ namespace ace::render {
     const Area area = AreaOf(scene.aspect, width, height);
     const bool isWhole = area == Area{.width = width, .height = height};
     const Color around = isWhole ? scene.background : Color{};
+    SDL_GPUSampler* const sampler =
+        smoothing.isSmoothFarAway ? smoothSampler.get() : plainSampler.get();
+    const bool hasGlow =
+        glow && glow->Prepare(scene, area,
+                              {.white = &white, .sampler = sampler}, commands);
     const SDL_GPUColorTargetInfo colorTarget{
         .texture = isSampled ? sampled.texture.get() : target,
         .clear_color =
@@ -743,6 +525,7 @@ namespace ace::render {
     };
     SDL_GPURenderPass* const pass =
         SDL_BeginGPURenderPass(commands, &colorTarget, 1, &depthTarget);
+    PassState state(pass);
     const SDL_GPUViewport viewport{
         .x = static_cast<float>(area.left),
         .y = static_cast<float>(area.top),
@@ -765,20 +548,27 @@ namespace ace::render {
               .to = {.right = across, .bottom = SCREEN_HEIGHT},
               .tint = scene.background,
           },
-          across, SCREEN_HEIGHT, commands, pass);
+          across, SCREEN_HEIGHT, commands, state);
     }
     const float aspect = viewport.w / viewport.h;
+    const ViewUniforms view = ViewUniformsOf(scene, aspect);
+    SDL_PushGPUVertexUniformData(commands, VIEW_SLOT, &view, sizeof view);
     for (const SceneItem& item : scene.items) {
-      DrawItem(item, scene, aspect, commands, pass);
+      if (IsInSight(BallAround(item), scene.camera, aspect)) {
+        DrawItem(item, scene, commands, state);
+      }
+    }
+    if (hasGlow) {
+      glow->AddTo(state, commands, pipelines.flatAdding.get());
     }
     for (const FlatItem& item : scene.flats) {
-      DrawFlat(item, across, SCREEN_HEIGHT, commands, pass);
+      DrawFlat(item, across, SCREEN_HEIGHT, commands, state);
     }
     for (const SceneItem& item : scene.front) {
-      DrawItem(item, scene, aspect, commands, pass);
+      DrawItem(item, scene, commands, state);
     }
     for (const FlatItem& item : scene.above) {
-      DrawFlat(item, across, SCREEN_HEIGHT, commands, pass);
+      DrawFlat(item, across, SCREEN_HEIGHT, commands, state);
     }
     if (!scene.top.empty()) {
       const SDL_GPUViewport everything{
@@ -793,66 +583,57 @@ namespace ace::render {
       SDL_SetGPUViewport(pass, &everything);
       SDL_SetGPUScissor(pass, &whole);
       for (const FlatItem& item : scene.top) {
-        DrawFlat(item, everything.w, everything.h, commands, pass);
+        DrawFlat(item, everything.w, everything.h, commands, state);
       }
     }
     SDL_EndGPURenderPass(pass);
   }
 
+  SDL_GPUGraphicsPipeline* Renderer::PipelineFor(const Look& look) const {
+    if (look.wireframe) {
+      return pipelines.wires.get();
+    }
+    const bool isAdded = look.blend == Blend::ADD;
+    if (look.shading == Shading::UNLIT) {
+      return isAdded ? pipelines.plainAdding.get()
+                     : pipelines.plainCovering.get();
+    }
+    return isAdded ? pipelines.adding.get() : pipelines.covering.get();
+  }
+
   void Renderer::DrawItem(const SceneItem& item, const Scene& scene,
-                          float aspect, SDL_GPUCommandBuffer* commands,
-                          SDL_GPURenderPass* pass) {
+                          SDL_GPUCommandBuffer* commands, PassState& state) {
     const Look& look = item.look;
-    const ObjectUniforms object{
-        .toWorld = ToWorldMatrix(item.placement),
-        .toClip = ToClipMatrix(scene.camera, aspect),
-        .viewer = With(scene.camera.position),
-        .lightDirection = With(scene.light.direction),
-        .lightColor = With(scene.light.color),
-        .ambient = With(scene.light.ambient),
-        .specular = With(look.gloss.specular, look.gloss.power),
-        .emissive = With(look.gloss.emissive),
-        .tint = With(look.tint),
-        .texturePlace = {look.scaleU, look.scaleV, look.moveU, look.moveV},
-        .lit = {look.shading == Shading::UNLIT ? 0.0f : 1.0f},
-    };
+    const ObjectUniforms object = ObjectUniformsOf(item);
     // Fog hides a light by taking it away, not by shining itself.
-    const Fog fog = look.fog.value_or(Fog{});
-    const Color fogColor = look.blend == Blend::ADD ? Color{} : fog.color;
-    const float fogKind = fog.isAllAround ? 2.0f : 1.0f;
-    const LookUniforms lookUniforms{
+    const Color fogColor =
+        look.blend == Blend::ADD ? Color{} : look.fog.value_or(Fog{}).color;
+    LookUniforms lookUniforms{
         .fogColor = With(fogColor),
-        .fogAndShading =
-            {
-                fog.start,
-                fog.end,
-                look.fog ? fogKind : 0.0f,
-                look.shading == Shading::FLAT ? 1.0f : 0.0f,
-            },
+        .fogAndShading = FogUniformsOf(look),
     };
+    if (const PointLight* const light = LightOn(item, scene)) {
+      const auto& [position, color, reach] = *light;
+      lookUniforms.lightPlace =
+          With(position - scene.camera.position, 1.0f / (reach * reach));
+      lookUniforms.lightColor = With(color);
+    }
     SDL_PushGPUVertexUniformData(commands, 0, &object, sizeof object);
     SDL_PushGPUFragmentUniformData(commands, 0, &lookUniforms,
                                    sizeof lookUniforms);
 
-    const GpuPipeline& solid =
-        look.blend == Blend::ADD ? pipelines.adding : pipelines.covering;
-    SDL_BindGPUGraphicsPipeline(
-        pass, look.wireframe ? pipelines.wires.get() : solid.get());
+    state.Use(PipelineFor(look));
     const SDL_GPUBufferBinding buffer{.buffer = item.mesh->buffer.get()};
-    SDL_BindGPUVertexBuffers(pass, 0, &buffer, 1);
+    SDL_BindGPUVertexBuffers(state.Pass(), 0, &buffer, 1);
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
-    const SDL_GPUTextureSamplerBinding binding{
-        .texture = texture.texture.get(),
-        .sampler = smoothing.isSmoothFarAway ? smoothSampler.get()
-                                             : plainSampler.get(),
-    };
-    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
-    SDL_DrawGPUPrimitives(pass, item.mesh->cornerCount, 1, 0, 0);
+    state.Read(texture.texture.get(), smoothing.isSmoothFarAway
+                                          ? smoothSampler.get()
+                                          : plainSampler.get());
+    SDL_DrawGPUPrimitives(state.Pass(), item.mesh->cornerCount, 1, 0, 0);
   }
 
   void Renderer::DrawFlat(const FlatItem& item, float width, float height,
-                          SDL_GPUCommandBuffer* commands,
-                          SDL_GPURenderPass* pass) {
+                          SDL_GPUCommandBuffer* commands, PassState& state) {
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
     const Rectangle from =
         item.texture == nullptr
@@ -891,13 +672,9 @@ namespace ace::render {
     const GpuPipeline& pipeline = item.blend == Blend::ADD
                                       ? pipelines.flatAdding
                                       : pipelines.flatCovering;
-    SDL_BindGPUGraphicsPipeline(pass, pipeline.get());
-    const SDL_GPUTextureSamplerBinding binding{
-        .texture = texture.texture.get(),
-        .sampler = plainSampler.get(),
-    };
-    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
-    SDL_DrawGPUPrimitives(pass, 6, 1, 0, 0);
+    state.Use(pipeline.get());
+    state.Read(texture.texture.get(), plainSampler.get());
+    SDL_DrawGPUPrimitives(state.Pass(), 6, 1, 0, 0);
   }
 
   bool Renderer::DrawTo(GpuWindow& window, const Scene& scene) {

@@ -140,8 +140,13 @@ add_library(ace_render STATIC
   src/render/course/Horizon.cpp
   src/render/course/RoadSheet.cpp
   src/render/course/Scenery.cpp
+  src/render/course/Searchlights.cpp
+  src/render/gpu/Glow.cpp
   src/render/gpu/Gpu.cpp
+  src/render/gpu/GpuParts.cpp
   src/render/gpu/Renderer.cpp
+  src/render/gpu/Scene.cpp
+  src/render/gpu/ScreenCells.cpp
   src/render/models/DrawnModel.cpp
   src/render/models/ModelCache.cpp
   src/render/models/ModelLook.cpp
@@ -476,7 +481,10 @@ if(ACE_TESTS)
       tests/render/course/HorizonTest.cpp
       tests/render/course/RoadSheetTest.cpp
       tests/render/course/SceneryTest.cpp
+      tests/render/course/SearchlightsTest.cpp
       tests/render/gpu/RendererTest.cpp
+      tests/render/gpu/SceneTest.cpp
+      tests/render/gpu/ScreenCellsTest.cpp
       tests/render/models/DrawnModelTest.cpp
       tests/render/models/ModelLookTest.cpp
       tests/render/models/PropModelsTest.cpp

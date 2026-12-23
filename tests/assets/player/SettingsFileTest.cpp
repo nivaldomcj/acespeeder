@@ -40,6 +40,7 @@ namespace {
                 .fullscreen = true,
                 .startsMaximized = true,
                 .smoothing = 2,
+                .glow = false,
                 .showsFrameRate = true,
             },
         .lastRace =
@@ -61,6 +62,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "\n"
                                          "[screen]\n"
                                          "graphics = 5\n"
+                                         "glow = off\n"
                                          "wide = off\n"
                                          "smooth = 4x\n"
                                          "size = 800x600\n"
@@ -81,7 +83,7 @@ TEST_CASE("the settings are written in sections, a line each") {
   const std::string first = WriteSettings({});
   CHECK(first.starts_with('#'));
   CHECK(first.find("music = on\neffects = on\n") != std::string::npos);
-  CHECK(first.find("graphics = 0\nwide = on\nsmooth = 2x\nsize = "
+  CHECK(first.find("graphics = 0\nglow = on\nwide = on\nsmooth = 2x\nsize = "
                    "640x480\nwindow =\npicked =\n"
                    "fullscreen = off\nmaximized = off\nfps = off\n") !=
         std::string::npos);
@@ -156,6 +158,7 @@ TEST_CASE("older settings, without the wide picture's, have the first ones") {
   CHECK(read.fullscreen);
   CHECK(!read.startsMaximized);
   CHECK(read.smoothing == 1);
+  CHECK(read.glow);
   CHECK(!read.showsFrameRate);
   CHECK(read.chosenScreenSize == 0);
 }
@@ -163,14 +166,15 @@ TEST_CASE("older settings, without the wide picture's, have the first ones") {
 TEST_CASE("a setting that can't be read keeps its first value") {
   CHECK(ReadSettings("") == Settings{});
   // Out of range, misspelt, or in another section.
-  CHECK(ReadSettings("[sound]\nmusic = maybe\n"
-                     "[screen]\ngraphics = 8\nsize = 1024x768\n"
-                     "fullscreen = 1\nwide = 16:9\nsmooth = 8x\nmaximized = "
-                     "yes\npicked = 1\n"
-                     "[controls]\nvibration = strong\n"
-                     "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
-                     "course = x\n"
-                     "[sound]\ngraphics = 3\n") == Settings{});
+  CHECK(ReadSettings(
+            "[sound]\nmusic = maybe\n"
+            "[screen]\ngraphics = 8\nsize = 1024x768\n"
+            "glow = 1\nfullscreen = 1\nwide = 16:9\nsmooth = 8x\nmaximized = "
+            "yes\npicked = 1\n"
+            "[controls]\nvibration = strong\n"
+            "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
+            "course = x\n"
+            "[sound]\ngraphics = 3\n") == Settings{});
   // A damaged line after a good one: the first value, not the earlier one.
   CHECK(ReadSettings("[menu]\nmode = replay\nmode = sailing\n") == Settings{});
   // Before any section, or without its equals sign.

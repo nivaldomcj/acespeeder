@@ -28,6 +28,16 @@ namespace ace::render {
   // but one.
   using game::Searchlight;
 
+  // The beam stands on its point, so long and at its far end so wide to each
+  // side, and leans so far to both sides, in radians.
+  constexpr float BEAM_LENGTH = 6000.0f;
+  constexpr float BEAM_RADIUS = 200.0f;
+  constexpr float SEARCHLIGHT_SWAY = 0.4f;
+
+  // Upright, in the middle of its swaying, which is about its own x axis.
+  Placement StillSearchlight(const game::Course& course,
+                             const Searchlight& light);
+
   // Original: 0x41f310 and 0x41f580.
   Placement PlaceSearchlight(const game::Course& course,
                              const Searchlight& light, float ticks);

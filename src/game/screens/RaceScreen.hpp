@@ -203,6 +203,8 @@ namespace ace::game {
     // shows, from 0.
     [[nodiscard]] CarPicture PictureOf(int car, float part) const;
     [[nodiscard]] int MachineOf(int car) const;
+    // How far the road goes on beside it (game::RoomBeside).
+    [[nodiscard]] float RoomBeside(const Course& course, int car) const;
     // Those of the last tick.
     [[nodiscard]] const std::vector<game::Bump>& Bumps() const;
     [[nodiscard]] const TickSounds& Sounds() const;

@@ -8,6 +8,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -106,6 +109,32 @@ TEST_CASE("everything is drawn, however far away it is") {
   }
 }
 
+TEST_CASE("the ground and the sky are drawn after what hides them") {
+  // Where something stands before them, a graphics processor then has no
+  // work with them. Light is added to what is there, so it comes later.
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  Course ring = PavedRing();
+  ring.buildings.push_back({.position = 0.5f});
+  ring.zones.push_back({.segment = 1, .end = 0.1f, .right = 1.0f});
+  const DrawnCourse course(gpu.Get(), ring, models);
+  const Scene scene = course.MakeScene({}, {}, 0.0f);
+  const auto placeOf = [&](const auto& is) {
+    return std::ranges::find_if(scene.items, is) - scene.items.begin();
+  };
+  const auto ground = placeOf(
+      [](const SceneItem& item) { return item.placement.scale == GROUND; });
+  // The sign's two parts, four pieces of road and a building before them.
+  CHECK(ground == 7);
+  CHECK(placeOf([](const SceneItem& item) {
+          return item.placement.scale == SKY;
+        }) == 8);
+  CHECK(placeOf([](const SceneItem& item) {
+          return item.look.blend == Blend::ADD;
+        }) == 9);
+}
+
 TEST_CASE("the open ground is only that, and the sky") {
   const TestGpu gpu;
   const MadeData data(CourseModels());
@@ -146,11 +175,65 @@ TEST_CASE("the course is fogged and the searchlights shine") {
   const DrawnCourse course(gpu.Get(), PavedRing(), models,
                            {{.position = 1.0f, .sideways = 2000.0f}});
   Scene scene = course.MakeScene({}, {}, 0.0f);
-  // The road comes last here, for there is no scenery.
-  CHECK(scene.items.back().look.fog.has_value());
+  // All but the sky.
+  CHECK(std::ranges::count_if(scene.items, [](const SceneItem& item) {
+          return !item.look.fog.has_value();
+        }) == 1);
   course.AddSearchlights(scene, 0.0f);
   CHECK(scene.items.back().look.blend == Blend::ADD);
   CHECK(scene.items.back().placement.position.y == 0.0f);
+}
+
+TEST_CASE("a searchlight's beam has soft edges, from wherever one looks") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  // It stands at (3000, 0, 0) and leans only a little, for now.
+  const DrawnCourse course(gpu.Get(), PavedRing(), models,
+                           {{.position = 2.0f, .sideways = -2000.0f}});
+  ace::render::PictureRenderer renderer(gpu.Get());
+  constexpr std::uint32_t WIDTH = 256;
+  constexpr std::uint32_t HEIGHT = 16;
+  const Vector3 middle{.x = 3000.0f, .y = 4000.0f};
+  for (const float around : {0.0f, 1.0f, 2.5f, 4.0f}) {
+    CAPTURE(around);
+    // From 2,000 units away, where it is 267 wide: some 70 pixels of these.
+    const ace::math::Orientation facing = ace::math::AroundY(around);
+    Scene scene;
+    scene.camera = {
+        .position = middle - 2000.0f * facing.forward,
+        .orientation = facing,
+        .halfHeight = 0.015f,
+    };
+    course.AddSearchlights(scene, 0.0f);
+    REQUIRE(scene.items.size() == 1);
+    const ace::assets::Picture picture = renderer.Draw(scene, WIDTH, HEIGHT);
+    std::vector<int> across;
+    across.reserve(WIDTH);
+    for (std::size_t x = 0; x < WIDTH; ++x) {
+      // Its blue.
+      across.push_back(
+          picture.pixels.at((picture.height / 2 * picture.width + x) *
+                                ace::assets::Picture::BYTES_PER_PIXEL +
+                            2));
+    }
+    const auto brightest = std::ranges::max_element(across);
+    CHECK(*brightest > 50);
+    CHECK(across.front() == 0);
+    CHECK(across.back() == 0);
+    // Up to its middle and down again, and nowhere by a visible step.
+    CHECK(std::is_sorted(across.begin(), brightest));
+    CHECK(std::is_sorted(brightest, across.end(), std::greater()));
+    int steepest = 0;
+    for (std::size_t x = 1; x < across.size(); ++x) {
+      steepest = std::max(steepest, std::abs(across.at(x) - across.at(x - 1)));
+    }
+    CHECK(steepest <= *brightest / 10);
+    // As wide as it should be there, less its faint edges.
+    const auto lit = std::ranges::count_if(across, [](int v) { return v > 5; });
+    CHECK(lit > 40);
+    CHECK(lit < 72);
+  }
 }
 
 TEST_CASE("a machine has its shadow below and its flame behind it") {
@@ -173,6 +256,198 @@ TEST_CASE("a machine has its shadow below and its flame behind it") {
   items.clear();
   AddMachine(items, models, 3, {}, std::nullopt, 1.0f, 0.0f);
   CHECK(items.size() == 2);
+}
+
+TEST_CASE("the flames, the pads and the road's lamps glow, if anything does") {
+  const TestGpu gpu;
+  const MadeData data({
+      "sky1.x",
+      "ground1.x",
+      "title.x",
+      "titbar.x",
+      "search.x",
+      "machine1.x",
+      "backfire.x",
+  });
+  ModelCache models(gpu.Get(), data.Path());
+  Course ring = PavedRing();
+  ring.zones.push_back({.segment = 1, .end = 0.1f, .right = 1.0f});
+  // Lamps on the walls of one of its four pieces.
+  ring.segments.at(2).surfaces.at(2) = 4;
+  const DrawnCourse course(gpu.Get(), ring, models,
+                           {{.position = 1.0f, .sideways = 2000.0f}});
+  Scene scene = course.MakeScene({}, {}, 0.0f);
+  CHECK(scene.hasGlow);
+  const auto glowing = [&scene] {
+    return std::ranges::count_if(scene.items, [](const SceneItem& item) {
+      return item.look.glow > 0.0f;
+    });
+  };
+  // The piece with the lamps, only where they are, and the pads.
+  CHECK(glowing() == 2);
+  CHECK(std::ranges::count_if(scene.items, [](const SceneItem& item) {
+          return item.look.glowsInPlaces;
+        }) == 1);
+  AddMachine(scene.items, models, 1, {}, std::nullopt, 1.0f, 0.0f);
+  // The flame, not the machine.
+  CHECK(glowing() == 3);
+  CHECK(scene.items.back().look.glow > 0.0f);
+  // Nor the searchlights.
+  course.AddSearchlights(scene, 0.0f);
+  CHECK(glowing() == 3);
+
+  const DrawnCourse plain(gpu.Get(), ring, models, {}, {}, {.glow = false});
+  CHECK_FALSE(plain.MakeScene({}, {}, 0.0f).hasGlow);
+}
+
+TEST_CASE("the player's flame lights the course around it") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  Course ring = PavedRing();
+  ring.buildings = {{.position = 1.0f}};
+  const DrawnCourse course(gpu.Get(), ring, models);
+  Scene scene = course.MakeScene({}, {}, 0.0f);
+  // Heading for +x at its best, and one that pushes half as hard.
+  const Placement machine{
+      .position = {.x = 100.0f, .y = 20.0f, .z = 300.0f},
+      .orientation = ace::math::AroundY(1.57079633f),
+  };
+  course.AddFlameLight(scene, machine, 1.0f);
+  REQUIRE(scene.pointLight.has_value());
+  const auto light = scene.pointLight.value_or(ace::render::PointLight{});
+  CHECK(light.position.x < 80.0f);
+  CHECK(light.position.x > 40.0f);
+  CHECK(std::abs(light.position.z - 300.0f) < 0.1f);
+  // Blue as the flame is.
+  CHECK(light.color.blue > light.color.green);
+  CHECK(light.color.green > light.color.red);
+  Scene half = course.MakeScene({}, {}, 0.0f);
+  course.AddFlameLight(half, machine, 0.5f);
+  CHECK(half.pointLight.value_or(ace::render::PointLight{}).color.blue ==
+        0.5f * light.color.blue);
+  // It falls on the road and what stands there, not on the sky, and the
+  // ground is too far below to matter.
+  CHECK(std::ranges::count_if(scene.items, [](const SceneItem& item) {
+          return item.look.catchesLight;
+        }) == 4 + 2 + 1);
+
+  // A machine that doesn't push has no flame, and without the glow there is
+  // no light.
+  Scene still = course.MakeScene({}, {}, 0.0f);
+  course.AddFlameLight(still, machine, 0.0f);
+  CHECK_FALSE(still.pointLight.has_value());
+  const DrawnCourse plain(gpu.Get(), ring, models, {}, {}, {.glow = false});
+  Scene dark = plain.MakeScene({}, {}, 0.0f);
+  plain.AddFlameLight(dark, machine, 1.0f);
+  CHECK_FALSE(dark.pointLight.has_value());
+}
+
+TEST_CASE("the others' flames cast a soft spot of light on the road") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  const DrawnCourse course(gpu.Get(), PavedRing(), models);
+  Scene scene = course.MakeScene({}, {}, 0.0f);
+  const std::size_t before = scene.items.size();
+  // Its shadow is 18 above the road, which leans here; the machine heads for
+  // +x.
+  const Placement shadow{
+      .position = {.x = 100.0f, .y = 18.0f, .z = 300.0f},
+      .orientation = ace::math::AroundZ(0.3f) * ace::math::AroundY(1.57079633f),
+  };
+  constexpr float WIDE = 1000.0f;
+  course.AddFlameSpot(scene, shadow, shadow, WIDE);
+  REQUIRE(scene.items.size() == before + 1);
+  const SceneItem& spot = scene.items.back();
+  CHECK(spot.look.blend == Blend::ADD);
+  CHECK(spot.look.fog.has_value());
+  CHECK(spot.look.tint.blue > spot.look.tint.red);
+  // Behind the machine, close to the road, and as the road leans.
+  const Vector3 there =
+      ToLocal(spot.placement.position - shadow.position, shadow.orientation);
+  CHECK(there.z < -20.0f);
+  CHECK(there.y < -5.0f);
+  CHECK(there.y > -18.0f);
+  CHECK(spot.placement.orientation == shadow.orientation);
+
+  // Seen from above it is brightest in its middle, and it has no edge.
+  ace::render::PictureRenderer renderer(gpu.Get());
+  Scene alone;
+  alone.items.push_back(spot);
+  alone.items.back().placement.orientation = {};
+  alone.items.back().placement.position = {};
+  alone.camera = {
+      .position = {.y = 1000.0f},
+      .orientation = {.up = {.z = 1.0f}, .forward = {.y = -1.0f}},
+      .halfHeight = 0.4f,
+  };
+  const ace::assets::Picture picture = renderer.Draw(alone, 128, 128);
+  std::vector<int> across;
+  across.reserve(picture.width);
+  for (std::size_t x = 0; x < picture.width; ++x) {
+    across.push_back(
+        picture.pixels.at((picture.height / 2 * picture.width + x) *
+                              ace::assets::Picture::BYTES_PER_PIXEL +
+                          2));
+  }
+  const auto brightest = std::ranges::max_element(across);
+  CHECK(*brightest > 25);
+  CHECK(across.front() == 0);
+  CHECK(across.back() == 0);
+  CHECK(std::is_sorted(across.begin(), brightest));
+  CHECK(std::is_sorted(brightest, across.end(), std::greater()));
+  for (std::size_t x = 1; x < across.size(); ++x) {
+    CHECK(std::abs(across.at(x) - across.at(x - 1)) <= *brightest / 8);
+  }
+
+  // Not without the glow, and not far away, where it fades first.
+  const auto spotAt = [&](float away) {
+    Scene far = course.MakeScene({}, {}, 0.0f);
+    const std::size_t count = far.items.size();
+    const Placement place{.position = {.x = away}};
+    course.AddFlameSpot(far, place, place, WIDE);
+    return far.items.size() == count ? 0.0f : far.items.back().look.tint.blue;
+  };
+  CHECK(spotAt(2400.0f) == spotAt(500.0f));
+  CHECK(spotAt(4000.0f) < spotAt(500.0f));
+  CHECK(spotAt(5100.0f) == 0.0f);
+  const DrawnCourse plain(gpu.Get(), PavedRing(), models, {}, {},
+                          {.glow = false});
+  Scene dark = plain.MakeScene({}, {}, 0.0f);
+  plain.AddFlameSpot(dark, shadow, shadow, WIDE);
+  CHECK(dark.items.size() == before);
+}
+
+TEST_CASE("a flame's spot of light stays on the road and leaves in a jump") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  const DrawnCourse course(gpu.Get(), PavedRing(), models);
+  const auto spot = [&](float high, float room) -> std::optional<SceneItem> {
+    Scene scene = course.MakeScene({}, {}, 0.0f);
+    const std::size_t before = scene.items.size();
+    course.AddFlameSpot(scene, {.position = {.y = high}}, {}, room);
+    return scene.items.size() == before ? std::nullopt
+                                        : std::optional(scene.items.back());
+  };
+  const auto size = [&](float room) {
+    return spot(0.0f, room).value_or(SceneItem{}).placement.scale;
+  };
+  const auto light = [&](float high) {
+    return spot(high, 1000.0f)
+        .value_or(SceneItem{.look = {.tint = {}}})
+        .look.tint.blue;
+  };
+  // In the middle of a wide road it is round; near a side it ends there.
+  CHECK(size(1000.0f).x == size(1000.0f).z);
+  CHECK(size(90.0f) == Vector3{.x = 90.0f, .y = 1.0f, .z = size(1000.0f).z});
+  CHECK_FALSE(spot(0.0f, 0.0f).has_value());
+  // Hardly less light where a machine hovers a little higher, half of it
+  // 140 up, and none out of the flame's reach.
+  CHECK(light(10.0f) > 0.98f * light(0.0f));
+  CHECK(std::abs(light(140.0f) / light(0.0f) - 0.5f) < 0.03f);
+  CHECK_FALSE(spot(261.0f, 1000.0f).has_value());
 }
 
 TEST_CASE("without the sky, the objects or the lights they are not drawn") {

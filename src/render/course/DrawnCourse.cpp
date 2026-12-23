@@ -5,11 +5,13 @@
 #include "render/course/Horizon.hpp"
 #include "render/course/RoadSheet.hpp"
 #include "render/course/Scenery.hpp"
+#include "render/course/Searchlights.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <numbers>
 #include <string>
 #include <utility>
 
@@ -59,17 +61,65 @@ namespace ace::render {
     // Behind everything when the sky isn't drawn. Original: null_blu.bmp.
     constexpr Color NO_SKY{.red = 15.0f / 255.0f, .blue = 31.0f / 255.0f};
 
+    // What a flame's light does to the road: so many times lighter, less one.
+    constexpr Color FLAME_LIGHT{.red = 0.22f, .green = 0.32f, .blue = 0.76f};
+    constexpr float FLAME_REACH = 260.0f;
+
+    // A round spot of light that lies flat and is 1 to each side: brightest in
+    // its middle and gone at its rim.
+    std::vector<Vertex> BuildSpot() {
+      constexpr int RINGS = 6;
+      constexpr int SIDES = 16;
+      const auto corner = [](int ring, int side) {
+        const float away = static_cast<float>(ring) / RINGS;
+        const float angle =
+            2.0f * std::numbers::pi_v<float> * static_cast<float>(side) / SIDES;
+        const float left = 1.0f - away * away;
+        const float light = left * left;
+        return Vertex{
+            .position =
+                {
+                    .x = away * std::sin(angle),
+                    .z = away * std::cos(angle),
+                },
+            .color = {.red = light, .green = light, .blue = light},
+        };
+      };
+      std::vector<Vertex> corners;
+      for (int ring = 0; ring < RINGS; ++ring) {
+        for (int side = 0; side < SIDES; ++side) {
+          const Vertex inner = corner(ring, side);
+          const Vertex outer = corner(ring + 1, side + 1);
+          corners.insert(corners.end(), {
+                                            inner,
+                                            corner(ring + 1, side),
+                                            outer,
+                                            inner,
+                                            outer,
+                                            corner(ring, side + 1),
+                                        });
+        }
+      }
+      return corners;
+    }
+
+    // How bright the glow is around the tunnels' lamps and the pads.
+    constexpr float LAMP_GLOW = 1.5f;
+    constexpr float PAD_GLOW = 0.6f;
+
   }  // namespace
 
   DrawnCourse::DrawnCourse(const Gpu& gpu, const game::Course& course,
                            ModelCache& models,
-                           std::vector<Searchlight> searchlights,
+                           const std::vector<Searchlight>& searchlights,
                            std::span<const TintedStretch> tinted,
                            const game::Detail& detail)
-      : models(&models),
-        course(course),
-        searchlights(std::move(searchlights)),
+      : course(course),
+        searchlights(KeepOffTheRoad(course, searchlights)),
         detail(detail),
+        beam(gpu, BuildBeam()),
+        spot(gpu, BuildSpot()),
+        beamTexture(models.Textures().Find("search.bmp")),
         padTexture(models.Textures().Find("jboard.bmp", nullptr,
                                           Texture::Sizes::OF_SHEET)) {
     const int set = course.scenerySet + 1;
@@ -85,9 +135,11 @@ namespace ace::render {
 
     for (RoadPiece& piece : BuildRoad(course, tinted)) {
       std::ranges::for_each(piece.textured, MoveToRoadSheet);
+      const auto& surfaces = course.segments.at(road.size()).surfaces;
       road.push_back({
           .textured = MeshOf(gpu, piece.textured),
           .plain = MeshOf(gpu, piece.plain),
+          .hasLamps = std::ranges::count(surfaces, LAMP_SURFACE) > 0,
       });
     }
     for (const game::Gate& gate : course.gates) {
@@ -113,14 +165,18 @@ namespace ace::render {
         {.model = &models.Get("title.x"), .placement = PlaceStartSign(course)},
         {.model = &models.Get("titbar.x"), .placement = PlaceStartBar(course)},
     };
-    pads = MeshOf(gpu, BuildPads(course));
+    const std::vector<Vertex> corners = BuildPads(course);
+    constexpr std::size_t CORNERS_OF_ONE = 6;
+    for (std::size_t i = 0; i < corners.size(); i += CORNERS_OF_ONE) {
+      pads.emplace_back(gpu, std::span(corners).subspan(i, CORNERS_OF_ONE));
+    }
   }
 
   Scene DrawnCourse::MakeScene(const math::Vector3& viewer,
                                const math::Orientation& orientation,
                                float ticks,
                                const std::optional<math::Pose>& sign) const {
-    Scene scene = MakeOpenGround(viewer, orientation);
+    Scene scene = EmptyScene(viewer, orientation);
     for (const Standing& standing : startSign) {
       Placement placement = standing.placement;
       if (sign && &standing == &startSign.front()) {
@@ -130,16 +186,20 @@ namespace ace::render {
       standing.model->AddTo(scene.items, placement, haze);
     }
     for (const Piece& piece : road) {
-      const Look look{.fog = haze};
       if (piece.textured) {
         scene.items.push_back({
             .mesh = &*piece.textured,
             .texture = roadTexture,
-            .look = look,
+            .look =
+                {
+                    .fog = haze,
+                    .glow = piece.hasLamps ? LAMP_GLOW : 0.0f,
+                    .glowsInPlaces = piece.hasLamps,
+                },
         });
       }
       if (piece.plain) {
-        scene.items.push_back({.mesh = &*piece.plain, .look = look});
+        scene.items.push_back({.mesh = &*piece.plain, .look = {.fog = haze}});
       }
     }
     for (const StandingGate& gate : gates) {
@@ -148,18 +208,32 @@ namespace ace::render {
     for (const Standing& building : buildings) {
       building.model->AddTo(scene.items, building.placement, haze);
     }
-    if (pads) {
-      Look look = PadLook(ticks);
-      look.fog = haze;
+    for (SceneItem& item : scene.items) {
+      item.look.catchesLight = true;
+    }
+    // After all that stands before them: what is hidden of them, half of a
+    // picture and more, costs nothing then.
+    AddGroundAndSky(scene);
+    Look padLook = PadLook(ticks);
+    padLook.fog = haze;
+    padLook.glow = PAD_GLOW;
+    for (const Mesh& pad : pads) {
       scene.items.push_back(
-          {.mesh = &*pads, .texture = padTexture, .look = look});
+          {.mesh = &pad, .texture = padTexture, .look = padLook});
     }
     return scene;
   }
 
   Scene DrawnCourse::MakeOpenGround(
       const math::Vector3& viewer, const math::Orientation& orientation) const {
-    Scene scene{
+    Scene scene = EmptyScene(viewer, orientation);
+    AddGroundAndSky(scene);
+    return scene;
+  }
+
+  Scene DrawnCourse::EmptyScene(const math::Vector3& viewer,
+                                const math::Orientation& orientation) const {
+    return {
         .camera =
             {
                 .position = viewer,
@@ -167,39 +241,119 @@ namespace ace::render {
                 .far = FARTHEST,
             },
         .light = light,
+        .hasGlow = detail.glow,
+        .background = detail.sky ? Color{} : NO_SKY,
     };
+  }
+
+  void DrawnCourse::AddGroundAndSky(Scene& scene) const {
+    const math::Vector3& viewer = scene.camera.position;
+    const std::size_t groundFirst = scene.items.size();
     ground->AddTo(scene.items, GroundAround(viewer), haze);
-    for (SceneItem& item : scene.items) {
-      item.look.scaleU = LARGER;
-      item.look.scaleV = LARGER;
+    const std::size_t skyFirst = scene.items.size();
+    for (std::size_t i = groundFirst; i < skyFirst; ++i) {
+      Look& look = scene.items.at(i).look;
+      look.scaleU = LARGER;
+      look.scaleV = LARGER;
     }
-    if (detail.sky) {
-      const std::size_t first = scene.items.size();
-      sky->AddTo(scene.items, SkyAround(viewer));
-      for (std::size_t i = first; i < scene.items.size(); ++i) {
-        SceneItem& item = scene.items.at(i);
-        item.texture = skyTexture;
-        // The sky's foot lies on the texture's edge, at 0, where the
-        // opposite edge, the top of the sky, would show as a line.
-        constexpr float INSIDE = 4.0f / 256.0f;
-        item.look.scaleV = 1.0f - INSIDE;
-        item.look.moveV = INSIDE;
-      }
-    } else {
-      scene.background = NO_SKY;
+    if (!detail.sky) {
+      return;
     }
-    return scene;
+    sky->AddTo(scene.items, SkyAround(viewer));
+    for (std::size_t i = skyFirst; i < scene.items.size(); ++i) {
+      SceneItem& item = scene.items.at(i);
+      item.texture = skyTexture;
+      // The sky's foot lies on the texture's edge, at 0, where the opposite
+      // edge, the top of the sky, would show as a line.
+      constexpr float INSIDE = 4.0f / 256.0f;
+      item.look.scaleV = 1.0f - INSIDE;
+      item.look.moveV = INSIDE;
+    }
   }
 
   void DrawnCourse::AddSearchlights(Scene& scene, float ticks) const {
     if (!detail.lights) {
       return;
     }
+    Look look = FrameOf(Effect::SEARCHLIGHT, 0.0f, ticks).look;
+    look.fog = haze;
     for (const Searchlight& searchlight : searchlights) {
-      AddEffect(scene.items, *models, Effect::SEARCHLIGHT,
-                PlaceSearchlight(course, searchlight, ticks), 0.0f, ticks,
-                haze);
+      Placement placement = TurnedTo(
+          scene.camera.position, PlaceSearchlight(course, searchlight, ticks));
+      placement.scale = {
+          .x = BEAM_RADIUS,
+          .y = BEAM_LENGTH,
+          .z = BEAM_RADIUS,
+      };
+      scene.items.push_back({
+          .mesh = &beam,
+          .texture = beamTexture,
+          .placement = placement,
+          .look = look,
+      });
     }
+  }
+
+  void DrawnCourse::AddFlameLight(Scene& scene, const Placement& machine,
+                                  float push) const {
+    // In the middle of the flame.
+    constexpr math::Vector3 PLACE{.y = 8.0f, .z = -45.0f};
+    if (!detail.glow || push <= 0.0f) {
+      return;
+    }
+    scene.pointLight = {
+        .position = machine.position + ToWorld(PLACE, machine.orientation),
+        .color =
+            {
+                .red = push * FLAME_LIGHT.red,
+                .green = push * FLAME_LIGHT.green,
+                .blue = push * FLAME_LIGHT.blue,
+            },
+        .reach = FLAME_REACH,
+    };
+  }
+
+  void DrawnCourse::AddFlameSpot(Scene& scene, const Placement& machine,
+                                 const Placement& shadow, float room) const {
+    constexpr float RADIUS = 230.0f;
+    // Below the flame, just over the road, on which the pads lie too.
+    constexpr math::Vector3 PLACE{.y = -11.0f, .z = -45.0f};
+    // Light is added here and doesn't show the road's own colors, so it is
+    // as bright as that of a road like most, which is dark.
+    constexpr float ROAD = 0.35f;
+    // From half as far on it fades.
+    constexpr float FARTHEST_SPOT = 5000.0f;
+    const float away = Length(shadow.position - scene.camera.position);
+    // A machine that jumps takes its light with it.
+    const float high = Length(machine.position - shadow.position) / FLAME_REACH;
+    const float left = std::max(1.0f - high * high, 0.0f);
+    const float bright =
+        ROAD * left * left *
+        std::clamp(2.0f - 2.0f * away / FARTHEST_SPOT, 0.0f, 1.0f);
+    if (!detail.glow || bright <= 0.0f || room <= 0.0f) {
+      return;
+    }
+    scene.items.push_back({
+        .mesh = &spot,
+        .placement =
+            {
+                .position =
+                    shadow.position + ToWorld(PLACE, shadow.orientation),
+                .orientation = shadow.orientation,
+                .scale = {.x = std::min(RADIUS, room), .y = 1.0f, .z = RADIUS},
+            },
+        .look =
+            {
+                .blend = Blend::ADD,
+                .fog = haze,
+                .tint =
+                    {
+                        .red = bright * FLAME_LIGHT.red,
+                        .green = bright * FLAME_LIGHT.green,
+                        .blue = bright * FLAME_LIGHT.blue,
+                    },
+            },
+    });
   }
 
   const Fog& DrawnCourse::Haze() const {

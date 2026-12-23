@@ -27,7 +27,9 @@ namespace ace::render {
   }  // namespace
 
   EffectFrame FrameOf(Effect effect, float progress, float ticks) {
-    EffectFrame frame{.look = {.blend = Blend::ADD}};
+    constexpr float GLOW = 0.6f;
+    constexpr float FLAME_GLOW = 0.8f;
+    EffectFrame frame{.look = {.blend = Blend::ADD, .glow = GLOW}};
     switch (effect) {
       case Effect::BACKFIRE: {
         // It flickers fast: about 3 radians a tick.
@@ -35,6 +37,7 @@ namespace ace::render {
             math::Sin(ticks * game::SCREEN_TIME_PER_TICK * 1.81818f));
         frame.scale = {.x = 24.0f, .y = 24.0f, .z = 32.0f};
         frame.move = {.y = 8.0f, .z = -18.0f};
+        frame.look.glow = FLAME_GLOW;
         ZoomTexture(frame.look,
                     1.15f + 0.02f * flicker + 0.125f * (4.0f - progress));
         break;
@@ -71,6 +74,8 @@ namespace ace::render {
       case Effect::SEARCHLIGHT:
         frame.scale = {.x = 2000.0f, .y = 6000.0f, .z = 2000.0f};
         frame.look.tint = {.red = 0.3f, .green = 0.35f, .blue = 0.35f};
+        // Its edges are soft already.
+        frame.look.glow = 0.0f;
         break;
     }
     return frame;

@@ -487,11 +487,24 @@ TEST_CASE("the settings are changed, and kept when the page is left") {
   open.Press(Control::LEFT);
   CHECK(sounds() == std::pair(false, false));
 
+  // Each of the original's eight with our glow and then without it.
+  const auto graphics = [&open] {
+    return std::pair(open.Settings().graphics, open.Settings().glow);
+  };
   open.Press(Control::DOWN);
-  open.Press(Control::LEFT);
-  CHECK(open.Settings().graphics == 7);
+  CHECK(graphics() == std::pair(0, true));
   open.Press(Control::RIGHT);
-  CHECK(open.Settings().graphics == 0);
+  CHECK(graphics() == std::pair(0, false));
+  open.Press(Control::RIGHT);
+  CHECK(graphics() == std::pair(1, true));
+  open.Press(Control::LEFT);
+  open.Press(Control::LEFT);
+  CHECK(graphics() == std::pair(0, true));
+  // Nothing at all comes before everything.
+  open.Press(Control::LEFT);
+  CHECK(graphics() == std::pair(7, false));
+  open.Press(Control::RIGHT);
+  CHECK(graphics() == std::pair(0, true));
 
   open.Press(Control::DOWN);
   open.Press(Control::RIGHT);

@@ -25,6 +25,7 @@ namespace ace::game {
         .objects = graphics < 2 || graphics == 3 || graphics == 5,
         .lights =
             graphics == 0 || graphics == 2 || graphics == 3 || graphics == 6,
+        .glow = options.glow,
     };
   }
 
@@ -73,6 +74,7 @@ namespace ace::game {
     fingerprint.Add(options.fullscreen);
     fingerprint.Add(options.startsMaximized);
     fingerprint.Add(options.smoothing);
+    fingerprint.Add(options.glow);
     fingerprint.Add(options.showsFrameRate);
     const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
     fingerprint.Add(ownSize.width);

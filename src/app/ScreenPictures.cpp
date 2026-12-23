@@ -106,17 +106,28 @@ namespace ace::app {
                 haze);
     }
 
+    std::optional<render::Placement> ShadowOf(const game::CarPicture& car) {
+      return car.shadow ? std::optional(PlacementOf(*car.shadow))
+                        : std::nullopt;
+    }
+
     // The others, after the player's machine, as the original draws them:
-    // without a shadow, their flames at full size. The original leaves out
-    // those 4,000 units away. Original: 0x413aeb, in Race_Draw.
+    // their flames at full size. The original gives them no shadow and
+    // leaves out those 4,000 units away. Original: 0x413aeb, in Race_Draw.
     void AddRivals(render::Scene& scene, render::ModelCache& models,
                    const RaceScreen& race, const game::Course& course,
-                   float part, float ticks, const render::Fog& haze) {
+                   const render::DrawnCourse& around, float part, float ticks) {
+      const render::Fog& haze = around.Haze();
+      constexpr float FULL_PUSH = 1.0f;
       for (int car = 1; car < game::CARS; ++car) {
-        const render::Placement machine =
-            PlacementOf(race.PictureOf(car, part).machine);
+        const game::CarPicture picture = race.PictureOf(car, part);
+        const render::Placement machine = PlacementOf(picture.machine);
         AddMachine(scene.items, models, race.MachineOf(car) + 1, machine,
-                   std::nullopt, 1.0f, ticks, haze);
+                   ShadowOf(picture), FULL_PUSH, ticks, haze);
+        if (const auto shadow = ShadowOf(picture)) {
+          around.AddFlameSpot(scene, machine, *shadow,
+                              race.RoomBeside(course, car));
+        }
         AddZone(scene, models, race.ZoneOn(course, car, part), machine, ticks,
                 haze);
       }
@@ -294,12 +305,8 @@ namespace ace::app {
     const game::CarPicture car = race.PictureOfCar(part);
     render::Scene scene =
         around.MakeScene(camera.position, camera.orientation, ticks);
-    std::optional<render::Placement> shadow;
-    if (car.shadow) {
-      shadow = PlacementOf(*car.shadow);
-    }
     AddMachine(scene.items, models, game.Setup().machine + 1,
-               PlacementOf(car.machine), shadow, car.push, ticks,
+               PlacementOf(car.machine), ShadowOf(car), car.push, ticks,
                around.Haze());
     const game::Course& road = game.CurrentCourse();
     AddZone(scene, models, race.ZoneOn(road, 0, part), PlacementOf(car.machine),
@@ -308,7 +315,8 @@ namespace ace::app {
       AddEffect(scene.items, models, render::Effect::RING,
                 PlacementOf(ring->pose), ring->progress, ticks, around.Haze());
     }
-    AddRivals(scene, models, race, road, part, ticks, around.Haze());
+    around.AddFlameLight(scene, PlacementOf(car.machine), car.push);
+    AddRivals(scene, models, race, road, around, part, ticks);
     around.AddSearchlights(scene, ticks);
     particles.Add(scene.items, models.Textures(), race.SparksOff(), car.machine,
                   camera.orientation, part);

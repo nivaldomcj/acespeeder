@@ -61,6 +61,9 @@ namespace ace::game {
     // How smooth edges are, with nothing that flickers far away: 0 for
     // neither, as in the original, 1 for 2x, 2 for 4x.
     int smoothing = 1;
+    // Whether flames, pads and lamps glow, and the flames light the road: a
+    // part of the graphics option that the original doesn't have.
+    bool glow = true;
     // Whether the pictures a second are written on the screen.
     bool showsFrameRate = false;
     // The window's size now when it isn't the one picked: in fullscreen,
@@ -77,6 +80,8 @@ namespace ace::game {
     bool objects = true;
     // The searchlights.
     bool lights = true;
+    // Ours: what shines glows and lights the road.
+    bool glow = true;
 
     bool operator==(const Detail&) const = default;
   };
