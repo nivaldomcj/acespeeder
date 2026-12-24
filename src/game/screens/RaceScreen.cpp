@@ -60,6 +60,7 @@ namespace ace::game {
   RaceScreen::RaceScreen(const Course& course, const RaceSetup& setup,
                          std::uint64_t seed, Replay played)
       : mode(setup.mode),
+        isAttract(setup.isAttract),
         isLastCourse(setup.course.course == CoursesIn(setup.course.stage) - 1),
         retries(setup.retries),
         replay(std::move(played)),
@@ -91,6 +92,13 @@ namespace ace::game {
     sounds = {};
     lastMessage = std::exchange(message, std::nullopt);
     doors.Advance();
+    if (isAttract && controls.IsPressed(Control::BUTTON) &&
+        (phase == Phase::FLY_BY || phase == Phase::RACE ||
+         phase == Phase::RESULTS)) {
+      // Straight to the menu, as from a course demo. The original pauses.
+      cars.front().LetGo();
+      GoTo(Phase::CLOSING);
+    }
     std::optional<Event> event;
     switch (phase) {
       case Phase::FLY_BY:
@@ -834,6 +842,7 @@ namespace ace::game {
 
   void RaceScreen::AddTo(Fingerprint& fingerprint) const {
     fingerprint.Add(static_cast<int>(mode));
+    fingerprint.Add(isAttract);
     fingerprint.Add(isLastCourse);
     fingerprint.Add(retries);
     fingerprint.Add(ticks);

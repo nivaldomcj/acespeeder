@@ -962,8 +962,8 @@ TEST_CASE("flat pictures lie over the scene, and more can stand before them") {
 
   // Over what is in front, too.
   scene.front = {At(green, 5.0f)};
-  scene.above.push_back({
-      .to = {.right = 320.0f, .bottom = 480.0f},
+  scene.top.push_back({
+      .to = {.right = SIZE / 2.0f, .bottom = SIZE},
       .tint = {.red = 1.0f, .blue = 1.0f},
   });
   picture = renderer.Draw(scene, SIZE, SIZE);

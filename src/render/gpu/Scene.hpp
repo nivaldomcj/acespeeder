@@ -196,8 +196,6 @@ namespace ace::render {
     // Over all of those, and then what stands in front of these again.
     std::vector<FlatItem> flats;
     std::vector<SceneItem> front;
-    // Over the front too, in the units of the flats.
-    std::vector<FlatItem> above;
     // How many times wider than high the picture is. It is as large as it
     // can be and in the middle, with black around it, and has the more units
     // across the wider it is, counted from its left edge. None: it fills

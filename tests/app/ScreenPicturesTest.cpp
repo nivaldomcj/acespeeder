@@ -323,26 +323,6 @@ TEST_CASE("every screen has the picture of its kind") {
   CHECK(count() == 3);
 }
 
-TEST_CASE("the frame rate is written over any screen, when there is one") {
-  const TestGpu gpu;
-  const MadeData data = AllModels();
-  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
-                          {ace::tests::MadeFont('F'), "made.ttf"});
-  Game game(1);
-  Run(game, 1);
-  REQUIRE(std::holds_alternative<OpeningScreen>(game.CurrentScreen()));
-  CHECK(pictures.Draw(game, 0.5f).above.empty());
-  // The one letter of 165 FPS that this font has, over its dark edge. The
-  // doors, still shut, don't hide it.
-  const Scene scene = pictures.Draw(game, 0.5f, {}, 165);
-  CHECK(scene.front.size() == 2);
-  REQUIRE(scene.above.size() == 2);
-  const ace::render::Rectangle& edge = scene.above.front().to;
-  const ace::render::Rectangle& letter = scene.above.back().to;
-  CHECK(edge.left <= letter.left - 1.0f);
-  CHECK(edge.right >= letter.right + 1.0f);
-}
-
 TEST_CASE("a race has a map of its course, unless it is switched off") {
   const TestGpu gpu;
   const MadeData data = AllModels();

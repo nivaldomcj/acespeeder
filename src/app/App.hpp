@@ -4,7 +4,9 @@
 #include "app/display/FrameRate.hpp"
 #include "app/display/PictureFrame.hpp"
 #include "app/display/PlayersWindow.hpp"
+#include "app/input/CounterSwitch.hpp"
 #include "app/input/TouchButtons.hpp"
+#include "app/overlay/CounterText.hpp"
 #include "app/overlay/StartMessage.hpp"
 #include "assets/files/DataFolder.hpp"
 #include "assets/formats/GameText.hpp"
@@ -135,6 +137,8 @@ namespace ace::app {
     game::GameRunner runner;
     std::uint64_t lastFrameNs = 0;
     FrameRate frameRate;
+    CounterSwitch counterSwitch;
+    CounterText counterText;
     // Set while iOS has the app inactive or in the background: no GPU work
     // is allowed then, and that time is not game time.
     bool inBackground = false;

@@ -18,7 +18,8 @@ namespace ace::platform {
   // and the directional pad. As on the original's joystick, the buttons push
   // and go back in turn: A and X push, B goes back, and so does Y but in a
   // race, where it picks the next view. The right shoulder and trigger push
-  // too, the left shoulder and Back go back.
+  // too, the left shoulder goes back. Back, or Select, is no button of the
+  // game: it shows the counter of pictures.
   class Gamepads {
   public:
     // What the buttons do on the screen the game is on.

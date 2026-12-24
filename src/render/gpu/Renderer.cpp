@@ -567,9 +567,6 @@ namespace ace::render {
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, commands, state);
     }
-    for (const FlatItem& item : scene.above) {
-      DrawFlat(item, across, SCREEN_HEIGHT, commands, state);
-    }
     if (!scene.top.empty()) {
       const SDL_GPUViewport everything{
           .w = static_cast<float>(width),

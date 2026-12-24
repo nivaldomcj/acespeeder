@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace ace::app {
 
@@ -26,15 +27,24 @@ namespace ace::app {
     const double firstPart =
         (firstWay - static_cast<double>(whole - taken)) / firstWay;
     const double pictures = static_cast<double>(times.size() - 2) + firstPart;
-    shown = static_cast<int>(std::lround(
-        pictures * static_cast<double>(SECOND) / static_cast<double>(taken)));
+    std::uint64_t slowest = 0;
+    for (std::size_t i = 1; i < times.size(); ++i) {
+      slowest = std::max(slowest, times.at(i) - times.at(i - 1));
+    }
+    constexpr double MILLISECOND = 1.0e6;
+    shown = {
+        .rate = static_cast<int>(
+            std::lround(pictures * static_cast<double>(SECOND) /
+                        static_cast<double>(taken))),
+        .slowest = static_cast<double>(slowest) / MILLISECOND,
+    };
   }
 
   void FrameRate::Restart() {
     times.clear();
   }
 
-  std::optional<int> FrameRate::Shown() const {
+  std::optional<FrameRate::Pace> FrameRate::Shown() const {
     return shown;
   }
 

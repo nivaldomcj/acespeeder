@@ -10,9 +10,9 @@
 namespace ace::tests {
 
   // A TrueType font made up in code. Its cell is 1,000 units high, 800 of
-  // them above the line. The drawn letter is a bar from (100, 0) to (300, 800)
+  // them above the line. The letter I is a bar from (100, 0) to (300, 800)
   // and 400 wide; every other letter is empty and 500 wide.
-  inline std::vector<std::uint8_t> MadeFont(char drawn = 'I') {
+  inline std::vector<std::uint8_t> MadeFont() {
     using Bytes = std::vector<std::uint8_t>;
     // Highest byte first, as in every TrueType file.
     const auto add16 = [](Bytes& bytes, int value) {
@@ -35,7 +35,7 @@ namespace ace::tests {
     // One list of 256 letters, for Unicode.
     Bytes cmap = of16({0, 1, 0, 3, 0, 12, 0, 262, 0});
     for (int letter = 0; letter < 256; ++letter) {
-      cmap.push_back(letter == drawn ? 1 : 0);
+      cmap.push_back(letter == 'I' ? 1 : 0);
     }
     // One outline of four corners, each with its way from the last one.
     Bytes glyf = of16({1, 100, 0, 300, 800, 3, 0});

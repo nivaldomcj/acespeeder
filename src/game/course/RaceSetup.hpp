@@ -62,6 +62,8 @@ namespace ace::game {
     CourseNumber course;
     // Counts from 0.
     int machine = 0;
+    // A replay that the attract mode shows, not one the player picked.
+    bool isAttract = false;
     // Only Racing uses these two up.
     int retries = FULL_RETRIES;
     float power = FULL_POWER;
@@ -73,6 +75,7 @@ namespace ace::game {
       fingerprint.Add(static_cast<int>(mode));
       fingerprint.Add(course.Index());
       fingerprint.Add(machine);
+      fingerprint.Add(isAttract);
       fingerprint.Add(retries);
       fingerprint.Add(power);
       for (const float time : courseTimes) {

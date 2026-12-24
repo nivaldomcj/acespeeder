@@ -4,6 +4,7 @@
 
 #include <SDL3/SDL.h>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <memory>
 #include <optional>
@@ -13,6 +14,7 @@
 using ace::app::Feel;
 using ace::app::GamepadUseOf;
 using ace::app::HasWayBack;
+using ace::app::KeyboardUseOf;
 using ace::app::TouchUseOf;
 using ace::game::Control;
 using ace::game::ControlSet;
@@ -25,6 +27,7 @@ using ace::game::SaveData;
 using ace::game::Sound;
 using ace::game::Vibration;
 using ace::platform::Gamepads;
+using ace::platform::Keyboard;
 using ace::platform::Touches;
 using ace::tests::MadeGamepad;
 
@@ -172,6 +175,35 @@ TEST_CASE("in a replay a gamepad and fingers only pause it") {
     CHECK(!touch.isDriving);
     CHECK(!touch.canPause);
   }
+}
+
+TEST_CASE("the keyboard knows a race, and a replay while it runs") {
+  const auto mode =
+      GENERATE(MenuScreen::Choice::PRACTICE, MenuScreen::Choice::REPLAY);
+  KeyedGame played;
+  CHECK(KeyboardUseOf(played.game) == Keyboard::Use{});
+  played.GoTo(mode);
+  CHECK(KeyboardUseOf(played.game) == Keyboard::Use{.isRace = true});
+  played.WaitFor(RaceScreen::Phase::RACE);
+  const Keyboard::Use running{
+      .isRace = true,
+      .isWatching = mode == MenuScreen::Choice::REPLAY,
+  };
+  CHECK(KeyboardUseOf(played.game) == running);
+  // In its pause the button picks what to do.
+  played.Press(Control::BACK);
+  REQUIRE(played.Race().CurrentPhase() == RaceScreen::Phase::PAUSE);
+  CHECK(KeyboardUseOf(played.game) == Keyboard::Use{.isRace = true});
+}
+
+TEST_CASE("the button's keys work in a replay the attract mode shows") {
+  KeyedGame played;
+  while (!std::holds_alternative<RaceScreen>(played.game.CurrentScreen())) {
+    played.Tick();
+  }
+  REQUIRE(played.game.Setup().mode == RaceMode::REPLAY);
+  played.WaitFor(RaceScreen::Phase::RACE);
+  CHECK(KeyboardUseOf(played.game) == Keyboard::Use{.isRace = true});
 }
 
 TEST_CASE("in a race the player drives, the gamepad looks around too") {

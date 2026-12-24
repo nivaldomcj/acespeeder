@@ -67,6 +67,10 @@ namespace ace::platform {
       ButtonPlace place;
       bool isHeld = false;
     };
+    // Whether a finger is in the upper left corner, where a button can stand.
+    // Never before SetWindow has told where that is.
+    [[nodiscard]] bool IsInUpperLeft(const SDL_TouchFingerEvent& finger) const;
+
     // Whether the player uses touch, or is expected to: not once something
     // else has been used.
     [[nodiscard]] bool IsInUse() const;

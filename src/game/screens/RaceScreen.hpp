@@ -269,6 +269,7 @@ namespace ace::game {
     void Restart();
 
     RaceMode mode = RaceMode::RACING;
+    bool isAttract = false;
     // Racing's last course of a stage.
     bool isLastCourse = false;
     int retries = 0;

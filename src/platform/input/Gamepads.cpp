@@ -45,7 +45,6 @@ namespace ace::platform {
             .button = SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
             .control = Control::BACK,
         },
-        Button{.button = SDL_GAMEPAD_BUTTON_BACK, .control = Control::BACK},
     };
 
     Control StartFor(const Gamepads::Use& use) {

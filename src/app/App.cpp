@@ -178,7 +178,8 @@ namespace ace::app {
                  SmoothingOf(game.Saved().options)),
         startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
-        touches(platform::IS_PHONE) {
+        touches(platform::IS_PHONE),
+        counterText(gpu) {
     SDL_Log("GPU driver: %s, on %s", SDL_GetGPUDeviceDriver(gpu.Device()),
             SDL_GetStringProperty(SDL_GetGPUDeviceProperties(gpu.Device()),
                                   SDL_PROP_GPU_DEVICE_NAME_STRING, "?"));
@@ -203,6 +204,9 @@ namespace ace::app {
         !HasWayBack(game)) {
       // Out of the game, to where the phone starts its apps.
       SDL_MinimizeWindow(window.Handle());
+      return SDL_APP_CONTINUE;
+    }
+    if (counterSwitch.HandleEvent(event, touches)) {
       return SDL_APP_CONTINUE;
     }
     keyboard.HandleEvent(event);
@@ -290,11 +294,14 @@ namespace ace::app {
     // The buttons of what the game is at now: the last tick may have ended a
     // pause, and the race's display stands beside them.
     touches.SetUse(TouchUseOf(game));
-    render::Scene scene = pictures->Draw(
-        game, runner.Fraction(), Frame(),
-        game.Saved().options.showsFrameRate ? frameRate.Shown() : std::nullopt);
-    touchButtons.AddTo(scene, touches,
-                       SDL_GetWindowDisplayScale(window.Handle()));
+    render::Scene scene = pictures->Draw(game, runner.Fraction(), Frame());
+    const float scale = SDL_GetWindowDisplayScale(window.Handle());
+    touchButtons.AddTo(scene, touches, scale);
+    // Last, over the buttons too.
+    if (const auto pace = frameRate.Shown(); pace && counterSwitch.IsOn()) {
+      counterSwitch.SetText(
+          counterText.AddTo(scene, *pace, ShapeOf(window.Handle()), scale));
+    }
     Draw(scene);
     return SDL_APP_CONTINUE;
   }
@@ -302,7 +309,7 @@ namespace ace::app {
   game::ControlSet App::TakeControls() {
     const auto* const race =
         std::get_if<game::RaceScreen>(&game.CurrentScreen());
-    game::ControlSet controls = keyboard.TakeControls();
+    game::ControlSet controls = keyboard.TakeControls(KeyboardUseOf(game));
     controls.Add(gamepads.TakeControls(GamepadUseOf(game)));
     controls.Add(touches.TakeControls(TouchUseOf(game)));
     const bool isRacing = race != nullptr &&

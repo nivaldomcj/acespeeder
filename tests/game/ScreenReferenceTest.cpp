@@ -297,6 +297,32 @@ namespace {
 
 }  // namespace
 
+namespace {
+
+  // The original leaves its settings with the button as well; ours changes a
+  // row with it, so there it goes back instead, for as long as it is held.
+  class ButtonOfSettings {
+  public:
+    ControlSet InOurs(ControlSet held, bool isInSettings) {
+      const bool isDown = held.Has(Control::BUTTON);
+      if (isDown && !wasDown) {
+        isBack = isInSettings;
+      }
+      wasDown = isDown;
+      if (isDown && isBack) {
+        held.Set(Control::BUTTON, false);
+        held.Add(Control::BACK);
+      }
+      return held;
+    }
+
+  private:
+    bool wasDown = false;
+    bool isBack = false;
+  };
+
+}  // namespace
+
 TEST_CASE("the menu goes as the original's, whatever is pressed") {
   OriginalFile file("menu.bin", "phase2/screens");
   std::set<MenuScreen::Event> ends;
@@ -318,10 +344,13 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
     const int ticks = file.Int();
     MenuScreen menu;
     Controls controls;
+    ButtonOfSettings button;
     for (int i = 0; i < ticks; ++i) {
       INFO("walk " << walks << ", tick " << i);
       const MenuTick tick = ReadMenuTick(file);
-      controls.Advance(Held(static_cast<unsigned>(tick.keys)));
+      controls.Advance(
+          button.InOurs(Held(static_cast<unsigned>(tick.keys)),
+                        menu.CurrentPage() == MenuScreen::Page::SETTINGS));
       // The original's machines are all open: so are ours, on their page.
       const auto ranks = save.bestRanks;
       if (menu.CurrentPage() == MenuScreen::Page::MACHINES) {

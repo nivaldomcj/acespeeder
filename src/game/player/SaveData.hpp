@@ -66,8 +66,6 @@ namespace ace::game {
     bool glow = true;
     // Whether a race shows the small map of its course.
     bool showsMap = true;
-    // Whether the pictures a second are written on the screen.
-    bool showsFrameRate = false;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;

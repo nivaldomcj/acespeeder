@@ -42,11 +42,9 @@ namespace ace::app {
     bool Dress(const game::Game& game);
 
     // The picture part of the way (0 to 1) from the last tick but one to the
-    // last. frame: how it lies in the window. rate: the pictures a second,
-    // to be written on it.
+    // last. frame: how it lies in the window.
     [[nodiscard]] render::Scene Draw(const game::Game& game, float part,
-                                     const PictureFrame& frame = {},
-                                     const std::optional<int>& rate = {});
+                                     const PictureFrame& frame = {});
 
   private:
     [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part,

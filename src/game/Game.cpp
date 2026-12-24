@@ -239,6 +239,7 @@ namespace ace::game {
     setup.machine = turn.machine;
     if (turn.isReplay) {
       setup.mode = RaceMode::REPLAY;
+      setup.isAttract = true;
       GoTo(Destination::RACE);
     } else {
       GoTo(Destination::COURSE_DEMO);

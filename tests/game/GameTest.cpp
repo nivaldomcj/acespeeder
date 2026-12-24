@@ -552,6 +552,50 @@ TEST_CASE("the attract mode's replay has all its machines and power again") {
   CHECK(player.Race().PlayersCar().State().power == 100.0f);
 }
 
+TEST_CASE("the button ends a replay the attract mode shows") {
+  using Phase = RaceScreen::Phase;
+  const Phase from = GENERATE(Phase::FLY_BY, Phase::RACE, Phase::RESULTS);
+  Player player;
+  player.WaitFor<CourseDemoScreen>();
+  player.WaitFor<RaceScreen>();
+  REQUIRE(player.Played().Setup().mode == RaceMode::REPLAY);
+  while (player.Race().CurrentPhase() != from) {
+    player.Tick();
+  }
+  player.Tick();
+  const SaveData before = player.Played().Saved();
+  player.Press(Control::BUTTON);
+  REQUIRE(player.IsOn<RaceScreen>());
+  CHECK(player.Race().CurrentPhase() == Phase::CLOSING);
+  // Nobody holds its wheel while the doors close.
+  CHECK(player.Race().PlayersCar().State().drivesItself);
+  // As long as the doors take after a course demo.
+  constexpr int DOORS = 62;
+  for (int i = 0; i < DOORS; ++i) {
+    player.Tick();
+  }
+  CHECK(player.IsOn<MenuScreen>());
+  CHECK(player.Played().Saved() == before);
+}
+
+TEST_CASE("only a replay the player picked is paused by the button") {
+  using Phase = RaceScreen::Phase;
+  Player player;
+  player.WaitFor<CourseDemoScreen>();
+  player.WaitFor<RaceScreen>();
+  player.FlyBy();
+  // Going back pauses both.
+  player.Press(Control::BACK);
+  CHECK(player.Race().CurrentPhase() == Phase::PAUSE);
+  player.Press(Control::RIGHT);
+  player.Press(Control::BUTTON);
+  CHECK(player.Race().CurrentPhase() == Phase::LEAVING);
+  player.StartRace(Choice::REPLAY);
+  player.FlyBy();
+  player.Press(Control::BUTTON);
+  CHECK(player.Race().CurrentPhase() == Phase::PAUSE);
+}
+
 TEST_CASE("a replay is asked for each time, and its machine is taken") {
   Player player;
   player.StartRace(Choice::REPLAY, 2);

@@ -534,7 +534,6 @@ TEST_CASE("the menu says which sound a key makes") {
 }
 
 TEST_CASE("the settings are changed, and kept when the page is left") {
-  const Control leave = GENERATE(Control::BUTTON, Control::BACK);
   OpenMenu open;
   open.OpenMode(Choice::SETTINGS);
   REQUIRE(open.CurrentPage() == Page::SETTINGS);
@@ -578,9 +577,34 @@ TEST_CASE("the settings are changed, and kept when the page is left") {
   open.Press(Control::RIGHT);
   CHECK(open.Settings().chosenScreenSize == 0);
 
-  CHECK(open.Press(leave) == Event::SETTINGS_KEPT);
+  CHECK(open.Press(Control::BACK) == Event::SETTINGS_KEPT);
   CHECK(open.CurrentPage() == Page::MODES);
   CHECK(open.Menu().ChosenRow() == Row::SOUND);
+}
+
+TEST_CASE("in the settings the button changes a row as Left does") {
+  OpenMenu open;
+  OpenMenu other;
+  for (OpenMenu* const menu : {&open, &other}) {
+    menu->OpenMode(Choice::SETTINGS);
+  }
+  const std::size_t rows = open.Menu().Rows(open.Settings()).size();
+  for (std::size_t row = 0; row < rows; ++row) {
+    CAPTURE(row);
+    const Options before = open.Settings();
+    open.Tick({Control::BUTTON});
+    CHECK(open.Menu().SoundStarted() == Sound::CURSOR);
+    open.Tick();
+    other.Press(Control::LEFT);
+    CHECK(open.Settings() != before);
+    CHECK(open.Settings() == other.Settings());
+    // The page stays.
+    CHECK(open.CurrentPage() == Page::SETTINGS);
+    open.Press(Control::DOWN);
+    other.Press(Control::DOWN);
+    REQUIRE(open.Menu().ChosenRow() == other.Menu().ChosenRow());
+  }
+  CHECK(open.Press(Control::BACK) == Event::SETTINGS_KEPT);
 }
 
 TEST_CASE("our own rows come after the original's, and go around") {
@@ -624,7 +648,6 @@ TEST_CASE("our own rows come after the original's, and go around") {
     CHECK(open.Settings().smoothing == left);
   }
   check(Row::MAP, &Options::showsMap, true);
-  check(Row::FRAME_RATE, &Options::showsFrameRate, false);
   check(Row::VIBRATION, &Options::vibration, true);
 }
 
@@ -635,8 +658,7 @@ TEST_CASE("only a window has a row on how it starts") {
   open.OpenMode(Choice::SETTINGS);
   CHECK(open.Menu().Rows(save.options) ==
         std::vector{Row::SOUND, Row::GRAPHICS, Row::SCREEN_SIZE, Row::DISPLAY,
-                    Row::PICTURE, Row::SMOOTHING, Row::MAP, Row::FRAME_RATE,
-                    Row::VIBRATION});
+                    Row::PICTURE, Row::SMOOTHING, Row::MAP, Row::VIBRATION});
   for (int i = 0; i < 4; ++i) {
     open.Press(Control::DOWN);
   }
@@ -665,7 +687,7 @@ TEST_CASE("a phone has no window to set") {
   const Options options;
   CHECK(MenuScreen({}, ace::game::STAGES, false).Rows(options) ==
         std::vector{Row::SOUND, Row::GRAPHICS, Row::PICTURE, Row::SMOOTHING,
-                    Row::MAP, Row::FRAME_RATE, Row::VIBRATION});
+                    Row::MAP, Row::VIBRATION});
 }
 
 TEST_CASE("from any other size the window goes back to the one picked last") {

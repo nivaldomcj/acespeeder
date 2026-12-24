@@ -211,8 +211,7 @@ namespace ace::app {
   }
 
   render::Scene ScreenPictures::Draw(const game::Game& game, float part,
-                                     const PictureFrame& frame,
-                                     const std::optional<int>& rate) {
+                                     const PictureFrame& frame) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
     render::Scene scene = DrawModels(game, part);
@@ -232,12 +231,6 @@ namespace ace::app {
       painter.Ready(RaceLetters(texts), frame);
     }
     painter.Add(scene.flats, OverlayOf(game, part, frame), frame);
-    if (rate) {
-      // Shut doors don't hide it.
-      Overlay overlay;
-      AddFrameRate(overlay, *rate, frame.room);
-      painter.Add(scene.above, overlay, frame);
-    }
     return scene;
   }
 

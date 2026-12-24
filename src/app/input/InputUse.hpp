@@ -3,6 +3,7 @@
 #include "game/Game.hpp"
 #include "game/race/Vibration.hpp"
 #include "platform/input/Gamepads.hpp"
+#include "platform/input/Keyboard.hpp"
 #include "platform/input/Touches.hpp"
 
 #include <optional>
@@ -11,6 +12,7 @@
 // player feels there.
 namespace ace::app {
 
+  platform::Keyboard::Use KeyboardUseOf(const game::Game& game);
   platform::Touches::Use TouchUseOf(const game::Game& game);
   platform::Gamepads::Use GamepadUseOf(const game::Game& game);
 

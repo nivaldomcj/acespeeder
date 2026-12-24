@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 
 namespace ace::platform {
 
@@ -36,8 +37,6 @@ namespace ace::platform {
         Key{.scancode = SDL_SCANCODE_BACKSPACE, .control = Control::BACK},
         Key{.scancode = SDL_SCANCODE_LSHIFT, .control = Control::BACK},
         Key{.scancode = SDL_SCANCODE_RSHIFT, .control = Control::BACK},
-        Key{.scancode = SDL_SCANCODE_LCTRL, .control = Control::BACK},
-        Key{.scancode = SDL_SCANCODE_RCTRL, .control = Control::BACK},
         Key{.scancode = SDL_SCANCODE_Z, .control = Control::BACK},
         // Not a key of the original.
         Key{.scancode = SDL_SCANCODE_ESCAPE, .control = Control::BACK},
@@ -49,17 +48,37 @@ namespace ace::platform {
         Key{.scancode = SDL_SCANCODE_F4, .control = Control::VIEW_4},
     };
 
+    // Whether a key does something in this use.
+    bool Works(const Key& key, const Keyboard::Use& use) {
+      switch (key.control) {
+        case Control::BACK:
+          return !use.isRace || key.scancode == SDL_SCANCODE_ESCAPE ||
+                 key.scancode == SDL_SCANCODE_AC_BACK;
+        case Control::BUTTON:
+          return !use.isWatching;
+        default:
+          return true;
+      }
+    }
+
   }  // namespace
+
+  bool IsCounterKey(const SDL_Event& event) {
+    // By its letter: that is how one is told of it.
+    return event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat &&
+           event.key.key == SDLK_D && (event.key.mod & SDL_KMOD_CTRL) != 0;
+  }
 
   void Keyboard::HandleEvent(const SDL_Event& event) {
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
       // The keys let go from now on are not reported.
       held.reset();
-      tapped = {};
+      tapped.reset();
       return;
     }
     const bool isDown = event.type == SDL_EVENT_KEY_DOWN;
-    if ((!isDown && event.type != SDL_EVENT_KEY_UP) || event.key.repeat) {
+    if ((!isDown && event.type != SDL_EVENT_KEY_UP) || event.key.repeat ||
+        IsCounterKey(event)) {
       return;
     }
     const auto* const key =
@@ -67,20 +86,24 @@ namespace ace::platform {
     if (key == KEYS.end()) {
       return;
     }
-    held.set(static_cast<std::size_t>(key->scancode), isDown);
+    const auto place = static_cast<std::size_t>(key->scancode);
+    held.set(place, isDown);
     if (isDown) {
-      tapped.Add(key->control);
+      tapped.set(place);
     }
   }
 
-  game::ControlSet Keyboard::TakeControls() {
-    game::ControlSet controls = tapped;
-    tapped = {};
+  game::ControlSet Keyboard::TakeControls(const Use& use) {
+    game::ControlSet controls;
     for (const Key& key : KEYS) {
-      if (held.test(static_cast<std::size_t>(key.scancode))) {
+      const auto place = static_cast<std::size_t>(key.scancode);
+      if (!Works(key, use)) {
+        held.reset(place);
+      } else if (held.test(place) || tapped.test(place)) {
         controls.Add(key.control);
       }
     }
+    tapped.reset();
     return controls;
   }
 

@@ -85,6 +85,17 @@ TEST_CASE("a gamepad's buttons push and go back in turn") {
   }
 }
 
+TEST_CASE("Select, which shows the counter, does nothing in the game") {
+  Gamepads gamepads;
+  gamepads.HandleEvent(ButtonEvent(ONE, SDL_GAMEPAD_BUTTON_BACK, true));
+  CHECK(gamepads.TakeControls(RACING) == ControlSet{});
+  CHECK(gamepads.TakeControls(MENU) == ControlSet{});
+  // The left shoulder still goes back.
+  gamepads.HandleEvent(
+      ButtonEvent(ONE, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true));
+  CHECK(gamepads.TakeControls(MENU) == ControlSet{Control::BACK});
+}
+
 TEST_CASE("the stick counts past half way, and the trigger pushes") {
   Gamepads gamepads;
   const auto lean = [&](SDL_GamepadAxis axis, int value) {

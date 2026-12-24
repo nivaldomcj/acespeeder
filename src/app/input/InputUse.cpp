@@ -36,6 +36,16 @@ namespace ace::app {
 
   }  // namespace
 
+  platform::Keyboard::Use KeyboardUseOf(const game::Game& game) {
+    const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
+    return {
+        .isRace = race != nullptr,
+        .isWatching = race != nullptr && IsRacing(*race) &&
+                      game.Setup().mode == game::RaceMode::REPLAY &&
+                      !game.Setup().isAttract,
+    };
+  }
+
   platform::Touches::Use TouchUseOf(const game::Game& game) {
     if (const auto* const menu =
             std::get_if<MenuScreen>(&game.CurrentScreen())) {

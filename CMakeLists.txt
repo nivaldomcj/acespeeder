@@ -229,8 +229,10 @@ set(appSources
   src/app/display/Strokes.cpp
   src/app/display/WindowControl.cpp
   src/app/display/WindowSize.cpp
+  src/app/input/CounterSwitch.cpp
   src/app/input/InputUse.cpp
   src/app/input/TouchButtons.cpp
+  src/app/overlay/CounterText.cpp
   src/app/overlay/CourseMap.cpp
   src/app/overlay/DrawnMap.cpp
   src/app/overlay/GlowingWords.cpp
@@ -436,8 +438,10 @@ if(ACE_TESTS)
       src/app/display/Strokes.cpp
       src/app/display/WindowControl.cpp
       src/app/display/WindowSize.cpp
+      src/app/input/CounterSwitch.cpp
       src/app/input/InputUse.cpp
       src/app/input/TouchButtons.cpp
+      src/app/overlay/CounterText.cpp
       src/app/overlay/CourseMap.cpp
       src/app/overlay/DrawnMap.cpp
       src/app/overlay/GlowingWords.cpp
@@ -455,8 +459,10 @@ if(ACE_TESTS)
       tests/app/display/StrokesTest.cpp
       tests/app/display/WindowControlTest.cpp
       tests/app/display/WindowSizeTest.cpp
+      tests/app/input/CounterSwitchTest.cpp
       tests/app/input/InputUseTest.cpp
       tests/app/input/TouchButtonsTest.cpp
+      tests/app/overlay/CounterTextTest.cpp
       tests/app/overlay/CourseMapTest.cpp
       tests/app/overlay/DrawnMapTest.cpp
       tests/app/overlay/GlowingWordsTest.cpp

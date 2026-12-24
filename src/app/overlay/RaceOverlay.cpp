@@ -250,10 +250,8 @@ namespace ace::app {
                74.0f);
       AddShare(overlay, "Lap", lap, course.laps, left, 124.0f);
       if (setup.mode == RaceMode::RACING) {
-        // Wider than it is, so that the counter of the pictures a second,
-        // which can stand beside the push button, has its place too.
         const render::Rectangle row = room.AtLeft(
-            {.left = EDGE, .top = 450.0f, .right = 220.0f, .bottom = 470.0f});
+            {.left = EDGE, .top = 450.0f, .right = 160.0f, .bottom = 470.0f});
         overlay.lines.push_back(MachinesWord(row.left, row.top));
         overlay.lines.push_back(
             SmallDigit(setup.retries, row.left + 120.0f, row.top));

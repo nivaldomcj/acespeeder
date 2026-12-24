@@ -96,6 +96,14 @@ namespace ace::platform {
                                          : std::nullopt;
   }
 
+  bool Touches::IsInUpperLeft(const SDL_TouchFingerEvent& finger) const {
+    const ButtonPlace& corner = layout.cornerLeft;
+    const Place place = PlaceOf(finger);
+    return shape.width > 0.0f && IsOnScreen(finger.touchID) &&
+           place.x < corner.left + corner.size + CORNER_REACH &&
+           place.y <= corner.top + corner.size + CORNER_REACH;
+  }
+
   std::optional<Touches::Button> Touches::CornerAt(const Place& place) const {
     const ButtonPlace& left = layout.cornerLeft;
     const ButtonPlace& right = layout.cornerRight;

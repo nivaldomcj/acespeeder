@@ -131,25 +131,25 @@ Cross the finish line after the last lap before the time at the top left runs ou
 | ---------- | --------------- | ----------------------------------- | ------------ |
 | Steer      | Left, Right     | left stick, directional pad         | left thumb   |
 | Push       | Enter, Space, X | A, X, right shoulder, right trigger | right thumb  |
-| Pause      | Esc, Backspace  | Start, B, left shoulder, Back       | upper corner |
+| Pause      | Esc             | Start, B, left shoulder             | upper corner |
 | Camera     | F1 to F4        | Y                                   | upper corner |
 | Fullscreen | F11, Alt+Enter  |                                     |              |
 
 ### In the menu
 
-In the menu, left and right turn to the next choice, also while held, Enter goes on and Esc or Backspace goes back; in the settings up and down pick the row and left and right change it. Enter skips the opening from its third second on. The menu opens on the race you picked last, also after a new start.
+In the menu, left and right turn to the next choice, also while held, Enter goes on and Esc or Backspace goes back; in the settings up and down pick the row, left and right change it, Enter changes it like left, and Esc closes the page. Enter skips the opening from its third second on. The menu opens on the race you picked last, also after a new start. When its title is left alone, the game shows courses and replays by itself; Enter leads back to the menu.
 
 ### In a race
 
-A race starts with the fly-by, about 9 seconds in which the keys do nothing. Then Enter, Space or X pushes your machine (there is no brake) and left and right steer. Esc or Backspace pauses (in a replay Enter does too). F1 to F4 pick how far behind your machine the camera is; a replay picks its own views.
+A race starts with the fly-by, about 9 seconds in which the keys do nothing. Then Enter, Space or X pushes your machine (there is no brake) and left and right steer. Esc pauses, in a replay too. F1 to F4 pick how far behind your machine the camera is; a replay picks its own views.
 
 ### On a phone or tablet
 
-On a phone or tablet the game is played in landscape. Swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay a tap pauses. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard. Android's own way back, a swipe from the side or a button, goes back in the menu too, pauses a race, and leaves the game from its title.
+On a phone or tablet the game is played in landscape. Swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In the settings a tap changes the row, and the arrow closes the page. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay you picked a tap pauses, and in one that the game shows by itself it leads back to the menu. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard. Android's own way back, a swipe from the side or a button, goes back in the menu too, pauses a race, and leaves the game from its title.
 
 ### With a gamepad
 
-A gamepad works too, plugged in or switched on at any time: the left stick or the directional pad steer and turn the menu; A, X, the right shoulder or the right trigger push; B, the left shoulder or Back go back. Y goes back in the menu and changes the camera in a race. Start pauses a race and goes on everywhere else. On a PlayStation gamepad A is Cross, B Circle, X Square, Y Triangle, Back Share and Start Options. When the gamepad you play with is gone in a race, by an empty battery or a pulled cable, the race pauses.
+A gamepad works too, plugged in or switched on at any time: the left stick or the directional pad steer and turn the menu; A, X, the right shoulder or the right trigger push; B or the left shoulder go back. Y goes back in the menu and changes the camera in a race. Start pauses a race and does what A does everywhere else. On a PlayStation gamepad A is Cross, B Circle, X Square, Y Triangle, Select Share and Start Options. When the gamepad you play with is gone in a race, by an empty battery or a pulled cable, the race pauses.
 
 In a race the gamepad you play with vibrates when your machine hits a wall or another machine, lands, goes over a boost pad, a jump or a ramp, or explodes; a hit is felt on its side. A phone played by touch vibrates too, if it has a motor; tablets have none as a rule. Vibration in the settings turns it off. On Android 10 and 11 a gamepad connected by Bluetooth can't vibrate.
 
@@ -157,7 +157,11 @@ In a race the gamepad you play with vibrates when your machine hits a wall or an
 
 The graphic setting works from the next race on, all others at once; it says what is drawn besides the road and the machines: the sky (SKY), the gates and buildings (OBJ), the searchlights (LIT), and the soft light around flames, pads and lamps, with the flames' light on the road (GLOW). Resolution is the window's size; when you pull the window to another size or maximize it, the row shows that one, and picking a size again goes back to a window of it, also from fullscreen. Display goes into fullscreen and back, and Start Maximized is for the game's next start in a window; a phone or tablet has none of these three rows.
 
-Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture in the settings brings back the original's 4:3. Smooth Edges starts at 2X; 4X is smoother still and asks more of the graphics chip, and off, edges have steps and what is far away flickers, as in the original. Map takes the small map of the course out of the race, or puts it back. FPS Counter shows in the bottom right corner how many pictures a second you really see; your screen's own rate is the most there can be. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
+Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture in the settings brings back the original's 4:3. Smooth Edges starts at 2X; 4X is smoother still and asks more of the graphics chip, and off, edges have steps and what is far away flickers, as in the original. Map takes the small map of the course out of the race, or puts it back. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
+
+### The counter of pictures
+
+For whoever works on the game, or wants to know how smoothly it runs, there is a counter in the upper left corner, over everything else. Ctrl and D show and hide it, and so does Select on a gamepad (Back on some, Share or Create on a PlayStation's). By touch, four quick taps in the upper left corner show it, and one tap there or on its text hides it. FrameRate is how many pictures you really saw in the last second; your screen's own rate is the most there can be. FrameTime is the longest wait for one of them in that second, in thousandths of a second: at 60 pictures a second it is about 17 while all goes evenly, and much more after a stutter. The counter is hidden again at the next start.
 
 ### Stages, times and saves
 

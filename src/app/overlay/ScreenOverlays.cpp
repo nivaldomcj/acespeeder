@@ -75,19 +75,22 @@ namespace ace::app {
       });
     }
 
-    Text ModeText(MenuScreen::Choice choice) {
+    // The original has Setting for the mode and Option Setting on its page.
+    constexpr std::string_view SETTINGS = "Settings";
+
+    std::string ModeText(MenuScreen::Choice choice, const GameText& texts) {
       using Choice = MenuScreen::Choice;
       switch (choice) {
         case Choice::RACING:
-          return Text::MENU_MODE_RACING;
+          return texts.Get(Text::MENU_MODE_RACING);
         case Choice::PRACTICE:
-          return Text::MENU_MODE_PRACTICE;
+          return texts.Get(Text::MENU_MODE_PRACTICE);
         case Choice::REPLAY:
-          return Text::MENU_MODE_REPLAY;
+          return texts.Get(Text::MENU_MODE_REPLAY);
         case Choice::SETTINGS:
-          return Text::MENU_MODE_SETTING;
+          return std::string(SETTINGS);
         case Choice::EXIT:
-          return Text::MENU_MODE_EXIT;
+          return texts.Get(Text::MENU_MODE_EXIT);
       }
     }
 
@@ -222,11 +225,6 @@ namespace ace::app {
               .label = "Map",
               .value = OnOrOff(options.showsMap, texts),
           };
-        case SettingRow::FRAME_RATE:
-          return {
-              .label = "FPS Counter",
-              .value = OnOrOff(options.showsFrameRate, texts),
-          };
         case SettingRow::VIBRATION:
           return {
               .label = "Vibration",
@@ -241,14 +239,13 @@ namespace ace::app {
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
       constexpr float TOP = 180.0f;
-      // Ten rows fit on the board.
-      constexpr float ROW = 22.5f;
+      // Nine rows fit on the board.
+      constexpr float ROW = 25.0f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
       using SettingRow = MenuScreen::SettingRow;
-      overlay.lines.push_back(
-          Centered(texts.Get(Text::OPTION_TITLE), 140.0f, 14.0f));
+      overlay.lines.push_back(Centered(std::string(SETTINGS), 140.0f, 14.0f));
       float y = TOP;
       for (const SettingRow row : menu.Rows(options)) {
         if (row == menu.ChosenRow()) {
@@ -323,20 +320,6 @@ namespace ace::app {
     return text;
   }
 
-  void AddFrameRate(Overlay& overlay, int rate, const Room& room) {
-    constexpr float SIZE = 8.0f;
-    constexpr float EDGE = 8.0f;
-    // Just under a replay's label.
-    constexpr float TOP = 460.0f;
-    overlay.lines.push_back({
-        .text = std::format("{} FPS", rate),
-        .x = room.Right(TOP, TOP + 2.0f * SIZE) - EDGE,
-        .y = TOP,
-        .size = SIZE,
-        .align = Align::RIGHT,
-    });
-  }
-
   Overlay MenuOverlay(const MenuScreen& menu, const game::CourseSet& replays,
                       const game::SaveData& save, const GameText& texts,
                       float part) {
@@ -358,7 +341,7 @@ namespace ace::app {
       case Page::MODES:
         overlay.lines.push_back(PageTitle("Mode Select"));
         overlay.lines.push_back(Help(texts.Get(Text::MENU_MODE_HELP)));
-        overlay.lines.push_back(ChosenName(texts.Get(ModeText(menu.Chosen()))));
+        overlay.lines.push_back(ChosenName(ModeText(menu.Chosen(), texts)));
         break;
       case Page::MACHINES:
         AddMachinePage(overlay, setup.machine, texts);

@@ -127,8 +127,7 @@ namespace {
     [[nodiscard]] std::vector<Part> PartsIn(const WindowShape& window,
                                             bool isWide) const {
       const PictureFrame frame = FrameFor(window, isWide);
-      Overlay now = OverlayIn(frame);
-      AddFrameRate(now, 120, frame.room);
+      const Overlay now = OverlayIn(frame);
       std::vector<Part> parts;
       parts.reserve(now.lines.size() + now.pictures.size() + 1);
       for (const TextLine& line : now.lines) {

@@ -421,7 +421,9 @@ namespace ace::game {
     if (controls.IsPressed(Control::RIGHT)) {
       sound = Sound::CURSOR;
       ChangeSetting(1, options);
-    } else if (controls.IsPressed(Control::LEFT)) {
+    } else if (controls.IsPressed(Control::LEFT) ||
+               controls.IsPressed(Control::BUTTON)) {
+      // The original's button leaves the page, as going back does.
       sound = Sound::CURSOR;
       ChangeSetting(-1, options);
     } else if (controls.IsPressed(Control::UP)) {
@@ -430,13 +432,10 @@ namespace ace::game {
     } else if (controls.IsPressed(Control::DOWN)) {
       sound = Sound::CURSOR;
       moveRow(1);
-    } else if (controls.IsPressed(Control::BUTTON) ||
-               controls.IsPressed(Control::BACK)) {
+    } else if (controls.IsPressed(Control::BACK)) {
       sound = Sound::CONFIRM;
       row = SettingRow::SOUND;
-      Leave(shown,
-            controls.IsPressed(Control::BUTTON) ? Step::CONFIRMED : Step::LEFT,
-            Page::MODES);
+      Leave(shown, Step::LEFT, Page::MODES);
       return Event::SETTINGS_KEPT;
     }
     return std::nullopt;
@@ -488,9 +487,6 @@ namespace ace::game {
         break;
       case SettingRow::MAP:
         options.showsMap = !options.showsMap;
-        break;
-      case SettingRow::FRAME_RATE:
-        options.showsFrameRate = !options.showsFrameRate;
         break;
       case SettingRow::VIBRATION:
         options.vibration = !options.vibration;
@@ -676,7 +672,6 @@ namespace ace::game {
     rows.push_back(SettingRow::PICTURE);
     rows.push_back(SettingRow::SMOOTHING);
     rows.push_back(SettingRow::MAP);
-    rows.push_back(SettingRow::FRAME_RATE);
     rows.push_back(SettingRow::VIBRATION);
     return rows;
   }

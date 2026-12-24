@@ -414,8 +414,7 @@ TEST_CASE("no touch button lies over a part of the race's display") {
     REQUIRE(buttons.size() == (isRacing ? 5 : 4));
     const PictureFrame frame =
         ace::app::FrameIn(isWide, width, height, window, buttons);
-    Overlay now = shown.Now({}, frame);
-    AddFrameRate(now, 120, frame.room);
+    const Overlay now = shown.Now({}, frame);
     const float unit =
         window.width / static_cast<float>(width) * frame.scale.across;
     const float left = (window.width - 480.0f * frame.aspect * unit) / 2.0f;
@@ -456,61 +455,6 @@ TEST_CASE("no touch button lies over a part of the race's display") {
   shown.race.FlyBy();
   shown.race.Hold({}, 60);
   check(true);
-}
-
-TEST_CASE("the frame rate stands in the bottom right corner") {
-  const auto rate = [](const PictureFrame& frame) {
-    Overlay overlay;
-    AddFrameRate(overlay, 165, frame.room);
-    // All words have a dark edge, so it needs no shadow.
-    REQUIRE(overlay.lines.size() == 1);
-    const TextLine& line = overlay.lines.front();
-    CHECK(line.text == "165 FPS");
-    CHECK(line.color == ace::render::WHITE);
-    CHECK(line.align == Align::RIGHT);
-    return line;
-  };
-  const TextLine line = rate({});
-  CHECK(line.x > 620.0f);
-  CHECK(line.x < 640.0f);
-  CHECK(line.y > 440.0f);
-  CHECK(line.y + 2.0f * line.size < 480.0f);
-  // A wide picture's corner is farther to the right.
-  CHECK(rate(Wide()).x == line.x + Wide().room.Right(0.0f, 480.0f) - 640.0f);
-  // Beside a button that is there, not under it.
-  constexpr Rectangle BUTTON{
-      .left = 500.0f,
-      .top = 400.0f,
-      .right = 640.0f,
-      .bottom = 480.0f,
-  };
-  CHECK(rate({.room = {0.0f, 640.0f, {BUTTON}}}).x < 500.0f);
-}
-
-TEST_CASE("the frame rate stands clear of the race's display") {
-  const RaceMode mode = GENERATE(RaceMode::RACING, RaceMode::REPLAY);
-  Overlay rate;
-  AddFrameRate(rate, 165);
-  const Rectangle place = InkOf(rate.lines.back());
-
-  Shown shown(ace::tests::StraightCourse(), {.mode = mode, .retries = 3});
-  const auto check = [&] {
-    const Overlay now = shown.Now();
-    for (const SheetPart& part : now.pictures) {
-      CAPTURE(part.to.left, part.to.top);
-      CHECK((part.to.bottom <= place.top || part.to.right <= place.left));
-    }
-    for (const TextLine& other : now.lines) {
-      CAPTURE(other.text);
-      const Rectangle ink = InkOf(other);
-      CHECK((ink.bottom <= place.top || ink.right <= place.left));
-    }
-  };
-  shown.race.Tick();
-  check();
-  shown.race.FlyBy();
-  shown.race.Hold({}, 60);
-  check();
 }
 
 TEST_CASE("the pause, the results and the menu stay in the middle") {
@@ -760,8 +704,8 @@ TEST_CASE("the settings show what is set") {
   menu.OpenSettings();
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  // The title, the cursor and ten rows.
-  CHECK(now.lines.size() == 22);
+  // The title, the cursor and nine rows.
+  CHECK(now.lines.size() == 20);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
   const auto rowOf = [&](const std::string& label) {
@@ -786,7 +730,6 @@ TEST_CASE("the settings show what is set") {
            std::string("Picture"),
            std::string("Smooth Edges"),
            std::string("Map"),
-           std::string("FPS Counter"),
            std::string("Vibration"),
        }) {
     CAPTURE(label);
@@ -807,10 +750,6 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Vibration") == off);
   menu.Press(Control::UP);
-  CHECK(valueOf("FPS Counter") == off);
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("FPS Counter") == "ON");
-  menu.Press(Control::UP);
   CHECK(valueOf("Map") == "ON");
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Map") == off);
@@ -829,7 +768,20 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Display") == "FULLSCREEN");
-  CHECK(menu.Now().lines.size() == 20);
+  CHECK(menu.Now().lines.size() == 18);
+}
+
+TEST_CASE("the settings are called Settings, in the modes and on their page") {
+  Menu menu;
+  menu.Press(Control::BUTTON);
+  for (int i = 0; i < static_cast<int>(Choice::SETTINGS); ++i) {
+    menu.Press(Control::RIGHT);
+  }
+  CHECK(LineOf(menu.Now(), "Settings"));
+  CHECK(!Has(menu.Now(), Text::MENU_MODE_SETTING));
+  menu.Press(Control::BUTTON);
+  CHECK(LineOf(menu.Now(), "Settings"));
+  CHECK(!Has(menu.Now(), Text::OPTION_TITLE));
 }
 
 TEST_CASE("the graphics' value names the glow after the original's words") {
