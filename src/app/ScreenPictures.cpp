@@ -269,8 +269,7 @@ namespace ace::app {
         Each{
             [&](const RaceScreen& race) {
               return RaceOverlay(race, game.CurrentCourse(), setup,
-                                 game.Saved().RecordOf(setup.course), texts,
-                                 part, frame);
+                                 game.Saved(), texts, part, frame);
             },
             [&](const MenuScreen& menu) {
               return MenuOverlay(menu, game.Replays(), game.Saved(), texts,

@@ -461,6 +461,7 @@ if(ACE_TESTS)
       tests/app/overlay/DrawnMapTest.cpp
       tests/app/overlay/GlowingWordsTest.cpp
       tests/app/overlay/OverlayTest.cpp
+      tests/app/overlay/RaceDisplayTest.cpp
       tests/app/overlay/RaceMapTest.cpp
       tests/app/overlay/StartMessageTest.cpp
       tests/assets/extractor/InstallerTest.cpp

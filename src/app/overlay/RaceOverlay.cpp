@@ -1,5 +1,6 @@
 #include "app/overlay/GlowingWords.hpp"
 #include "app/overlay/Overlay.hpp"
+#include "app/overlay/RaceMap.hpp"
 #include "game/car/Grid.hpp"
 
 #include <algorithm>
@@ -52,10 +53,10 @@ namespace ace::app {
     }
 
     // Between two numbers, with less room than they have.
-    TextLine Stroke(float x, float y) {
-      TextLine stroke = Small("/", x, y);
-      stroke.stretch = 0.7f;
-      return stroke;
+    TextLine Slash(float x, float y) {
+      TextLine slash = Small("/", x, y);
+      slash.stretch = 0.7f;
+      return slash;
     }
 
     TextLine Label(const std::string& text, float x, float y) {
@@ -123,7 +124,12 @@ namespace ace::app {
                   const game::CourseRecord& record, const GameText& texts,
                   const Room& room) {
       constexpr float SIZE = 12.0f;
-      const float right = 590.0f + ToRight(room, 340.0f, 394.0f);
+      // Where they have to go up, they stay clear of the word Start too.
+      const render::Rectangle start =
+          BigWord({.word = RaceScreen::Word::START, .progress = 1.0f}, 0.0f).to;
+      // Both best times, at their longest.
+      const render::Rectangle times = room.Without(start).AtRight(
+          {.left = 420.0f, .top = 340.0f, .right = 590.0f, .bottom = 394.0f});
       overlay.lines.push_back({
           .text = StageText(texts, Text::RACE_STAGE, setup.course.stage,
                             setup.course.course),
@@ -134,16 +140,16 @@ namespace ace::app {
       overlay.lines.push_back({
           .text = TimeText(texts, record.raceTime, Text::RACE_BEST_TIME,
                            Text::RACE_BEST_TIME_ZERO),
-          .x = right,
-          .y = 340.0f,
+          .x = times.right,
+          .y = times.top,
           .size = SIZE,
           .align = Align::RIGHT,
       });
       overlay.lines.push_back({
           .text = TimeText(texts, record.lap, Text::RACE_BEST_LAP,
                            Text::RACE_BEST_LAP_ZERO),
-          .x = right,
-          .y = 370.0f,
+          .x = times.right,
+          .y = times.top + 30.0f,
           .size = SIZE,
           .align = Align::RIGHT,
       });
@@ -167,7 +173,7 @@ namespace ace::app {
                   int count, float left, float top) {
       overlay.lines.push_back(Label(label, left, top));
       overlay.lines.push_back(LargeDigit(number, left, top + 16.0f));
-      overlay.lines.push_back(Stroke(left + 25.0f, top + 27.0f));
+      overlay.lines.push_back(Slash(left + 25.0f, top + 27.0f));
       overlay.lines.push_back(SmallDigit(count, left + 40.0f, top + 27.0f));
     }
 
@@ -200,12 +206,21 @@ namespace ace::app {
     }
 
     // The time of the lap just driven, blinking for a while.
-    void AddLapTime(Overlay& overlay, double seconds, const GameText& texts) {
+    void AddLapTime(Overlay& overlay, double seconds, const GameText& texts,
+                    const Room& room) {
+      constexpr float X = 470.0f;
+      constexpr float HALF = 55.0f;
+      const render::Rectangle place = room.Above({
+          .left = X - HALF,
+          .top = 340.0f,
+          .right = X + HALF,
+          .bottom = 364.0f,
+      });
       overlay.lines.push_back({
           .text = TimeText(texts, seconds, Text::RACE_LAP_TIME,
                            Text::RACE_LAP_TIME_ZERO),
-          .x = 470.0f,
-          .y = 340.0f,
+          .x = X,
+          .y = place.top,
           .size = 12.0f,
           .color = LIGHT_BLUE,
           .align = Align::CENTER,
@@ -220,7 +235,7 @@ namespace ace::app {
     void AddRaceDisplay(Overlay& overlay, const RaceScreen& race,
                         const game::Course& course,
                         const game::RaceSetup& setup, const GameText& texts,
-                        const Room& room) {
+                        const Room& room, bool showsMap) {
       constexpr float EDGE = 20.0f;
       if (setup.mode == RaceMode::REPLAY) {
         AddReplayLabel(overlay, race.ScreenTime(), texts, room);
@@ -235,15 +250,21 @@ namespace ace::app {
                74.0f);
       AddShare(overlay, "Lap", lap, course.laps, left, 124.0f);
       if (setup.mode == RaceMode::RACING) {
-        constexpr float Y = 450.0f;
-        const float x = EDGE + ToLeft(room, Y, Y + 20.0f);
-        overlay.lines.push_back(MachinesWord(x, Y));
-        overlay.lines.push_back(SmallDigit(setup.retries, x + 120.0f, Y));
+        // Wider than it is, so that the counter of the pictures a second,
+        // which can stand beside the push button, has its place too.
+        const render::Rectangle row = room.AtLeft(
+            {.left = EDGE, .top = 450.0f, .right = 220.0f, .bottom = 470.0f});
+        overlay.lines.push_back(MachinesWord(row.left, row.top));
+        overlay.lines.push_back(
+            SmallDigit(setup.retries, row.left + 120.0f, row.top));
       }
       if (lap > 1) {
         const double since = race.Clock().LapTime(lap);
         if (IsLapTimeOn(since)) {
-          AddLapTime(overlay, race.Clock().LapTime(lap - 1), texts);
+          // In a small window the map can be as high up.
+          AddLapTime(
+              overlay, race.Clock().LapTime(lap - 1), texts,
+              showsMap ? room.Without(MapPlace(setup.mode, room)) : room);
         }
       }
     }
@@ -341,12 +362,13 @@ namespace ace::app {
 
     void AddResults(Overlay& overlay, const RaceScreen& race,
                     const game::Course& course, const game::RaceSetup& setup,
-                    const game::CourseRecord& record, const GameText& texts) {
+                    const game::CourseRecord& record, const GameText& texts,
+                    const Room& room) {
       using Step = RaceScreen::ResultStep;
       switch (race.CurrentResultStep()) {
         case Step::GOAL: {
           if (IsLapTimeOn(race.ScreenTime() * 0.02)) {
-            AddLapTime(overlay, race.Clock().LapTime(course.laps), texts);
+            AddLapTime(overlay, race.Clock().LapTime(course.laps), texts, room);
           }
           break;
         }
@@ -380,12 +402,12 @@ namespace ace::app {
       overlay.lines.push_back(LargeDigit(digit, 0.0f, 0.0f));
       overlay.lines.push_back(SmallDigit(digit, 0.0f, 0.0f));
     }
-    overlay.lines.push_back(Stroke(0.0f, 0.0f));
+    overlay.lines.push_back(Slash(0.0f, 0.0f));
     for (const char* const label : {"Time", "Pos", "Lap"}) {
       overlay.lines.push_back(Label(label, 0.0f, 0.0f));
     }
     overlay.lines.push_back(MachinesWord(0.0f, 0.0f));
-    AddLapTime(overlay, 0.0, texts);
+    AddLapTime(overlay, 0.0, texts, {});
     TextLine digits = overlay.lines.back();
     digits.text = "0123456789";
     overlay.lines.push_back(digits);
@@ -397,11 +419,12 @@ namespace ace::app {
   }
 
   Overlay RaceOverlay(const RaceScreen& race, const game::Course& course,
-                      const game::RaceSetup& setup,
-                      const game::CourseRecord& record, const GameText& texts,
-                      float part, const PictureFrame& frame) {
+                      const game::RaceSetup& setup, const game::SaveData& save,
+                      const GameText& texts, float part,
+                      const PictureFrame& frame) {
     using Phase = RaceScreen::Phase;
     using EndingStep = RaceScreen::EndingStep;
+    const game::CourseRecord& record = save.RecordOf(setup.course);
     Overlay overlay;
     if (const auto message = race.MessageShown(part)) {
       overlay.pictures.push_back(BigWord(*message, frame.margin));
@@ -411,13 +434,14 @@ namespace ace::app {
         AddTitle(overlay, setup, record, texts, frame.room);
         break;
       case Phase::RACE:
-        AddRaceDisplay(overlay, race, course, setup, texts, frame.room);
+        AddRaceDisplay(overlay, race, course, setup, texts, frame.room,
+                       save.options.showsMap);
         break;
       case Phase::PAUSE:
         AddPause(overlay, race, setup, texts);
         break;
       case Phase::RESULTS:
-        AddResults(overlay, race, course, setup, record, texts);
+        AddResults(overlay, race, course, setup, record, texts, frame.room);
         break;
       case Phase::FAILURE:
         if (setup.mode == RaceMode::RACING &&

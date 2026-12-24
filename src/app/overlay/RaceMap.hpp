@@ -23,6 +23,9 @@ namespace ace::app {
     std::array<Point, game::CARS> machines;
   };
 
+  // Where the map stands in this room, whether it shows or not.
+  render::Rectangle MapPlace(game::RaceMode mode, const Room& room = {});
+
   // The map as it shows part of the way (0 to 1) from the last tick but one
   // to the last: at the bottom right while the race is driven or paused, in a
   // replay above its label.

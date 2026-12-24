@@ -16,9 +16,26 @@ namespace ace::app {
     // buttons: what lies over the picture.
     Room(float left, float right, std::vector<render::Rectangle> buttons = {});
 
+    // The same with one more place taken, as if by a button.
+    [[nodiscard]] Room Without(const render::Rectangle& taken) const;
+
     // The first and the last free place between these two heights.
     [[nodiscard]] float Left(float top, float bottom) const;
     [[nodiscard]] float Right(float top, float bottom) const;
+
+    // Whether no button lies over a place.
+    [[nodiscard]] bool IsFree(const render::Rectangle& place) const;
+
+    // Where a part of the display goes that the original has here, near its
+    // picture's left or right side: as near to the room's own side, beside
+    // the buttons there. Where that leaves too little for it, above them.
+    [[nodiscard]] render::Rectangle AtLeft(
+        const render::Rectangle& place) const;
+    [[nodiscard]] render::Rectangle AtRight(
+        const render::Rectangle& place) const;
+
+    // The same place, or the next one above the buttons that lie over it.
+    [[nodiscard]] render::Rectangle Above(render::Rectangle place) const;
 
   private:
     float left = 0.0f;

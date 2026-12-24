@@ -91,10 +91,9 @@ namespace ace::app {
   // to the last. What the original has at its picture's sides goes along to
   // those of the frame's room; everything else stays in the middle.
 
-  // record: the course's best times, as they were before this race.
+  // save: with the course's best times as they were before this race.
   Overlay RaceOverlay(const game::RaceScreen& race, const game::Course& course,
-                      const game::RaceSetup& setup,
-                      const game::CourseRecord& record,
+                      const game::RaceSetup& setup, const game::SaveData& save,
                       const assets::GameText& texts, float part,
                       const PictureFrame& frame = {});
   // All that a race's display ever writes, wherever it stands.

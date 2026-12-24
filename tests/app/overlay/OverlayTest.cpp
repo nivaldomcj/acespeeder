@@ -1,12 +1,12 @@
 #include "MadeTexts.hpp"
 #include "app/display/PictureFrame.hpp"
 #include "app/overlay/CourseMap.hpp"
+#include "app/overlay/Ink.hpp"
 #include "app/overlay/Overlay.hpp"
 #include "app/overlay/RaceMap.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "game/MadeRace.hpp"
-#include "render/text/Font.hpp"
 #include "render/text/TekturFont.hpp"
 
 #include <catch2/catch_approx.hpp>
@@ -47,6 +47,7 @@ using ace::game::SaveData;
 using ace::render::Align;
 using ace::render::Rectangle;
 using ace::render::TextLine;
+using ace::tests::InkOf;
 using ace::tests::Race;
 using Catch::Approx;
 using Choice = ace::game::MenuScreen::Choice;
@@ -116,29 +117,6 @@ namespace {
     return std::ranges::count(overlay.pictures, sheet, &SheetPart::sheet);
   }
 
-  // What a line of text covers, in the font the game has.
-  Rectangle InkOf(const TextLine& line) {
-    static const ace::render::Font FONT = ace::render::LoadTekturFont();
-    const float cell = 2.0f * line.size;
-    float width = 0.0f;
-    for (const char letter : line.text) {
-      width += FONT.Advance(letter, cell) * line.stretch;
-    }
-    float left = line.x;
-    if (line.align == Align::RIGHT) {
-      left -= width;
-    } else if (line.align == Align::CENTER) {
-      left -= width / 2.0f;
-    }
-    const float bottom = line.y + cell * ace::render::TEKTUR_LINE;
-    return {
-        .left = left,
-        .top = bottom - cell * ace::render::TEKTUR_CAPITAL,
-        .right = left + width,
-        .bottom = bottom,
-    };
-  }
-
   // How far to the right each picture and then each line of an overlay is
   // from where it is in another one, which shows the same.
   std::vector<float> Moves(const Overlay& from, const Overlay& to) {
@@ -174,8 +152,10 @@ namespace {
 
     [[nodiscard]] Overlay Now(const CourseRecord& record = {},
                               const PictureFrame& frame = {}) const {
-      return ace::app::RaceOverlay(race.Screen(), race.TheCourse(), setup,
-                                   record, Texts(), 1.0f, frame);
+      SaveData save;
+      save.Keep(setup.course, record.raceTime, record.lap);
+      return ace::app::RaceOverlay(race.Screen(), race.TheCourse(), setup, save,
+                                   Texts(), 1.0f, frame);
     }
 
     RaceSetup setup;
