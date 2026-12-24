@@ -273,8 +273,9 @@ TEST_CASE("the race shows its time, place, lap, power and machines") {
     CHECK(line.color == ace::render::WHITE);
     CHECK(!line.isSlanted);
   }
-  // 4 labels, 5 large and 5 small digits, 2 strokes; no digit twice.
-  CHECK(overlay.lines.size() == 16);
+  // 4 labels, 5 large and 5 small digits, 2 strokes and the power; no digit
+  // twice.
+  CHECK(overlay.lines.size() == 17);
   // 2 units of the bar for each point of power.
   const auto bar =
       std::ranges::find(overlay.pictures, Sheet::POWER, &SheetPart::sheet);
@@ -283,6 +284,34 @@ TEST_CASE("the race shows its time, place, lap, power and machines") {
   CHECK(bar->from.left == std::trunc(210.0f - 2.0f * power));
   CHECK(bar->from.right - bar->from.left == 200.0f);
   CHECK(overlay.pictures.size() == 1);
+}
+
+TEST_CASE("the power bar says how much is left, in percent") {
+  using ace::app::PowerText;
+  CHECK(PowerText(100.0f) == "100%");
+  // 100 only while nothing is lost: a bump costs 0.6.
+  CHECK(PowerText(99.9f) == "99%");
+  CHECK(PowerText(99.4f) == "99%");
+  CHECK(PowerText(50.0f) == "50%");
+  CHECK(PowerText(1.6f) == "1%");
+  // 0 only when nothing is left.
+  CHECK(PowerText(0.3f) == "1%");
+  CHECK(PowerText(0.0f) == "0%");
+  CHECK(PowerText(-0.5f) == "0%");
+
+  const Course course = ace::tests::StraightCourse();
+  const float power = GENERATE(100.0f, 37.0f);
+  Shown shown(course, {.power = power});
+  shown.race.FlyBy();
+  shown.race.Tick();
+  const Overlay overlay = shown.Now();
+  const auto text =
+      LineOf(overlay, power == 100.0f ? "100%" : "37%").value_or(TextLine{});
+  // In the middle of the bar, whose place is 420 to 620, 20 to 52.
+  const Rectangle ink = ace::tests::InkOf(text);
+  CHECK(ink.left + ink.right == Catch::Approx(2.0f * 520.0f));
+  CHECK(ink.top + ink.bottom == Catch::Approx(2.0f * 36.0f));
+  CHECK(text.color == ace::render::WHITE);
 }
 
 TEST_CASE("the letters of the race's display are known before it shows") {
@@ -339,10 +368,10 @@ TEST_CASE("in a wide picture the race's display goes along with its sides") {
   const std::vector<float> moves = Moves(shown.Now(), shown.Now({}, Wide()));
   // The power on the right; the time, the place, the lap and the machines
   // left on the left.
-  CHECK(std::ranges::count(moves, RIGHT) == 1);
+  CHECK(std::ranges::count(moves, RIGHT) == 2);
   CHECK(moves.front() == RIGHT);
   CHECK(std::ranges::count(moves, LEFT) == 16);
-  CHECK(moves.size() == 17);
+  CHECK(moves.size() == 18);
 }
 
 TEST_CASE("a replay's label is on the right of a wide picture") {
@@ -376,8 +405,8 @@ TEST_CASE("the race's display makes way for the buttons as one") {
   const PictureFrame frame{.room = {0.0f, 640.0f, {BUTTON}}};
   const std::vector<float> moves = Moves(shown.Now(), shown.Now({}, frame));
   CHECK(std::ranges::count(moves, 64.0f) == 14);
-  // The power and the machines left stay.
-  CHECK(std::ranges::count(moves, 0.0f) == 3);
+  // The power, with its number, and the machines left stay.
+  CHECK(std::ranges::count(moves, 0.0f) == 4);
 }
 
 TEST_CASE("no touch button lies over a part of the race's display") {
@@ -482,6 +511,7 @@ TEST_CASE("Practice shows no machines, and a replay a label for the power") {
   practice.race.Tick();
   CHECK(!LineOf(practice.Now(), "Machine"));
   CHECK(Count(practice.Now(), Sheet::POWER) == 1);
+  CHECK(LineOf(practice.Now(), "100%"));
 
   RaceSetup setup{.mode = RaceMode::REPLAY};
   Race race(course, setup, 1, ace::tests::DrivenOn(course, 1));
@@ -493,6 +523,7 @@ TEST_CASE("Practice shows no machines, and a replay a label for the power") {
     const Overlay overlay =
         ace::app::RaceOverlay(race.Screen(), course, setup, {}, Texts(), 1.0f);
     CHECK(Count(overlay, Sheet::POWER) == 0);
+    CHECK(!LineOf(overlay, "100%"));
     own += Has(overlay, Text::RACE_REPLAY) ? 1 : 0;
     name += Has(overlay, Text::GAME_NAME) ? 1 : 0;
   }

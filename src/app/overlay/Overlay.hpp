@@ -83,6 +83,10 @@ namespace ace::app {
   std::string StageText(const assets::GameText& texts, assets::Text key,
                         int stage, std::optional<int> course = std::nullopt);
 
+  // The power left in whole percent: 100 only while none is lost, and 0 only
+  // when none is left.
+  std::string PowerText(float power);
+
   // Each shows its screen part of the way (0 to 1) from the last tick but one
   // to the last. What the original has at its picture's sides goes along to
   // those of the frame's room; everything else stays in the middle.

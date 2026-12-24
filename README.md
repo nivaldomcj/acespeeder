@@ -25,6 +25,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - Every machine has a shadow, not only yours.
 - The searchlights no longer shine through the road, and their beams have soft edges.
 - A small map in the corner shows the course and where every machine is on it.
+- The power bar also says how much is left, in percent.
 - Textures four times as large, if you make them from your copy of the game ([docs/dev.md](docs/dev.md), "The enlarged textures").
 
 ### How it plays

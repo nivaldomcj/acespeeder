@@ -199,6 +199,17 @@ namespace {
            place.right <= ace::render::SCREEN_WIDTH + margin;
   }
 
+  bool IsWithin(const Rectangle& one, const Rectangle& other) {
+    return one.left >= other.left && one.right <= other.right &&
+           one.top >= other.top && one.bottom <= other.bottom;
+  }
+
+  // The number that belongs on the power's bar.
+  bool IsOnItsBar(const Part& one, const Part& other) {
+    return one.name.ends_with('%') && other.name == "power" &&
+           IsWithin(one.place, other.place);
+  }
+
   // What is wrong with these parts, in words.
   std::string WrongWith(const std::vector<Part>& parts,
                         const PictureFrame& frame) {
@@ -212,7 +223,8 @@ namespace {
         wrong += part.name + " out of the picture; ";
       }
       for (std::size_t j = i + 1; j < parts.size(); ++j) {
-        if (Overlap(part.place, parts.at(j).place)) {
+        if (Overlap(part.place, parts.at(j).place) &&
+            !IsOnItsBar(part, parts.at(j))) {
           wrong += part.name + " over " + parts.at(j).name + "; ";
         }
       }

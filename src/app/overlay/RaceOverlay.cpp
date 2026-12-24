@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <string>
 
 // Original: 0x413290, Race_Draw, which Ghidra shows as a part of 0x41cc20.
@@ -177,16 +178,30 @@ namespace ace::app {
       overlay.lines.push_back(SmallDigit(count, left + 40.0f, top + 27.0f));
     }
 
+    // In the middle of the power's bar, whose corner is x and y. The original
+    // has no number there.
+    TextLine PowerLine(const std::string& text, float x, float y) {
+      return LineFor({
+          .text = text,
+          .x = x + 100.0f,
+          .line = y + 23.0f,
+          .height = 14.0f,
+      });
+    }
+
     // A window 200 wide that slides along a bar of two colors: the first
     // shows the power left.
     void AddPower(Overlay& overlay, float power, const Room& room) {
       constexpr float WINDOW = 200.0f;
       constexpr float BAR = 420.0f;
+      constexpr float Y = 20.0f;
       const float left =
           std::clamp(std::trunc(210.0f - 2.0f * power), 0.0f, BAR - WINDOW);
-      overlay.pictures.push_back(At(
-          Sheet::POWER, {.left = left, .right = left + WINDOW, .bottom = 32.0f},
-          420.0f + ToRight(room, 20.0f, 52.0f), 20.0f));
+      const float x = 420.0f + ToRight(room, Y, 52.0f);
+      overlay.pictures.push_back(
+          At(Sheet::POWER,
+             {.left = left, .right = left + WINDOW, .bottom = 32.0f}, x, Y));
+      overlay.lines.push_back(PowerLine(PowerText(power), x, Y));
     }
 
     // In a replay, in the gauge's place: its own word and the game's name
@@ -393,6 +408,11 @@ namespace ace::app {
 
   }  // namespace
 
+  std::string PowerText(float power) {
+    const int percent = static_cast<int>(std::max(power, 0.0f));
+    return std::format("{}%", power > 0.0f ? std::max(percent, 1) : 0);
+  }
+
   Overlay RaceLetters(const GameText& texts) {
     constexpr int DIGITS = 10;
     Overlay overlay;
@@ -405,6 +425,7 @@ namespace ace::app {
       overlay.lines.push_back(Label(label, 0.0f, 0.0f));
     }
     overlay.lines.push_back(MachinesWord(0.0f, 0.0f));
+    overlay.lines.push_back(PowerLine("0123456789%", 0.0f, 0.0f));
     AddLapTime(overlay, 0.0, texts, {});
     TextLine digits = overlay.lines.back();
     digits.text = "0123456789";
