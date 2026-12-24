@@ -47,7 +47,7 @@ namespace {
 
 }  // namespace
 
-TEST_CASE("the map shows while a race is driven and in its pause") {
+TEST_CASE("the map shows while a race is driven, and not in its pause") {
   Race race(ace::tests::StraightCourse());
   race.Tick();
   REQUIRE(race.Screen().CurrentPhase() == Phase::FLY_BY);
@@ -59,6 +59,12 @@ TEST_CASE("the map shows while a race is driven and in its pause") {
   CHECK(MapOf(race).has_value());
   race.Hold({Control::BACK}, 2);
   REQUIRE(race.Screen().CurrentPhase() == Phase::PAUSE);
+  // As the rest of the race's display.
+  CHECK(!MapOf(race));
+  race.Hold({}, 30);
+  CHECK(!MapOf(race));
+  race.Hold({Control::BACK}, 2);
+  REQUIRE(race.Screen().CurrentPhase() == Phase::RACE);
   CHECK(MapOf(race).has_value());
 
   Race finished(ace::tests::StraightCourse());
@@ -83,6 +89,9 @@ TEST_CASE("a replay has the map too") {
   race.FlyBy();
   race.Hold({}, 60);
   CHECK(MapOf(race, RaceMode::REPLAY).has_value());
+  race.Hold({Control::BACK}, 2);
+  REQUIRE(race.Screen().CurrentPhase() == Phase::PAUSE);
+  CHECK(!MapOf(race, RaceMode::REPLAY));
 }
 
 TEST_CASE("the map stands at the bottom right, clear of what is there") {

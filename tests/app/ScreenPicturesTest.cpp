@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -364,7 +365,7 @@ TEST_CASE("a race has a map of its course, unless it is switched off") {
   }
 }
 
-TEST_CASE("the map stays where it is when a phone's race is paused") {
+TEST_CASE("the map is gone in a pause, and back where it was after it") {
   const TestGpu gpu;
   const MadeData data = AllModels();
   ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
@@ -374,12 +375,16 @@ TEST_CASE("the map stays where it is when a phone's race is paused") {
   pictures.Prepare(ace::tests::StraightCourse());
   game.GiveCourse(ace::tests::StraightCourse());
   const auto& race = std::get<RaceScreen>(game.CurrentScreen());
-  // The first of the flat pictures.
+  // The one flat picture that is as large as the map, if there is one.
   const auto place = [&](const PictureFrame& frame) {
-    const Scene scene = pictures.Draw(game, 1.0f, frame);
-    REQUIRE(!scene.flats.empty());
-    REQUIRE(scene.flats.front().from.right == ace::app::RaceMap::SIDE);
-    return scene.flats.front().to;
+    std::optional<ace::render::Rectangle> found;
+    for (const auto& item : pictures.Draw(game, 1.0f, frame).flats) {
+      if (item.from.right == ace::app::RaceMap::SIDE &&
+          item.from.bottom == ace::app::RaceMap::SIDE) {
+        found = item.to;
+      }
+    }
+    return found;
   };
   constexpr ace::render::Rectangle PUSH{
       .left = 540.0f,
@@ -391,20 +396,20 @@ TEST_CASE("the map stays where it is when a phone's race is paused") {
   while (race.IsFlyingBy()) {
     Run(game, 1);
   }
-  const ace::render::Rectangle beside = place(driving);
-  CHECK(beside.right == 520.0f);
+  const auto beside = place(driving);
+  REQUIRE(beside.has_value());
+  CHECK(beside.value_or(ace::render::Rectangle{}).right == 520.0f);
   Run(game, 2, {Control::BACK});
   REQUIRE(race.CurrentPhase() == RaceScreen::Phase::PAUSE);
-  // Its buttons are gone.
-  CHECK(place({}) == beside);
-  CHECK(place({}) == beside);
-  // Not in another window, where the button was somewhere else.
-  CHECK(place({.margin = 100.0f, .room = {-100.0f, 740.0f}}).right == 820.0f);
-  // On again without a button, as with a gamepad.
+  // A phone's buttons go away with it, a gamepad's player has none.
+  CHECK(!place({}));
+  CHECK(!place(driving));
   Run(game, 1);
   Run(game, 2, {Control::BACK});
   REQUIRE(race.CurrentPhase() == RaceScreen::Phase::RACE);
-  CHECK(place({}).right == 620.0f);
+  CHECK(place(driving) == beside);
+  // On again without a button, as with a gamepad.
+  CHECK(place({}).value_or(ace::render::Rectangle{}).right == 620.0f);
 }
 
 TEST_CASE("the smoothing can be switched off") {

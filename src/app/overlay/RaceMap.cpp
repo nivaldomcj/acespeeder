@@ -14,15 +14,7 @@ namespace ace::app {
     constexpr float BOTTOM_IN_REPLAY = 415.0f;
     const float bottom =
         mode == game::RaceMode::REPLAY ? BOTTOM_IN_REPLAY : BOTTOM;
-    // Where it has to go up, it stays clear of the pause's choices, over which
-    // it keeps its place.
-    constexpr render::Rectangle CHOICES{
-        .left = 100.0f,
-        .top = 226.0f,
-        .right = 515.0f,
-        .bottom = 256.0f,
-    };
-    return room.Without(CHOICES).AtRight({
+    return room.AtRight({
         .left = RIGHT - RaceMap::SIDE,
         .top = bottom - RaceMap::SIDE,
         .right = RIGHT,
@@ -33,9 +25,7 @@ namespace ace::app {
   std::optional<RaceMap> RaceMapOf(const game::RaceScreen& race,
                                    game::RaceMode mode, const CourseMap& map,
                                    float part, const Room& room) {
-    using Phase = game::RaceScreen::Phase;
-    if (race.CurrentPhase() != Phase::RACE &&
-        race.CurrentPhase() != Phase::PAUSE) {
+    if (race.CurrentPhase() != game::RaceScreen::Phase::RACE) {
       return std::nullopt;
     }
     RaceMap shown{.place = MapPlace(mode, room), .machines = {}};

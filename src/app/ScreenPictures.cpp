@@ -275,14 +275,8 @@ namespace ace::app {
     // Drawn in the fly-by, before it shows, so that no picture of the race
     // has to wait for it.
     map->SetScale(frame.scale);
-    // A phone's buttons go away in the pause. The map stays where it stood
-    // beside them, unless the window has changed.
-    if (race->CurrentPhase() != RaceScreen::Phase::PAUSE ||
-        frame.scale != mapFrame.scale || frame.margin != mapFrame.margin) {
-      mapFrame = frame;
-    }
-    if (const auto shown = RaceMapOf(*race, game.Setup().mode, map->Map(), part,
-                                     mapFrame.room)) {
+    if (const auto shown =
+            RaceMapOf(*race, game.Setup().mode, map->Map(), part, frame.room)) {
       map->Add(scene.flats, *shown, frame);
     }
   }

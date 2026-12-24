@@ -27,8 +27,8 @@ namespace ace::app {
   render::Rectangle MapPlace(game::RaceMode mode, const Room& room = {});
 
   // The map as it shows part of the way (0 to 1) from the last tick but one
-  // to the last: at the bottom right while the race is driven or paused, in a
-  // replay above its label.
+  // to the last: at the bottom right while the race is driven, in a replay
+  // above its label. In a pause it goes with the rest of the race's display.
   std::optional<RaceMap> RaceMapOf(const game::RaceScreen& race,
                                    game::RaceMode mode, const CourseMap& map,
                                    float part, const Room& room = {});

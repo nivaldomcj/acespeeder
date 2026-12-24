@@ -78,8 +78,6 @@ namespace ace::app {
     std::optional<game::Course> loaded;
     // The loaded course's.
     std::optional<DrawnMap> map;
-    // The one the map was last placed in.
-    PictureFrame mapFrame;
     // Built from the loaded course, dressed so.
     std::optional<render::DrawnCourse> course;
     std::optional<game::CourseDressing> dressing;

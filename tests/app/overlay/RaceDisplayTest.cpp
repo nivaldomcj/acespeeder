@@ -103,17 +103,25 @@ namespace {
       }
     }
 
-    // As the app has it: the buttons go away in the pause, and the map stays
-    // where it stood beside them. A replay has none.
+    // As the app has it: the buttons go away in the pause. A replay has none.
     [[nodiscard]] PictureFrame FrameFor(const WindowShape& window,
                                         bool isWide) const {
-      return FrameWith(window, isWide, moment != Moment::PAUSE);
+      const auto width = static_cast<std::uint32_t>(window.width);
+      const auto height = static_cast<std::uint32_t>(window.height);
+      Touches touches(true);
+      touches.SetWindow(window, ace::app::PictureAspect(isWide, width, height));
+      touches.SetUse({
+          .isDriving = moment != Moment::PAUSE && moment != Moment::REPLAY,
+          .canPause = moment != Moment::FLY_BY,
+      });
+      return ace::app::FrameIn(isWide, width, height, window,
+                               touches.ShownButtons());
     }
 
     [[nodiscard]] std::optional<RaceMap> MapIn(const WindowShape& window,
                                                bool isWide) const {
       return RaceMapOf(race.Screen(), setup.mode, map, 1.0f,
-                       FrameWith(window, isWide, true).room);
+                       FrameFor(window, isWide).room);
     }
 
     [[nodiscard]] Overlay OverlayIn(const PictureFrame& frame,
@@ -164,20 +172,6 @@ namespace {
                       ? ControlSet{}
                       : lane.Next(race.Screen().PlayersCar().State()));
       }
-    }
-
-    [[nodiscard]] PictureFrame FrameWith(const WindowShape& window, bool isWide,
-                                         bool hasButtons) const {
-      const auto width = static_cast<std::uint32_t>(window.width);
-      const auto height = static_cast<std::uint32_t>(window.height);
-      Touches touches(true);
-      touches.SetWindow(window, ace::app::PictureAspect(isWide, width, height));
-      touches.SetUse({
-          .isDriving = hasButtons && moment != Moment::REPLAY,
-          .canPause = moment != Moment::FLY_BY,
-      });
-      return ace::app::FrameIn(isWide, width, height, window,
-                               touches.ShownButtons());
     }
 
     Moment moment;
