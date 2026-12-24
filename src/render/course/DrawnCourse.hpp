@@ -89,6 +89,10 @@ namespace ace::render {
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;
     const Texture* skyTexture = nullptr;
+    // The sky divided, if there is a picture for what is above.
+    std::optional<Mesh> skyAround;
+    std::optional<Mesh> skyAbove;
+    const Texture* aboveTexture = nullptr;
     Fog haze;
     const Texture* roadTexture = nullptr;
     std::vector<Piece> road;

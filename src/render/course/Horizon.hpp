@@ -12,7 +12,10 @@ namespace ace::render {
   // The color of the sky just over that.
   Color HorizonOf(const assets::Picture& sky);
 
-  // The sky with its lowest part going over into that color.
+  // The sky with its lowest part going over into that color. Straight above,
+  // the game's sky is closed with one of its picture's last rows; where those
+  // are black over brighter clouds, which looked like a hole, they go over
+  // into the clouds' color.
   assets::Picture HazySky(const assets::Picture& sky);
 
 }  // namespace ace::render

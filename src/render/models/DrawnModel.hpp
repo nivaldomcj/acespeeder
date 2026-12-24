@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -36,6 +37,9 @@ namespace ace::render {
     const Texture* Find(std::string_view name, Arrange arrange = nullptr,
                         Texture::Sizes sizes = Texture::Sizes::ALL);
 
+    // One that the enlarged folder has and the original doesn't, or none.
+    const Texture* FindAdded(std::string_view name);
+
     // The picture itself, read anew each time.
     [[nodiscard]] std::optional<assets::Picture> Read(
         std::string_view name) const;
@@ -47,6 +51,7 @@ namespace ace::render {
     std::map<std::tuple<std::string, Arrange, Texture::Sizes>,
              std::unique_ptr<Texture>>
         textures;
+    std::map<std::string, std::unique_ptr<Texture>, std::less<>> added;
   };
 
   // The colors a model is drawn in: its own, or greys as light as those.

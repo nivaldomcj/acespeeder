@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -84,6 +86,59 @@ TEST_CASE("the sky and the ground go along with the viewer") {
       CHECK(item.look.moveV < 0.03f);
       CHECK(item.look.scaleV + item.look.moveV == 1.0f);
     }
+  }
+}
+
+TEST_CASE("without a picture for what is above, the sky is drawn whole") {
+  using ace::render::TextureSet;
+  const TestGpu gpu;
+  const MadeData data(CourseModels(), {"sky1.bmp"});
+  const auto partsOf = [&](TextureSet set) {
+    ModelCache models(gpu.Get(), data.Path(), set);
+    const DrawnCourse course(gpu.Get(), PavedRing(), models);
+    return CountAt(course.MakeOpenGround({}, {}), SKY);
+  };
+  ace::assets::WriteFile(data.Path() / "models" / "sky1.x",
+                         ace::tests::SkyOfTwo());
+  CHECK(partsOf(TextureSet::ENLARGED) == 1);
+  std::filesystem::create_directories(data.Path() / "enlarged");
+  ace::assets::WriteFile(data.Path() / "enlarged" / "skytop1.bmp",
+                         ace::tests::PlainBitmap(8, 8, 20));
+  CHECK(partsOf(TextureSet::ENLARGED) == 2);
+  CHECK(partsOf(TextureSet::ORIGINAL) == 1);
+  // Nor is one divided that is a single triangle from the ground up.
+  ace::assets::WriteFile(data.Path() / "models" / "sky1.x",
+                         ace::tests::MADE_MODEL);
+  CHECK(partsOf(TextureSet::ENLARGED) == 1);
+}
+
+TEST_CASE("what is above has its picture as it is, and the rest its own") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels(), {"sky1.bmp"});
+  std::filesystem::create_directories(data.Path() / "enlarged");
+  ace::assets::WriteFile(data.Path() / "enlarged" / "skytop1.bmp",
+                         ace::tests::PlainBitmap(8, 8, 20));
+  ace::assets::WriteFile(data.Path() / "models" / "sky1.x",
+                         ace::tests::SkyOfTwo());
+  ModelCache models(gpu.Get(), data.Path(), ace::render::TextureSet::ENLARGED);
+  const DrawnCourse course(gpu.Get(), PavedRing(), models);
+  const Scene scene = course.MakeOpenGround({.x = 8100.0f, .y = 30.0f}, {});
+  std::vector<SceneItem> sky;
+  std::ranges::copy_if(
+      scene.items, std::back_inserter(sky),
+      [](const SceneItem& item) { return item.placement.scale == SKY; });
+  REQUIRE(sky.size() == 2);
+  const auto* const top = models.Textures().FindAdded("skytop1.bmp");
+  REQUIRE(top != nullptr);
+  CHECK(sky.at(0).texture != top);
+  CHECK(sky.at(0).texture != nullptr);
+  CHECK(sky.at(0).look.moveV > 0.01f);
+  CHECK(sky.at(1).texture == top);
+  CHECK(sky.at(1).look.moveV == 0.0f);
+  CHECK(sky.at(1).look.scaleV == 1.0f);
+  for (const SceneItem& item : sky) {
+    CHECK(item.placement.position == Vector3{.x = 8100.0f});
+    CHECK_FALSE(item.look.fog.has_value());
   }
 }
 

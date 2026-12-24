@@ -1,7 +1,9 @@
 #include "render/course/Horizon.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -35,6 +37,24 @@ namespace {
     return picture;
   }
 
+  // Red clouds up to the top, whose last rows fade into black, or else into
+  // another red. As many times as large as the game's.
+  Picture SkyThatEndsIn(int red, std::size_t times = 1, int clouds = 60) {
+    constexpr int FADE = 230;
+    constexpr int END = 250;
+    Picture picture{.width = WIDTH, .height = times * HEIGHT};
+    for (std::size_t y = 0; y < picture.height; ++y) {
+      const int row = static_cast<int>(y / times);
+      const int faded = std::clamp(row - FADE, 0, END - FADE);
+      const auto value = static_cast<std::uint8_t>(
+          clouds + (red - clouds) * faded / (END - FADE));
+      for (std::size_t x = 0; x < WIDTH; ++x) {
+        picture.pixels.insert(picture.pixels.end(), {value, 0, 0, 255});
+      }
+    }
+    return picture;
+  }
+
   int RedAt(const Picture& picture, std::size_t y) {
     return picture.pixels.at(y * picture.width * Picture::BYTES_PER_PIXEL);
   }
@@ -58,6 +78,33 @@ TEST_CASE("the sky goes over into the horizon's color, without a black edge") {
   // Higher up it is as it was.
   for (std::size_t y = 80; y < HEIGHT; ++y) {
     CHECK(RedAt(hazy, y) == RedAt(sky, y));
+  }
+}
+
+TEST_CASE("a sky that ends in black is closed with its clouds' color") {
+  const std::size_t times = GENERATE(1U, 4U);
+  const Picture sky = SkyThatEndsIn(0, times);
+  const Picture whole = HazySky(sky);
+  REQUIRE(whole.pixels.size() == sky.pixels.size());
+  // The sky's lid shows the row at 254: no black, and nowhere a step.
+  CHECK(std::abs(RedAt(whole, 254 * times) - 60) <= 1);
+  for (std::size_t y = 200 * times; y < whole.height; ++y) {
+    CAPTURE(y);
+    CHECK(RedAt(whole, y) >= 45);
+    CHECK(std::abs(RedAt(whole, y) - RedAt(whole, y - 1)) <= 3);
+  }
+  // Below that its clouds are as they were.
+  for (std::size_t y = 40 * times; y < 210 * times; ++y) {
+    CHECK(RedAt(whole, y) == RedAt(sky, y));
+  }
+}
+
+TEST_CASE("a sky that ends in a color, or is black up there, stays so") {
+  const Picture sky =
+      GENERATE(SkyThatEndsIn(250), SkyThatEndsIn(20), SkyThatEndsIn(0, 1, 0));
+  const Picture whole = HazySky(sky);
+  for (std::size_t y = 40; y < HEIGHT; ++y) {
+    CHECK(RedAt(whole, y) == RedAt(sky, y));
   }
 }
 

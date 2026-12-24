@@ -163,6 +163,7 @@ TEST_CASE("a replay's shots are the original's, for the same random numbers") {
   const std::vector<Replay> replays = ShippedReplays();
   int races = 0;
   int slips = 0;
+  int low = 0;
   std::array<int, ReplayCamera::SHOTS> seen{};
   for (; !file.IsAtEnd(); ++races) {
     const int index = file.Int();
@@ -194,6 +195,13 @@ TEST_CASE("a replay's shots are the original's, for the same random numbers") {
       // Where the original leaves the course's own points, we don't.
       if (isSlip) {
         ++slips;
+      } else if (theirs.position.y < ReplayCamera::LOWEST) {
+        // Nor do we go below the ground with it: only above that place.
+        ++low;
+        Pose above = theirs;
+        above.position.y = ReplayCamera::LOWEST;
+        above.orientation = camera.Place().orientation;
+        apart.Take(camera.Place(), above);
       } else {
         apart.Take(camera.Place(), theirs);
       }
@@ -208,6 +216,8 @@ TEST_CASE("a replay's shots are the original's, for the same random numbers") {
   CHECK(std::ranges::min(seen) > 1000);
   // Few enough to leave out.
   CHECK(slips < 2000);
+  CHECK(low > 0);
+  CHECK(low < 500);
 }
 
 TEST_CASE("the cameras of the endings are the original's") {

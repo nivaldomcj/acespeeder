@@ -1,7 +1,6 @@
 #include "render/models/ModelCache.hpp"
 
 #include "assets/files/Files.hpp"
-#include "assets/formats/Model.hpp"
 
 #include <utility>
 
@@ -22,12 +21,15 @@ namespace ace::render {
     if (found != models.end()) {
       return found->second;
     }
-    const assets::Model model = assets::ReadModel(
-        assets::ReadTextFile(data / "models" / fileName), fileName);
     return models
-        .emplace(key, DrawnModel(*gpu, model, LookOfModel(fileName), textures,
-                                 palette))
+        .emplace(key, DrawnModel(*gpu, Read(fileName), LookOfModel(fileName),
+                                 textures, palette))
         .first->second;
+  }
+
+  assets::Model ModelCache::Read(const std::string& fileName) const {
+    return assets::ReadModel(assets::ReadTextFile(data / "models" / fileName),
+                             fileName);
   }
 
   TextureCache& ModelCache::Textures() {

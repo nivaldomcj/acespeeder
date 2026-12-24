@@ -4,6 +4,7 @@ uv run --group enlarge scripts/enlarge/enlarge.py            all of it
                                                   send       the AI's part
                                                   check      is it true?
                                                   put        the textures
+                                                  skies      the clouds above
                                                   sheet      a picture
 
 It sends parts of the game's textures to OpenAI, with the player's own Codex,
@@ -18,6 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import codex
 import numpy as np
+import skies
 from check import check
 from pictures import ORIGINALS, RAW, TEXTURES, both, cut, raw
 from PIL import Image
@@ -71,7 +73,7 @@ def main():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    steps = ["all", "send", "check", "put", "sheet"]
+    steps = ["all", "send", "check", "put", "skies", "sheet"]
     parser.add_argument("step", nargs="?", default="all", choices=steps)
     parser.add_argument("tiles", nargs="*", help="only these (tiles.py)")
     parser.add_argument("--model", default="gpt-6-luna", help="Codex's")
@@ -91,7 +93,8 @@ def main():
 
     if not ORIGINALS.is_dir():
         sys.exit("enlarge: build the game first (docs/dev.md)")
-    if options.step in ("all", "send") and not shutil.which("codex"):
+    sends = options.step in ("all", "send", "skies")
+    if sends and not shutil.which("codex"):
         sys.exit("enlarge: install OpenAI's Codex CLI and sign in first")
     unknown = set(options.tiles) - {tile.name for tile in TILES}
     if unknown:
@@ -109,6 +112,9 @@ def main():
             print(*pool.map(check, (t for t in tiles if not t.same)), sep="\n")
     if options.step in ("all", "put"):
         put(tiles, options.strength)
+    # Last, for they are made from the skies' own enlarged textures.
+    if options.step in ("all", "skies"):
+        skies.close(options.model, options.most)
     if options.step == "sheet":
         sheet(tiles, options.out)
 

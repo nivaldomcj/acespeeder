@@ -34,6 +34,8 @@ namespace ace::game {
       SPIRAL,
     };
     static constexpr int SHOTS = 7;
+    // The ground is at 0.
+    static constexpr float LOWEST = 20.0f;
 
     explicit ReplayCamera(const Random& random);
 

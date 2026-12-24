@@ -47,6 +47,24 @@ Mesh {
 }
 )";
 
+  // The same twice: once from the ground up, and once more high above.
+  inline std::string SkyOfTwo() {
+    std::string sky(MADE_MODEL);
+    const auto put = [&sky](std::string_view old, std::string_view now) {
+      sky.replace(sky.find(old), old.size(), now);
+    };
+    put(" 3;\n 0.0;0.0;0.0;,\n 0.0;1.0;0.0;,\n 1.0;1.0;0.0;;\n 1;\n 3;0,1,2;;",
+        " 6;\n 0.0;0.0;0.0;,\n 0.0;1.0;0.0;,\n 1.0;1.0;0.0;,\n"
+        " 0.0;0.6;0.5;,\n 0.0;0.9;0.0;,\n 0.5;0.9;0.0;;\n 2;\n"
+        " 3;0,1,2;,\n 3;3,4,5;;");
+    put("  1;\n  3;0,0,0;;", "  2;\n  3;0,0,0;,\n  3;0,0,0;;");
+    put("  3;\n  0.0;0.0;,\n  0.0;1.0;,\n  1.0;1.0;;",
+        "  6;\n  0.0;0.0;,\n  0.0;1.0;,\n  1.0;1.0;,\n"
+        "  0.0;0.0;,\n  0.0;1.0;,\n  1.0;1.0;;");
+    put("  1;\n  1;\n  0;;", "  1;\n  2;\n  0,0;;");
+    return sky;
+  }
+
   // A data folder with a made-up triangle for every model asked for, a small
   // picture for every one of these, and texts of our own.
   class MadeData {

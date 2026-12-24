@@ -6,6 +6,7 @@
 #include "render/course/RoadSheet.hpp"
 #include "render/course/Scenery.hpp"
 #include "render/course/Searchlights.hpp"
+#include "render/course/SkyTop.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -127,6 +128,14 @@ namespace ace::render {
     ground = &models.Get(std::format("ground{}.x", set));
     const std::string skyName = std::format("sky{}.bmp", set);
     skyTexture = models.Textures().Find(skyName, HazySky);
+    aboveTexture =
+        models.Textures().FindAdded(std::format("skytop{}.bmp", set));
+    if (aboveTexture != nullptr) {
+      const DividedSky divided =
+          DivideSky(models.Read(std::format("sky{}.x", set)));
+      skyAround = MeshOf(gpu, divided.around);
+      skyAbove = MeshOf(gpu, divided.above);
+    }
     const auto picture = models.Textures().Read(skyName);
     haze = RaceHaze(detail.sky && picture ? HorizonOf(*picture) : NO_SKY);
     roadTexture =
@@ -259,15 +268,31 @@ namespace ace::render {
     if (!detail.sky) {
       return;
     }
-    sky->AddTo(scene.items, SkyAround(viewer));
+    // The sky's foot lies on the texture's edge, at 0, where the opposite
+    // edge, the top of the sky, would show as a line.
+    constexpr float INSIDE = 4.0f / 256.0f;
+    const Look inside{.scaleV = 1.0f - INSIDE, .moveV = INSIDE};
+    const Placement placement = SkyAround(viewer);
+    if (skyAround && skyAbove) {
+      scene.items.push_back({
+          .mesh = &*skyAround,
+          .texture = skyTexture,
+          .placement = placement,
+          .look = inside,
+      });
+      scene.items.push_back({
+          .mesh = &*skyAbove,
+          .texture = aboveTexture,
+          .placement = placement,
+      });
+      return;
+    }
+    sky->AddTo(scene.items, placement);
     for (std::size_t i = skyFirst; i < scene.items.size(); ++i) {
       SceneItem& item = scene.items.at(i);
       item.texture = skyTexture;
-      // The sky's foot lies on the texture's edge, at 0, where the opposite
-      // edge, the top of the sky, would show as a line.
-      constexpr float INSIDE = 4.0f / 256.0f;
-      item.look.scaleV = 1.0f - INSIDE;
-      item.look.moveV = INSIDE;
+      item.look.scaleV = inside.scaleV;
+      item.look.moveV = inside.moveV;
     }
   }
 

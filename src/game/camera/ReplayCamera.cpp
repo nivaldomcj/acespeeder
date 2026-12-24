@@ -71,6 +71,9 @@ namespace ace::game {
     // Quick at first, then slower and slower.
     const float left = 1.0f - (now - begin) / (end - begin);
     place.position = PointAt(course, car, 1.0f - left * left);
+    // The original goes below the ground where the road leans, and shows
+    // nothing where the ground and the sky end; we don't.
+    place.position.y = std::max(place.position.y, LOWEST);
     place.orientation = Swaying(math::Facing(place.position, car.pose.position),
                                 ticks, {.rollPace = 0.2, .yawPace = 0.3});
     ++ticks;

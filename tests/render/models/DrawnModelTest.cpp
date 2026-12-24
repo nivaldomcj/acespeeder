@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -251,6 +252,25 @@ TEST_CASE("an enlarged texture takes the place of the original's") {
             "road.bmp") == original);
 }
 
+TEST_CASE("a picture that the original has none of can be added") {
+  const TestGpu gpu;
+  const TemporaryFolder folder("textures");
+  const TemporaryFolder enlarged("enlarged");
+  ace::assets::WriteFile(folder.Path() / "sky.bmp", PlainBitmap(8, 4, 10));
+  ace::assets::WriteFile(enlarged.Path() / "Top.BMP", PlainBitmap(8, 8, 20));
+  ace::assets::WriteFile(enlarged.Path() / "bad.bmp",
+                         std::vector<std::uint8_t>{'B', 'M'});
+  TextureCache textures(gpu.Get(), folder.Path(), enlarged.Path());
+  const auto* const top = textures.FindAdded("top.bmp");
+  CHECK(top != nullptr);
+  CHECK(textures.FindAdded("top.bmp") == top);
+  // Not the original's, nor one that is no picture or isn't there.
+  CHECK(textures.FindAdded("sky.bmp") == nullptr);
+  CHECK(textures.FindAdded("bad.bmp") == nullptr);
+  CHECK(textures.FindAdded("none.bmp") == nullptr);
+  CHECK(TextureCache(gpu.Get(), folder.Path()).FindAdded("top.bmp") == nullptr);
+}
+
 namespace {
 
   // A folder that only those who read through assets/files find, as an
@@ -317,11 +337,61 @@ TEST_CASE("the enlarged textures are found inside an app too") {
   ace::assets::WriteFile(data / "textures" / "sky.bmp", PlainBitmap(8, 4, 10));
   ace::assets::WriteFile(data / "enlarged" / "sky.bmp",
                          PlainBitmap(32, 16, 20));
+  ace::assets::WriteFile(data / "enlarged" / "top.bmp", PlainBitmap(8, 8, 20));
   const MountedAt mounted(place, folder.Path());
-  const TextureCache textures(gpu.Get(), place / "textures",
-                              place / "enlarged");
+  TextureCache textures(gpu.Get(), place / "textures", place / "enlarged");
   CHECK(textures.Read("sky.bmp").value_or(Picture{}).width == 32);
+  CHECK(textures.FindAdded("top.bmp") != nullptr);
   // And without that folder all are the original's.
   const TextureCache without(gpu.Get(), place / "textures", place / "nothing");
   CHECK(without.Read("sky.bmp").value_or(Picture{}).width == 8);
+}
+
+TEST_CASE("an added picture comes out even far away, as the others do") {
+  const TestGpu gpu;
+  const TemporaryFolder folder("textures");
+  const TemporaryFolder enlarged("enlarged");
+  constexpr std::uint32_t SIDE = 64;
+  constexpr std::size_t HEADER = 54;
+  // White and black lines, each a pixel wide.
+  std::vector<std::uint8_t> lines = PlainBitmap(SIDE, SIDE, 255);
+  for (std::size_t at = HEADER; at < lines.size(); at += 6) {
+    std::fill_n(lines.begin() + static_cast<std::ptrdiff_t>(at), 3, 0);
+  }
+  ace::assets::WriteFile(enlarged.Path() / "top.bmp", lines);
+  TextureCache textures(gpu.Get(), folder.Path(), enlarged.Path());
+  // A square that fills the picture with some three of them to a pixel.
+  using ace::render::Vertex;
+  const auto corner = [](float x, float y) {
+    return Vertex{
+        .position = {.x = 200.0f * x, .y = 200.0f * y, .z = 100.0f},
+        .normal = {.z = -1.0f},
+        .u = 2.9f * x,
+        .v = 2.9f * y,
+    };
+  };
+  const ace::render::Mesh mesh(gpu.Get(), std::array{
+                                              corner(-1, -1),
+                                              corner(-1, 1),
+                                              corner(1, 1),
+                                              corner(-1, -1),
+                                              corner(1, 1),
+                                              corner(1, -1),
+                                          });
+  Scene scene;
+  scene.items.push_back({
+      .mesh = &mesh,
+      .texture = textures.FindAdded("top.bmp"),
+  });
+  PictureRenderer renderer(gpu.Get());
+  const Picture picture = renderer.Draw(scene, SIDE, SIDE);
+  int least = 255;
+  int most = 0;
+  for (std::size_t i = 0; i < picture.pixels.size();
+       i += Picture::BYTES_PER_PIXEL) {
+    least = std::min<int>(least, picture.pixels.at(i));
+    most = std::max<int>(most, picture.pixels.at(i));
+  }
+  CHECK(least > 90);
+  CHECK(most < 165);
 }

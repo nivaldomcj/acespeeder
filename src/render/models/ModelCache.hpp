@@ -1,5 +1,6 @@
 #pragma once
 
+#include "assets/formats/Model.hpp"
 #include "render/models/DrawnModel.hpp"
 
 #include <cstdint>
@@ -28,6 +29,9 @@ namespace ace::render {
     // The model in this file. Throws DataError when there is none.
     const DrawnModel& Get(const std::string& fileName,
                           Palette palette = Palette::OWN);
+
+    // The model itself, read anew each time.
+    [[nodiscard]] assets::Model Read(const std::string& fileName) const;
 
     TextureCache& Textures();
 
