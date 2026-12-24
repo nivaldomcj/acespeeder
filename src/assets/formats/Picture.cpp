@@ -69,6 +69,26 @@ namespace ace::assets {
     return picture;
   }
 
+  Picture InGreys(const Picture& picture) {
+    // GreyOf's shares, in whole numbers.
+    constexpr int RED = 299;
+    constexpr int GREEN = 587;
+    constexpr int BLUE = 114;
+    constexpr int ALL = 1000;
+    Picture greys = picture;
+    for (std::size_t at = 0; at < greys.pixels.size();
+         at += Picture::BYTES_PER_PIXEL) {
+      const int light =
+          (RED * greys.pixels.at(at) + GREEN * greys.pixels.at(at + 1) +
+           BLUE * greys.pixels.at(at + 2) + ALL / 2) /
+          ALL;
+      for (std::size_t part = 0; part < 3; ++part) {
+        greys.pixels.at(at + part) = static_cast<std::uint8_t>(light);
+      }
+    }
+    return greys;
+  }
+
   namespace {
 
     // A pixel of the larger picture, and how much of it a pixel of the

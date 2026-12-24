@@ -629,6 +629,30 @@ TEST_CASE("every page of the menu says what it is for") {
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {1}));
 }
 
+TEST_CASE("a machine that isn't open says which stage opens it") {
+  SaveData save;
+  save.bestRanks.at(1) = ace::game::Rank::F;
+  Menu menu(save);
+  menu.Press(Control::BUTTON);
+  menu.Press(Control::BUTTON);
+  const auto turnTo = [&menu](int machine) {
+    while (menu.Screen().Setup().machine != machine) {
+      menu.Press(Control::RIGHT);
+    }
+    return menu.Now();
+  };
+  CHECK(turnTo(3).lines.size() == 5);
+  Overlay now = turnTo(4);
+  CHECK(now.lines.size() == 6);
+  CHECK(Has(now, Text::MACHINE_5));
+  CHECK(Has(now, Text::MENU_STAGE_NEEDED, {1}));
+  // Stage 2 has a rank.
+  CHECK(turnTo(5).lines.size() == 5);
+  now = turnTo(7);
+  CHECK(now.lines.size() == 6);
+  CHECK(Has(now, Text::MENU_STAGE_NEEDED, {4}));
+}
+
 TEST_CASE("a course without a replay says so, only in Replay") {
   Menu menu;
   menu.Press(Control::BUTTON);

@@ -12,6 +12,7 @@
 
 using ace::game::Doors;
 using ace::game::PropKind;
+using ace::render::AddClosedProp;
 using ace::render::AddDoors;
 using ace::render::AddProp;
 using ace::render::Fog;
@@ -77,6 +78,37 @@ TEST_CASE("the remix's stages have the first boards again, in blue") {
   for (const std::size_t remix : {1U, 3U}) {
     CHECK(items.at(remix).look.tint.red == Approx(0.3f));
     CHECK(items.at(remix).look.tint.blue == 1.0f);
+  }
+}
+
+TEST_CASE("a machine or a stage that isn't open is dark grey") {
+  const TestGpu gpu;
+  const MadeData data({"board2.x", "machine6.x"});
+  ModelCache models(gpu.Get(), data.Path());
+  for (const PropKind kind : {PropKind::STAGE_BOARD, PropKind::MACHINE}) {
+    const ace::game::Prop prop{
+        .kind = kind,
+        .number = kind == PropKind::MACHINE ? 5 : 1,
+        .pose = {.position = {.x = 4.0f}},
+    };
+    std::vector<SceneItem> items;
+    AddProp(items, models, prop);
+    AddClosedProp(items, models, prop);
+    REQUIRE(items.size() == 2);
+    const SceneItem& open = items.front();
+    const SceneItem& closed = items.back();
+    // The same thing in the same place, from the model in greys.
+    CHECK(closed.placement.position == open.placement.position);
+    CHECK(closed.placement.scale == open.placement.scale);
+    CHECK(closed.mesh != open.mesh);
+    const auto isGrey = [](const ace::render::Color& color) {
+      return color.red == color.green && color.green == color.blue;
+    };
+    CHECK(isGrey(closed.look.tint));
+    CHECK(closed.look.tint.red < 0.5f);
+    CHECK(isGrey(closed.look.gloss.emissive));
+    CHECK(isGrey(closed.look.gloss.specular));
+    CHECK(closed.look.gloss.emissive.red < 0.2f);
   }
 }
 

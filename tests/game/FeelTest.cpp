@@ -424,7 +424,11 @@ namespace {
     menu.GoOn();
     Ticks("ticks from one machine to the next", 10,
           menu.Turn([&] { return menu.screen.Setup().machine; }));
-    menu.Wait(20);
+    // Back to one that is open in a new save.
+    while (menu.screen.Setup().machine != 0) {
+      menu.Tick({Control::RIGHT});
+      menu.Wait(20);
+    }
     menu.GoOn();
     Ticks("ticks from the last choice to the race", 61,
           menu.Until(MenuScreen::Event::RACE, {Control::BUTTON}));

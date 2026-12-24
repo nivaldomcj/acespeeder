@@ -347,6 +347,12 @@ namespace ace::app {
         break;
       case Page::MACHINES:
         AddMachinePage(overlay, setup.machine, texts);
+        if (isStuck) {
+          // Never a machine that is open from the start.
+          const int stage = game::StageOpening(setup.machine).value_or(0);
+          overlay.lines.push_back(
+              Hindrance(StageText(texts, Text::MENU_STAGE_NEEDED, stage)));
+        }
         break;
       case Page::STAGES: {
         const int stage = setup.course.stage;

@@ -100,6 +100,33 @@ TEST_CASE("black pixels, and only those, can be left out") {
                                                     9, 9, 255, 0, 0, 0, 0});
 }
 
+TEST_CASE("a picture in greys keeps how light its colors look") {
+  // Red, green, a blue that is nearly clear, black and white.
+  const Picture picture{
+      .width = 5,
+      .height = 1,
+      .pixels =
+          {
+              255, 0,   0,   255,  //
+              0,   255, 0,   255,  //
+              0,   0,   255, 9,    //
+              0,   0,   0,   255,  //
+              255, 255, 255, 255,  //
+          },
+  };
+  const Picture greys = ace::assets::InGreys(picture);
+  CHECK(greys.width == 5);
+  CHECK(greys.height == 1);
+  const std::vector<std::uint8_t> expected{
+      76,  76,  76,  255,  //
+      150, 150, 150, 255,  //
+      29,  29,  29,  9,    //
+      0,   0,   0,   255,  //
+      255, 255, 255, 255,  //
+  };
+  CHECK(greys.pixels == expected);
+}
+
 namespace {
 
   // The red parts of a picture whose pixels have the same in all four.

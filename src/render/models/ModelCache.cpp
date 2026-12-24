@@ -12,16 +12,18 @@ namespace ace::render {
         data(std::move(data)),
         textures(gpu, this->data / "textures") {}
 
-  const DrawnModel& ModelCache::Get(const std::string& fileName) {
-    const auto found = models.find(fileName);
+  const DrawnModel& ModelCache::Get(const std::string& fileName,
+                                    Palette palette) {
+    const std::pair key(fileName, palette);
+    const auto found = models.find(key);
     if (found != models.end()) {
       return found->second;
     }
     const assets::Model model = assets::ReadModel(
         assets::ReadTextFile(data / "models" / fileName), fileName);
     return models
-        .emplace(fileName,
-                 DrawnModel(*gpu, model, LookOfModel(fileName), textures))
+        .emplace(key, DrawnModel(*gpu, model, LookOfModel(fileName), textures,
+                                 palette))
         .first->second;
   }
 

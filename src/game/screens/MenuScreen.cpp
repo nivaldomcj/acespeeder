@@ -518,10 +518,15 @@ namespace ace::game {
     if (mode == Choice::RACING) {
       start.course.course = 0;
     }
-    // Racing and Practice can't start on a stage that has closed since, as
-    // when the save was deleted and the settings were not.
-    if (mode != Choice::REPLAY && !save.IsOpen(start.course.stage)) {
-      start.course.stage = 0;
+    // Racing and Practice can't start on a machine or a stage that isn't
+    // open, as when the save was deleted and the settings were not.
+    if (mode != Choice::REPLAY) {
+      if (!save.HasMachine(start.machine)) {
+        start.machine = 0;
+      }
+      if (!save.IsOpen(start.course.stage)) {
+        start.course.stage = 0;
+      }
     }
     return start;
   }
@@ -567,9 +572,12 @@ namespace ace::game {
       case Page::MODES:
         return PageOf(choice);
       case Page::MACHINES:
+        if (IsClosed(PropKind::MACHINE, ChosenOn(Page::MACHINES), save)) {
+          return std::nullopt;
+        }
         return Page::STAGES;
       case Page::STAGES:
-        if (choice != Choice::REPLAY && !save.IsOpen(course.stage)) {
+        if (IsClosed(PropKind::STAGE_BOARD, course.stage, save)) {
           return std::nullopt;
         }
         return choice == Choice::RACING ? Page::TO_RACE : Page::COURSES;
@@ -619,6 +627,16 @@ namespace ace::game {
                            const SaveData& save) const {
     const Page page = CurrentPage();
     return !HasCarousel(page) || PageAfter(page, replays, save).has_value();
+  }
+
+  bool MenuScreen::IsClosed(PropKind kind, int number,
+                            const SaveData& save) const {
+    // Replay takes any machine and stage.
+    if (Chosen() == Choice::REPLAY) {
+      return false;
+    }
+    return (kind == PropKind::MACHINE && !save.HasMachine(number)) ||
+           (kind == PropKind::STAGE_BOARD && !save.IsOpen(number));
   }
 
   MenuScreen::Choice MenuScreen::Chosen() const {

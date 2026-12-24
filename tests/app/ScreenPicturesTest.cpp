@@ -116,6 +116,57 @@ namespace {
 
 }  // namespace
 
+TEST_CASE("the menu shows what isn't open in grey") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  ace::game::SaveData save;
+  save.bestRanks.at(0) = ace::game::Rank::F;
+  Game game(1, {}, save);
+  const auto menu = [&game]() -> const MenuScreen& {
+    return std::get<MenuScreen>(game.CurrentScreen());
+  };
+  while (!std::holds_alternative<MenuScreen>(game.CurrentScreen())) {
+    game.Advance({});
+  }
+  // The numbers of those of a kind that are in dark grey.
+  const auto greys = [&](ace::game::PropKind kind) {
+    constexpr float DARK = 0.5f;
+    const Scene scene = pictures.Draw(game, 1.0f);
+    std::set<int> numbers;
+    for (const ace::game::Prop& prop : menu().Models().Now()) {
+      if (prop.kind != kind) {
+        continue;
+      }
+      const auto item = std::ranges::find_if(
+          scene.items, [&prop](const ace::render::SceneItem& shown) {
+            return shown.placement.position == prop.pose.position;
+          });
+      REQUIRE(item != scene.items.end());
+      const ace::render::Color& tint = item->look.tint;
+      if (tint.red == tint.green && tint.green == tint.blue &&
+          tint.red < DARK) {
+        numbers.insert(prop.number);
+      }
+    }
+    return numbers;
+  };
+  const auto press = [&game] {
+    Run(game, 1, {Control::BUTTON});
+    Run(game, 60);
+  };
+  Run(game, 60);
+  press();
+  CHECK(greys(ace::game::PropKind::MODE_BOX).empty());
+  press();
+  REQUIRE(menu().CurrentPage() == MenuScreen::Page::MACHINES);
+  CHECK(greys(ace::game::PropKind::MACHINE) == std::set{5, 6, 7});
+  press();
+  REQUIRE(menu().CurrentPage() == MenuScreen::Page::STAGES);
+  CHECK(greys(ace::game::PropKind::STAGE_BOARD) == std::set{2, 3, 4, 5});
+}
+
 TEST_CASE("a race shows its course and its machine, from its camera") {
   const TestGpu gpu;
   const MadeData data = AllModels();

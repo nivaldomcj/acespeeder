@@ -18,6 +18,11 @@ namespace ace::render {
                const game::Prop& prop,
                const std::optional<Fog>& fog = std::nullopt);
 
+  // Adds one that the player can't pick yet: in dark greys, whatever its own
+  // colors are. The original shows them like the others.
+  void AddClosedProp(std::vector<SceneItem>& items, ModelCache& models,
+                     const game::Prop& prop);
+
   // Adds both halves of the doors, if they are shown, in front of the camera
   // and part of the way (0 to 1) to the last tick. In a picture wider than
   // the original's more of the same stands on both sides. Original: 0x40db90.

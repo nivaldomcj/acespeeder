@@ -11,4 +11,11 @@ namespace ace::assets {
     bool operator==(const Color&) const = default;
   };
 
+  // The grey that looks as light as a color.
+  constexpr Color GreyOf(const Color& color) {
+    const float light =
+        0.299f * color.red + 0.587f * color.green + 0.114f * color.blue;
+    return {.red = light, .green = light, .blue = light};
+  }
+
 }  // namespace ace::assets

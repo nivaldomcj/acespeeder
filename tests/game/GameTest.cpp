@@ -80,18 +80,22 @@ namespace {
     }
 
     // Waits for the menu and goes through it, as far as it lets one.
-    void Choose(Choice mode, int course = 0) {
+    void Choose(Choice mode, int course = 0, int machine = 0) {
       WaitFor<MenuScreen>();
-      const Script script =
-          ThroughMenu({.mode = mode, .course = CourseNumber::At(course)},
-                      game.Picked(), game.Saved(), stages);
+      const Script script = ThroughMenu(
+          {
+              .mode = mode,
+              .machine = machine,
+              .course = CourseNumber::At(course),
+          },
+          game.Picked(), game.Saved(), stages);
       for (const ControlSet& held : script.Ticks()) {
         Tick(held);
       }
     }
 
-    void StartRace(Choice mode, int course = 0) {
-      Choose(mode, course);
+    void StartRace(Choice mode, int course = 0, int machine = 0) {
+      Choose(mode, course, machine);
       WaitFor<RaceScreen>();
     }
 
@@ -380,6 +384,18 @@ TEST_CASE("a stage of the remix has four courses, then the closing") {
   // No other stage's rank.
   CHECK(player.Played().Saved().bestRanks.at(1) == Rank::F);
   CHECK(player.Played().Saved().bestRanks.at(8) == Rank::F);
+}
+
+TEST_CASE("a finished stage opens its machine") {
+  constexpr int FIFTH = 4;
+  Player early;
+  early.Choose(Choice::PRACTICE, 0, FIFTH);
+  CHECK(std::get<MenuScreen>(early.Played().CurrentScreen()).CurrentPage() ==
+        MenuScreen::Page::MACHINES);
+  Player player;
+  player.FinishStage(0);
+  player.StartRace(Choice::PRACTICE, 0, FIFTH);
+  CHECK(player.Race().MachineOf(0) == FIFTH);
 }
 
 TEST_CASE("a last pick on the remix waits while the remix isn't there") {

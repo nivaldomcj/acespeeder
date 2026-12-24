@@ -1,7 +1,10 @@
 #include "PlayerCourses.hpp"
+#include "game/course/RaceSetup.hpp"
 #include "game/player/SaveData.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
@@ -11,6 +14,7 @@
 
 using ace::game::CourseNumber;
 using ace::game::COURSES_PER_STAGE;
+using ace::game::MACHINES;
 using ace::game::NO_TIME;
 using ace::game::ParOf;
 using ace::game::Rank;
@@ -148,6 +152,25 @@ TEST_CASE("a new save has no times and no ranks, and only stage 1 open") {
   CHECK(save.IsOpen(0));
   for (int stage = 1; stage < ace::game::ALL_STAGES; ++stage) {
     CHECK(!save.IsOpen(stage));
+  }
+}
+
+TEST_CASE("a new save has the first four machines") {
+  const SaveData save;
+  for (int machine = 0; machine < MACHINES; ++machine) {
+    CHECK(save.HasMachine(machine) == (machine < 4));
+  }
+}
+
+TEST_CASE("each of the first four stages opens a machine with its rank") {
+  const int stage =
+      GENERATE(Catch::Generators::range(0, ace::game::ALL_STAGES));
+  // Alone, whatever the stages before it have.
+  SaveData save;
+  save.Keep(stage, Rank::F);
+  for (int machine = 0; machine < MACHINES; ++machine) {
+    CAPTURE(stage, machine);
+    CHECK(save.HasMachine(machine) == (machine < 4 || machine == 4 + stage));
   }
 }
 

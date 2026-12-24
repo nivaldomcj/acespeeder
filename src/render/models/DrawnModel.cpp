@@ -14,8 +14,11 @@ namespace ace::render {
     // that a model names. For the game's own textures it is the top one, as
     // for us.
     std::vector<Vertex> CornersOf(const assets::Model& model,
-                                  std::size_t material, const ModelLook& look) {
+                                  std::size_t material, const ModelLook& look,
+                                  Palette palette) {
       const bool ownTexture = !look.texture.empty();
+      const Color& own = model.materials.at(material).color;
+      const Color color = palette == Palette::GREYS ? GreyOf(own) : own;
       std::vector<Vertex> corners;
       for (const assets::ModelTriangle& triangle : model.triangles) {
         if (triangle.material != material) {
@@ -27,7 +30,7 @@ namespace ace::render {
               .normal = corner.normal,
               .u = corner.u,
               .v = ownTexture ? corner.v : 1.0f - corner.v,
-              .color = model.materials.at(material).color,
+              .color = color,
           });
           if (look.swapsTexture) {
             std::swap(added.u, added.v);
@@ -68,12 +71,16 @@ namespace ace::render {
   }
 
   DrawnModel::DrawnModel(const Gpu& gpu, const assets::Model& model,
-                         const ModelLook& modelLook, TextureCache& textures) {
+                         const ModelLook& modelLook, TextureCache& textures,
+                         Palette palette) {
+    const TextureCache::Arrange arrange =
+        palette == Palette::GREYS ? assets::InGreys : nullptr;
     math::Vector3 low = model.triangles.front().corners.front().position;
     math::Vector3 high = low;
     for (std::size_t i = 0; i < model.materials.size(); ++i) {
       const assets::ModelMaterial& material = model.materials.at(i);
-      const std::vector<Vertex> corners = CornersOf(model, i, modelLook);
+      const std::vector<Vertex> corners =
+          CornersOf(model, i, modelLook, palette);
       if (corners.empty()) {
         continue;
       }
@@ -81,7 +88,8 @@ namespace ace::render {
           modelLook.texture.empty() ? material.texture : modelLook.texture;
       parts.push_back({
           .mesh = Mesh(gpu, corners),
-          .texture = texture.empty() ? nullptr : textures.Find(texture),
+          .texture =
+              texture.empty() ? nullptr : textures.Find(texture, arrange),
           .look = LookOfPart(modelLook, material),
       });
       const Box& bounds = parts.back().mesh.Bounds();

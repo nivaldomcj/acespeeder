@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <utility>
 
 namespace ace::render {
 
@@ -16,7 +17,8 @@ namespace ace::render {
     ModelCache(const Gpu& gpu, std::filesystem::path data);
 
     // The model in this file. Throws DataError when there is none.
-    const DrawnModel& Get(const std::string& fileName);
+    const DrawnModel& Get(const std::string& fileName,
+                          Palette palette = Palette::OWN);
 
     TextureCache& Textures();
 
@@ -24,7 +26,7 @@ namespace ace::render {
     const Gpu* gpu;
     std::filesystem::path data;
     TextureCache textures;
-    std::map<std::string, DrawnModel> models;
+    std::map<std::pair<std::string, Palette>, DrawnModel> models;
   };
 
 }  // namespace ace::render

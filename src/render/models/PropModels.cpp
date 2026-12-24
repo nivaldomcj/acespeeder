@@ -138,24 +138,47 @@ namespace ace::render {
       }
     }
 
+    // What isn't open: dark, with just enough light on it to show its shape.
+    // The machines' own pictures are darker than the boards.
+    constexpr Color CLOSED_BOARD{.red = 0.3f, .green = 0.3f, .blue = 0.3f};
+    constexpr Color CLOSED_MACHINE{.red = 0.45f, .green = 0.45f, .blue = 0.45f};
+    constexpr Gloss CLOSED_GLOSS{
+        .power = 2.0f,
+        .specular = {.red = 0.25f, .green = 0.25f, .blue = 0.25f},
+        .emissive = {.red = 0.1f, .green = 0.1f, .blue = 0.1f},
+    };
+
+    void Add(std::vector<SceneItem>& items, const DrawnModel& model,
+             const Prop& prop, const Shown& shown,
+             const std::optional<Fog>& fog = std::nullopt) {
+      const auto first = static_cast<std::ptrdiff_t>(items.size());
+      model.AddTo(items,
+                  {
+                      .position = prop.pose.position,
+                      .orientation = prop.pose.orientation,
+                      .scale = shown.scale,
+                  },
+                  fog);
+      std::for_each(items.begin() + first, items.end(), [&](SceneItem& item) {
+        item.look.tint = shown.tint.value_or(item.look.tint);
+        item.look.gloss = shown.gloss.value_or(item.look.gloss);
+      });
+    }
+
   }  // namespace
 
   void AddProp(std::vector<SceneItem>& items, ModelCache& models,
                const Prop& prop, const std::optional<Fog>& fog) {
     const Shown shown = ShownAs(prop);
-    const auto first = static_cast<std::ptrdiff_t>(items.size());
-    models.Get(shown.file)
-        .AddTo(items,
-               {
-                   .position = prop.pose.position,
-                   .orientation = prop.pose.orientation,
-                   .scale = shown.scale,
-               },
-               fog);
-    std::for_each(items.begin() + first, items.end(), [&](SceneItem& item) {
-      item.look.tint = shown.tint.value_or(item.look.tint);
-      item.look.gloss = shown.gloss.value_or(item.look.gloss);
-    });
+    Add(items, models.Get(shown.file), prop, shown, fog);
+  }
+
+  void AddClosedProp(std::vector<SceneItem>& items, ModelCache& models,
+                     const Prop& prop) {
+    Shown shown = ShownAs(prop);
+    shown.tint = prop.kind == PropKind::MACHINE ? CLOSED_MACHINE : CLOSED_BOARD;
+    shown.gloss = CLOSED_GLOSS;
+    Add(items, models.Get(shown.file, Palette::GREYS), prop, shown);
   }
 
   void AddDoors(std::vector<SceneItem>& items, ModelCache& models,

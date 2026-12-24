@@ -228,7 +228,9 @@ TEST_CASE("another mode starts on the last pick's machine, stage and course") {
   };
   CourseSet replays;
   replays.set(CourseNumber{.stage = 2, .course = 5}.Index());
-  OpenMenu open(replays, {}, picked);
+  SaveData save;
+  save.bestRanks.fill(Rank::F);
+  OpenMenu open(replays, save, picked);
   open.OpenMode(Choice::PRACTICE);
   CHECK(open.Menu().Setup().machine == 6);
   open.Press(Control::RIGHT);
@@ -309,6 +311,71 @@ TEST_CASE("Racing and Practice take a stage once the one before has a rank") {
   CHECK(open.CanGoOn());
   open.Press(Control::BUTTON);
   CHECK(open.CurrentPage() != Page::STAGES);
+}
+
+TEST_CASE("Racing and Practice take a machine once its stage has a rank") {
+  const Choice mode = GENERATE(Choice::RACING, Choice::PRACTICE);
+  SaveData save;
+  save.bestRanks.at(0) = Rank::F;
+  OpenMenu open({}, save);
+  open.OpenMode(mode);
+  for (int i = 0; i < 5; ++i) {
+    CHECK(open.CanGoOn());
+    open.Press(Control::RIGHT);
+  }
+  REQUIRE(open.Menu().Setup().machine == 5);
+  CHECK(!open.CanGoOn());
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::MACHINES);
+  open.Press(Control::LEFT);
+  open.Press(Control::BUTTON);
+  CHECK(open.CurrentPage() == Page::STAGES);
+  CHECK(open.Menu().Setup().machine == 4);
+}
+
+TEST_CASE("the menu knows which of its models stand for what isn't open") {
+  SaveData save;
+  save.bestRanks.at(0) = Rank::F;
+  const auto closed = [&save](Choice mode, PropKind kind, int count) {
+    OpenMenu open({}, save);
+    open.OpenMode(mode);
+    std::vector<int> numbers;
+    for (int number = 0; number < count; ++number) {
+      if (open.Menu().IsClosed(kind, number, save)) {
+        numbers.push_back(number);
+      }
+    }
+    return numbers;
+  };
+  for (const Choice mode : {Choice::RACING, Choice::PRACTICE}) {
+    CHECK(closed(mode, PropKind::MACHINE, 8) == std::vector{5, 6, 7});
+    CHECK(closed(mode, PropKind::STAGE_BOARD, STAGES) ==
+          std::vector{2, 3, 4, 5});
+  }
+  // Replay takes every stage.
+  CHECK(closed(Choice::REPLAY, PropKind::STAGE_BOARD, STAGES).empty());
+  // Nothing else is ever closed.
+  CHECK(
+      closed(Choice::RACING, PropKind::MODE_BOX, MenuScreen::CHOICES).empty());
+  CHECK(closed(Choice::RACING, PropKind::COURSE_BOARD, 6).empty());
+}
+
+TEST_CASE("a picked machine that isn't open gives the first") {
+  // As when the save was deleted, but not the settings.
+  const RaceSetup picked{.mode = RaceMode::PRACTICE, .machine = 6};
+  const Choice mode = GENERATE(Choice::RACING, Choice::PRACTICE);
+  OpenMenu open({}, {}, picked);
+  open.OpenMode(mode);
+  CHECK(open.Menu().Setup().machine == 0);
+  CHECK(open.CanGoOn());
+  // Replay has no page for the machine, and takes any.
+  OpenMenu replay(CourseSet{}.set(), {}, picked);
+  replay.OpenMode(Choice::REPLAY);
+  replay.Press(Control::BUTTON);
+  replay.Press(Control::BUTTON);
+  CHECK(replay.Ending() == Event::RACE);
+  // It stays the last pick.
+  CHECK(replay.Menu().Setup().machine == picked.machine);
 }
 
 TEST_CASE("the remix's stages stand after the original's, evenly") {

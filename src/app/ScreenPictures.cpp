@@ -156,13 +156,15 @@ namespace ace::app {
     for (int kind = 0; kind <= static_cast<int>(game::PropKind::ROLL); ++kind) {
       AddProp(unused, models, {.kind = static_cast<game::PropKind>(kind)});
     }
+    const auto addBoth = [&](const game::Prop& prop) {
+      AddProp(unused, models, prop);
+      AddClosedProp(unused, models, prop);
+    };
     for (int number = 0; number < game::MACHINES; ++number) {
-      AddProp(unused, models,
-              {.kind = game::PropKind::MACHINE, .number = number});
+      addBoth({.kind = game::PropKind::MACHINE, .number = number});
     }
     for (int number = 0; number < game::STAGES; ++number) {
-      AddProp(unused, models,
-              {.kind = game::PropKind::STAGE_BOARD, .number = number});
+      addBoth({.kind = game::PropKind::STAGE_BOARD, .number = number});
     }
     AddDoors(unused, models, game::Doors{}, 1.0f, {});
     using render::Effect;
@@ -274,7 +276,13 @@ namespace ace::app {
             [&](const MenuScreen& menu) {
               render::Scene scene = Stage(MenuScreen::Camera(), MenuLight());
               scene.background = MENU_COLOR;
-              addModels(scene, menu);
+              for (const game::Prop& prop : menu.Models().At(part)) {
+                if (menu.IsClosed(prop.kind, prop.number, game.Saved())) {
+                  AddClosedProp(scene.items, models, prop);
+                } else {
+                  AddProp(scene.items, models, prop);
+                }
+              }
               return scene;
             },
             // Dressed above, both have their course.

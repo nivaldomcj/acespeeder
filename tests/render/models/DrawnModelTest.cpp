@@ -6,9 +6,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,6 +20,7 @@ using ace::assets::ModelCorner;
 using ace::assets::Picture;
 using ace::render::DrawnModel;
 using ace::render::ModelLook;
+using ace::render::Palette;
 using ace::render::PictureRenderer;
 using ace::render::Scene;
 using ace::render::TextureCache;
@@ -123,6 +126,43 @@ namespace {
   }
 
 }  // namespace
+
+TEST_CASE("a model in greys has none of its own colors left") {
+  const TestGpu gpu;
+  const TemporaryFolder folder("greys");
+  ace::assets::WriteFile(folder.Path() / "four.bmp", FourColors());
+  TextureCache textures(gpu.Get(), folder.Path());
+  Model square = Square("four.bmp");
+  square.materials.front().color = {.red = 1.0f, .green = 0.8f, .blue = 0.6f};
+  const auto draw = [&](Palette palette) {
+    const DrawnModel model(gpu.Get(), square, {}, textures, palette);
+    Scene scene;
+    scene.camera.halfHeight = 0.1f;
+    model.AddTo(scene.items, {});
+    return PictureRenderer(gpu.Get()).Draw(scene, 64, 64);
+  };
+  // How far the colors of any pixel are apart.
+  const auto mostColorful = [](const Picture& picture) {
+    int most = 0;
+    for (std::size_t at = 0; at < picture.pixels.size();
+         at += Picture::BYTES_PER_PIXEL) {
+      const auto [low, high] = std::minmax({
+          picture.pixels.at(at),
+          picture.pixels.at(at + 1),
+          picture.pixels.at(at + 2),
+      });
+      most = std::max(most, high - low);
+    }
+    return most;
+  };
+  CHECK(mostColorful(draw(Palette::OWN)) > 200);
+  const Picture greys = draw(Palette::GREYS);
+  CHECK(mostColorful(greys) <= 1);
+  // The white corner shows how light the model's own color is, 0.837 of 255,
+  // with a little of its darker neighbors.
+  const int corner = greys.pixels.at((48 * 64 + 48) * Picture::BYTES_PER_PIXEL);
+  CHECK(std::abs(corner - 213) <= 6);
+}
 
 TEST_CASE("a model's texture is the right way up, an effect's is as stored") {
   const TestGpu gpu;

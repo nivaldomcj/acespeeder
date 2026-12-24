@@ -32,6 +32,9 @@ namespace ace::assets {
   // with the original's 2D pictures. Original: 0x40be00.
   Picture WithoutBlack(Picture picture);
 
+  // The same in greys, each as light as its color looks.
+  Picture InGreys(const Picture& picture);
+
   // The picture half as wide and high, rounded down but never less than a
   // pixel: each pixel is the average of all it covers.
   Picture HalfSize(const Picture& picture);

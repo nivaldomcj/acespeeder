@@ -7,6 +7,7 @@
 #include "render/gpu/Scene.hpp"
 #include "render/models/ModelLook.hpp"
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -43,12 +44,16 @@ namespace ace::render {
         textures;
   };
 
+  // The colors a model is drawn in: its own, or greys as light as those.
+  enum class Palette : std::uint8_t { OWN, GREYS };
+
   // One of the game's models, ready to be drawn. The Gpu and the textures
   // must outlive it.
   class DrawnModel {
   public:
     DrawnModel(const Gpu& gpu, const assets::Model& model,
-               const ModelLook& modelLook, TextureCache& textures);
+               const ModelLook& modelLook, TextureCache& textures,
+               Palette palette = Palette::OWN);
 
     // Adds the model to what a scene shows.
     void AddTo(std::vector<SceneItem>& items, const Placement& placement,

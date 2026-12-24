@@ -89,6 +89,12 @@ namespace ace::game {
   // Original: the switch in 0x417e50, and 0x41cc20 for the sky.
   Detail DetailOf(const Options& options);
 
+  // The stage, counted from 0, whose rank opens a machine; none for the first
+  // four, which are open from the start. The original opens all eight, and
+  // its trial edition only those four, the others by a password. Original:
+  // 0x420510, in Menu_Update.
+  std::optional<int> StageOpening(int machine);
+
   // What the game keeps between runs: the progress in savedata.dat, the
   // remix's in savedata_remix.dat (docs/formats.md), the options in
   // settings.ini beside them. Original: 0x454718 and on, the parts its
@@ -110,6 +116,10 @@ namespace ace::game {
     // Replay needs only the replays. Original: 0x420510, in Menu_Update.
     [[nodiscard]] bool IsOpen(int stage) const;
 
+    // Whether Racing and Practice can be run in a machine: from the start,
+    // or once its stage has a rank. Replay takes any.
+    [[nodiscard]] bool HasMachine(int machine) const;
+
     // Whether each of the original's stages has a rank. The remix's don't
     // count.
     [[nodiscard]] bool HasFinishedOriginal() const;
@@ -127,6 +137,8 @@ namespace ace::game {
     bool operator==(const SaveData&) const = default;
 
   private:
+    [[nodiscard]] bool HasRank(int stage) const;
+
     static constexpr std::array<Rank, ALL_STAGES> NoRanks() {
       std::array<Rank, ALL_STAGES> ranks{};
       ranks.fill(Rank::NONE);

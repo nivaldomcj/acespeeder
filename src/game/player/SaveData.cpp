@@ -30,12 +30,26 @@ namespace ace::game {
     };
   }
 
+  bool SaveData::HasRank(int stage) const {
+    return bestRanks.at(static_cast<std::size_t>(stage)) != Rank::NONE;
+  }
+
   bool SaveData::IsOpen(int stage) const {
-    const auto hasRank = [this](int number) {
-      return bestRanks.at(static_cast<std::size_t>(number)) != Rank::NONE;
-    };
-    return stage == 0 || hasRank(stage - 1) ||
-           (IsRemix(stage) && hasRank(stage));
+    return stage == 0 || HasRank(stage - 1) ||
+           (IsRemix(stage) && HasRank(stage));
+  }
+
+  std::optional<int> StageOpening(int machine) {
+    constexpr int OPEN_FROM_START = 4;
+    if (machine < OPEN_FROM_START) {
+      return std::nullopt;
+    }
+    return machine - OPEN_FROM_START;
+  }
+
+  bool SaveData::HasMachine(int machine) const {
+    const std::optional<int> stage = StageOpening(machine);
+    return !stage || HasRank(*stage);
   }
 
   bool SaveData::HasFinishedOriginal() const {

@@ -322,7 +322,13 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
       INFO("walk " << walks << ", tick " << i);
       const MenuTick tick = ReadMenuTick(file);
       controls.Advance(Held(static_cast<unsigned>(tick.keys)));
+      // The original's machines are all open: so are ours, on their page.
+      const auto ranks = save.bestRanks;
+      if (menu.CurrentPage() == MenuScreen::Page::MACHINES) {
+        save.bestRanks.fill(Rank::F);
+      }
       const auto event = menu.Advance(controls, replays, save);
+      save.bestRanks = ranks;
       REQUIRE((event == MenuScreen::Event::SETTINGS_KEPT) ==
               (tick.isSaved && tick.next == 0));
       if (tick.next != 0) {

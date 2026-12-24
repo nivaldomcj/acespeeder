@@ -19,11 +19,11 @@ namespace ace::game {
   // The title and, behind it, the pages on which the player picks what to
   // play. A page comes in while the one before still leaves. Racing goes by
   // the machine and the stage, Practice by the course too, Replay by the
-  // stage and the course. Racing and Practice take only the stages that are
-  // open, Replay only the courses with a replay. The remix's stages, where
-  // they are there, stand in the same circle after the original's. Original:
-  // 0x420510 and 0x422d30, whose menu starts anew each time it opens; ours
-  // opens on the race the player picked last.
+  // stage and the course. Racing and Practice take only the machines and the
+  // stages that are open, Replay only the courses with a replay. The remix's
+  // stages, where they are there, stand in the same circle after the
+  // original's. Original: 0x420510 and 0x422d30, whose menu starts anew each
+  // time it opens; ours opens on the race the player picked last.
   class MenuScreen {
   public:
     // Original: 200 to 1200. Its page 1100, for the password of the edition
@@ -95,13 +95,13 @@ namespace ace::game {
 
     // Where a mode's pages start, its machine, stage and course: on the last
     // pick's, but Racing on the stage's first course, and Racing and
-    // Practice on the first stage if the pick's has closed since.
+    // Practice on the first machine or stage if the pick's isn't open.
     [[nodiscard]] static RaceSetup PagesStart(Choice mode,
                                               const RaceSetup& picked,
                                               const SaveData& save);
 
-    // replays: the courses that have one; save: which stages are open, and
-    // the options, which the settings page changes.
+    // replays: the courses that have one; save: which machines and stages are
+    // open, and the options, which the settings page changes.
     std::optional<Event> Advance(const Controls& controls,
                                  const CourseSet& replays, SaveData& save);
 
@@ -113,6 +113,11 @@ namespace ace::game {
     // Whether the button would go on from what is chosen on this page.
     [[nodiscard]] bool CanGoOn(const CourseSet& replays,
                                const SaveData& save) const;
+
+    // Whether a model of the carousels stands for a machine or a stage that
+    // isn't open, which the button doesn't take.
+    [[nodiscard]] bool IsClosed(PropKind kind, int number,
+                                const SaveData& save) const;
 
     [[nodiscard]] Choice Chosen() const;
     // What is chosen on the machines' page and the next two.
