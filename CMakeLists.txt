@@ -327,7 +327,8 @@ if(IOS)
     # One folder for the app, with a name that is known here: this build is
     # only for devices or only for the simulator.
     set_property(GLOBAL PROPERTY XCODE_EMIT_EFFECTIVE_PLATFORM_NAME OFF)
-    # Xcode signs the app after this.
+    # Xcode signs the app after this, but only when it has linked or copied
+    # something itself: build.sh deletes the app before each build.
     add_custom_command(TARGET acespeeder POST_BUILD
       COMMAND ${CMAKE_SOURCE_DIR}/scripts/fill-app.sh
         $<TARGET_BUNDLE_CONTENT_DIR:acespeeder>

@@ -318,12 +318,21 @@ teamsHere() {
 # Builds the app for one device and puts it there. Xcode makes it known to
 # the player's Apple team, which an app from Xcode needs.
 putOnDevice() {
+  local app=build/iphone/Release/AceSpeeder.app
+  # In every build fill-app.sh writes the data and the icon into the app, but
+  # Xcode signs only an app it has put together anew: one that is there
+  # already would keep a signature that no longer fits.
+  rm -rf "$app"
   xcodebuild -quiet -project build/iphone/AceSpeeder.xcodeproj \
     -scheme acespeeder -configuration Release \
     -derivedDataPath build/iphone/DerivedData -destination "id=$1" \
-    -allowProvisioningUpdates -allowProvisioningDeviceRegistration build &&
-    xcrun devicectl device install app --device "$1" \
-      build/iphone/Release/AceSpeeder.app
+    -allowProvisioningUpdates -allowProvisioningDeviceRegistration build ||
+    return
+  if ! codesign --verify --deep --strict "$app"; then
+    echo "build: the app's signature doesn't fit, so it was not installed" >&2
+    return 1
+  fi
+  xcrun devicectl device install app --device "$1" "$app"
 }
 
 makeIosApp() {
@@ -359,7 +368,7 @@ makeIosApp() {
     echo "Done: AceSpeeder is on $name."
   done
   for name in "${failed[@]+"${failed[@]}"}"; do
-    echo "build: $name did not take the game; Xcode says why above" >&2
+    echo "build: the game is not on $name; the reason is above" >&2
   done
   ((${#failed[@]} == 0))
 }
