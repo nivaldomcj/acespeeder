@@ -91,6 +91,13 @@ namespace ace::game {
     // picks a race, which only the menu's next opening needs.
     [[nodiscard]] int SaveCount() const;
 
+    // How many times the player has deleted the saved game: whoever runs the
+    // game writes the new save and takes the player's replays away when this
+    // goes up, and then says whether all could go and which replays are left.
+    // SaveCount goes up with it.
+    [[nodiscard]] int DeletionCount() const;
+    void NoteDeletion(bool isAll, const CourseSet& replaysLeft);
+
     // The last race the player chose to keep, the course it was on, and how
     // many there were: whoever runs the game writes it when that goes up.
     [[nodiscard]] const Replay& KeptReplay() const;
@@ -146,6 +153,7 @@ namespace ace::game {
     CourseSet replays;
     SaveData save;
     int saveCount = 0;
+    int deletionCount = 0;
     Replay keptReplay;
     CourseNumber keptReplayCourse;
     int keptReplayCount = 0;

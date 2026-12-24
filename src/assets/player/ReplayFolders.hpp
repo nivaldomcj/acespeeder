@@ -40,6 +40,10 @@ namespace ace::assets {
     void Store(const game::CourseNumber& number,
                const game::Replay& replay) const;
 
+    // Takes all of the player's away; the shipped ones stay. Told why one
+    // can't go, after which the others still do.
+    void DeletePlayers(const Report& report) const;
+
   private:
     std::filesystem::path shipped;
     std::optional<std::filesystem::path> players;

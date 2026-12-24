@@ -14,6 +14,7 @@ using ace::assets::DataError;
 using ace::assets::ReadTextFile;
 using ace::assets::SaveFiles;
 using ace::assets::SaveLayout;
+using ace::assets::WriteFile;
 using ace::game::Rank;
 using ace::game::SaveData;
 
@@ -32,6 +33,11 @@ namespace {
 
     SaveData Load(SaveFiles& files) {
       return files.Load([this](const DataError&) { ++reports; });
+    }
+
+    void StartOver(SaveFiles& files) {
+      files.StartOver({}, SaveLayout::PROGRESS,
+                      [this](const DataError&) { ++reports; });
     }
 
     void Store(const SaveFiles& files, const SaveData& save) {
@@ -125,4 +131,88 @@ TEST_CASE("without a folder nothing is kept, and nothing is wrong") {
   CHECK(files.Load(report) == SaveData{});
   files.Store(Played(), SaveLayout::WHOLE, report);
   CHECK(reports == 0);
+}
+
+TEST_CASE("starting over leaves nothing of the save in either file") {
+  Folder folder;
+  // The remix's goes too when this copy of the game is without the remix:
+  // it would be back with it.
+  const bool hasRemix = GENERATE(true, false);
+  folder.Store(folder.Files(), Played());
+  SaveFiles files = folder.Files(hasRemix);
+  static_cast<void>(folder.Load(files));
+  folder.StartOver(files);
+  CHECK(std::filesystem::exists(folder.original));
+  CHECK(std::filesystem::exists(folder.remix) == hasRemix);
+  SaveFiles later = folder.Files();
+  CHECK(folder.Load(later) == SaveData{});
+  // The game goes on in them.
+  SaveData save;
+  save.Keep(0, Rank::B);
+  folder.Store(files, save);
+  CHECK(folder.Load(later).bestRanks.at(0) == Rank::B);
+  CHECK(folder.reports == 0);
+}
+
+TEST_CASE("starting over keeps the options that only the save has") {
+  Folder folder;
+  SaveData fresh;
+  fresh.options.music = false;
+  SaveFiles files = folder.Files();
+  files.StartOver(fresh, SaveLayout::WHOLE, [](const DataError&) {});
+  SaveFiles later = folder.Files();
+  CHECK(!folder.Load(later).options.music);
+}
+
+TEST_CASE("a save that couldn't be read is kept again after starting over") {
+  Folder folder;
+  const bool isRemixBad = GENERATE(false, true);
+  const auto& bad = isRemixBad ? folder.remix : folder.original;
+  folder.Store(folder.Files(), Played());
+  const std::string before = ReadTextFile(bad);
+  std::filesystem::remove(bad);
+  // A folder can't be read.
+  std::filesystem::create_directory(bad);
+  SaveFiles files = folder.Files();
+  static_cast<void>(folder.Load(files));
+  REQUIRE(folder.reports == 1);
+  // It is one that can be again: still it is passed by.
+  std::filesystem::remove(bad);
+  WriteFile(bad, before);
+  folder.Store(files, SaveData{});
+  REQUIRE(ReadTextFile(bad) == before);
+  folder.StartOver(files);
+  SaveFiles later = folder.Files();
+  CHECK(folder.Load(later) == SaveData{});
+  folder.Store(files, Played());
+  CHECK(folder.Load(later) == Played());
+  CHECK(folder.reports == 1);
+}
+
+TEST_CASE("a save that can't go is reported, and the other starts over") {
+  Folder folder;
+  const bool isRemixBad = GENERATE(false, true);
+  // Before the game reads it, or while the game runs.
+  const bool isRead = GENERATE(false, true);
+  const bool hasRemix = GENERATE(false, true);
+  CAPTURE(isRemixBad, isRead, hasRemix);
+  const auto& bad = isRemixBad ? folder.remix : folder.original;
+  folder.Store(folder.Files(), Played());
+  std::filesystem::remove(bad);
+  std::filesystem::create_directories(bad / "in the way");
+  SaveFiles files = folder.Files(hasRemix);
+  if (isRead) {
+    static_cast<void>(folder.Load(files));
+    folder.reports = 0;
+  }
+  folder.StartOver(files);
+  CHECK(folder.reports == 1);
+  CHECK(std::filesystem::is_directory(bad));
+  std::filesystem::remove_all(bad);
+  SaveFiles later = folder.Files();
+  CHECK(folder.Load(later) == SaveData{});
+
+  SaveFiles nowhere(std::nullopt, true);
+  folder.StartOver(nowhere);
+  CHECK(folder.reports == 1);
 }

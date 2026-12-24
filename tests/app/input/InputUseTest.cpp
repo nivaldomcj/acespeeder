@@ -160,6 +160,32 @@ TEST_CASE("there is a way back from everywhere but the start") {
   CHECK(HasWayBack(played.game));
 }
 
+TEST_CASE("fingers know which answer of the menu's question is chosen") {
+  KeyedGame played;
+  while (!played.IsInMenu()) {
+    played.Tick();
+  }
+  played.Tick(60);
+  const auto press = [&played](Control control) {
+    played.Press(control);
+    played.Tick(50);
+  };
+  press(Control::BUTTON);
+  // Settings are the last but one.
+  press(Control::LEFT);
+  press(Control::LEFT);
+  press(Control::BUTTON);
+  press(Control::UP);
+  CHECK(!TouchUseOf(played.game).answer);
+  press(Control::BUTTON);
+  CHECK(TouchUseOf(played.game).answer == Control::RIGHT);
+  CHECK(TouchUseOf(played.game).goesBack);
+  press(Control::LEFT);
+  CHECK(TouchUseOf(played.game).answer == Control::LEFT);
+  press(Control::BACK);
+  CHECK(!TouchUseOf(played.game).answer);
+}
+
 TEST_CASE("in a replay a gamepad and fingers only pause it") {
   KeyedGame played;
   played.GoTo(MenuScreen::Choice::REPLAY);

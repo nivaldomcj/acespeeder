@@ -1,14 +1,24 @@
 #include "assets/player/SaveFiles.hpp"
 
+#include "assets/files/Files.hpp"
+
 namespace ace::assets {
 
+  namespace {
+
+    constexpr const char* ORIGINAL = "savedata.dat";
+    constexpr const char* REMIX = "savedata_remix.dat";
+
+  }  // namespace
+
   SaveFiles::SaveFiles(const std::optional<std::filesystem::path>& folder,
-                       bool hasRemix) {
+                       bool hasRemix)
+      : folder(folder), hasRemix(hasRemix) {
     if (folder) {
-      original = *folder / "savedata.dat";
+      original = *folder / ORIGINAL;
     }
     if (folder && hasRemix) {
-      remix = *folder / "savedata_remix.dat";
+      remix = *folder / REMIX;
     }
   }
 
@@ -49,6 +59,24 @@ namespace ace::assets {
         report(error);
       }
     }
+  }
+
+  void SaveFiles::StartOver(const game::SaveData& fresh, SaveLayout layout,
+                            const Report& report) {
+    if (!folder) {
+      return;
+    }
+    original = *folder / ORIGINAL;
+    if (hasRemix) {
+      remix = *folder / REMIX;
+    } else {
+      try {
+        Remove(*folder / REMIX);
+      } catch (const DataError& error) {
+        report(error);
+      }
+    }
+    Store(fresh, layout, report);
   }
 
 }  // namespace ace::assets

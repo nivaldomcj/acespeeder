@@ -126,6 +126,33 @@ TEST_CASE("elsewhere a swipe is its direction's key and a tap the button") {
   CHECK(touches.TakeControls(CHOOSING) == ControlSet{});
 }
 
+TEST_CASE("a tap on the other answer of a question picks it, and no more") {
+  Touches touches(true);
+  Fingers fingers(touches);
+  const float left = PHONE.width / 2 - 60;
+  const float right = PHONE.width / 2 + 60;
+  constexpr Touches::Use NO{.goesBack = true, .answer = Control::RIGHT};
+  constexpr Touches::Use YES{.goesBack = true, .answer = Control::LEFT};
+  static_cast<void>(touches.TakeControls(NO));
+  fingers.TapAt(left, 300);
+  CHECK(touches.TakeControls(NO) == ControlSet{Control::LEFT});
+  CHECK(touches.TakeControls(YES) == ControlSet{});
+  fingers.TapAt(right, 300);
+  CHECK(touches.TakeControls(YES) == ControlSet{Control::RIGHT});
+  CHECK(touches.TakeControls(NO) == ControlSet{});
+  // On the one that is chosen it is the button.
+  fingers.TapAt(right, 300);
+  CHECK(touches.TakeControls(NO) == ControlSet{Control::BUTTON});
+  CHECK(touches.TakeControls(NO) == ControlSet{Control::BUTTON});
+  static_cast<void>(touches.TakeControls(YES));
+  fingers.TapAt(left, 300);
+  CHECK(touches.TakeControls(YES) == ControlSet{Control::BUTTON});
+  static_cast<void>(touches.TakeControls(YES));
+  // A swipe goes by its direction, wherever it is.
+  fingers.Flick(80, 0);
+  CHECK(touches.TakeControls(YES) == ControlSet{Control::RIGHT});
+}
+
 TEST_CASE("a swipe whose finger stays is a held key, after a while") {
   Touches touches(true);
   Fingers fingers(touches);

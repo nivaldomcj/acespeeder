@@ -119,6 +119,15 @@ namespace ace::assets {
     WriteFile(path, std::string_view(text, content.size()));
   }
 
+  void Remove(const std::filesystem::path& path) {
+    std::error_code error;
+    std::filesystem::remove(path, error);
+    if (error) {
+      throw DataError("cannot delete " + path.string() + ": " +
+                      error.message());
+    }
+  }
+
   void ReplaceFile(const std::filesystem::path& path, std::string_view text) {
     std::filesystem::path next = path;
     next += ".new";

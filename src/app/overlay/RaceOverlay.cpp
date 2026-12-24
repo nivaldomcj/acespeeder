@@ -108,7 +108,7 @@ namespace ace::app {
     }
 
     bool IsMarked(const RaceScreen& race) {
-      return static_cast<int>(race.ScreenTime()) % 20 < 10;
+      return IsMarkedAt(race.ScreenTime());
     }
 
     // How far the display goes to the left or the right of its place in the

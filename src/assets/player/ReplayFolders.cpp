@@ -65,4 +65,21 @@ namespace ace::assets {
     ReplaceFile(*players / NameOf(number), WriteReplay(replay));
   }
 
+  void ReplayFolders::DeletePlayers(const Report& report) const {
+    if (!players) {
+      return;
+    }
+    for (int i = 0; i < game::COURSE_PLACES; ++i) {
+      const game::CourseNumber number = game::CourseNumber::At(i);
+      if (number.course >= game::CoursesIn(number.stage)) {
+        continue;
+      }
+      try {
+        Remove(*players / NameOf(number));
+      } catch (const DataError& error) {
+        report(error);
+      }
+    }
+  }
+
 }  // namespace ace::assets

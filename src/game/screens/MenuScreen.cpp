@@ -18,6 +18,9 @@ namespace ace::game {
     // How long the keys do nothing after a page was left, and how long the
     // page takes to leave, on the screen's clock.
     constexpr double PAGE_LOCK = 70.0;
+    // The same for the question before the saved game is deleted, about as
+    // long as a carousel turns: quick taps don't run through it.
+    constexpr double QUESTION_LOCK = 16.0;
     constexpr double LEAVING_TIME = 80.0;
     constexpr double INTRO_TIME = 30.0;
     // The doors take so long to open or close.
@@ -412,13 +415,25 @@ namespace ace::game {
     if (IsLocked()) {
       return std::nullopt;
     }
+    if (IsAskingToDelete()) {
+      return RunQuestion(controls);
+    }
     const auto moveRow = [&](int step) {
       const std::vector<SettingRow> rows = Rows(options);
       const auto place = std::ranges::find(rows, row) - rows.begin();
       row = rows.at(static_cast<std::size_t>(Around(
           static_cast<int>(place), step, static_cast<int>(rows.size()))));
     };
-    if (controls.IsPressed(Control::RIGHT)) {
+    const bool isSetting = row != SettingRow::DELETE_SAVE;
+    if (!isSetting && controls.IsPressed(Control::BUTTON)) {
+      sound = Sound::CONFIRM;
+      deletion = Deletion::ASKED_NO;
+      lock = QUESTION_LOCK;
+      lockTicks = 0;
+    } else if (!isSetting && (controls.IsPressed(Control::RIGHT) ||
+                              controls.IsPressed(Control::LEFT))) {
+      return std::nullopt;
+    } else if (controls.IsPressed(Control::RIGHT)) {
       sound = Sound::CURSOR;
       ChangeSetting(1, options);
     } else if (controls.IsPressed(Control::LEFT) ||
@@ -435,8 +450,41 @@ namespace ace::game {
     } else if (controls.IsPressed(Control::BACK)) {
       sound = Sound::CONFIRM;
       row = SettingRow::SOUND;
+      deletion = Deletion::NONE;
       Leave(shown, Step::LEFT, Page::MODES);
       return Event::SETTINGS_KEPT;
+    }
+    return std::nullopt;
+  }
+
+  std::optional<MenuScreen::Event> MenuScreen::RunQuestion(
+      const Controls& controls) {
+    if (controls.IsPressed(Control::BACK)) {
+      sound = Sound::BACK;
+      deletion = Deletion::NONE;
+    } else if (controls.IsPressed(Control::LEFT) !=
+               controls.IsPressed(Control::RIGHT)) {
+      // Each answer has its side: a finger that rests after a swipe counts
+      // again, and must not turn a no into a yes.
+      const Deletion answer = controls.IsPressed(Control::LEFT)
+                                  ? Deletion::ASKED_YES
+                                  : Deletion::ASKED_NO;
+      if (answer != deletion) {
+        sound = Sound::CURSOR;
+        deletion = answer;
+        lock = QUESTION_LOCK;
+        lockTicks = 0;
+      }
+    } else if (controls.IsPressed(Control::BUTTON)) {
+      if (deletion == Deletion::ASKED_YES) {
+        sound = Sound::CONFIRM;
+        deletion = Deletion::DONE;
+        // The race picked last may not be open any more.
+        picked = {};
+        return Event::SAVE_DELETED;
+      }
+      sound = Sound::BACK;
+      deletion = Deletion::NONE;
     }
     return std::nullopt;
   }
@@ -493,6 +541,8 @@ namespace ace::game {
         break;
       case SettingRow::VIBRATION:
         options.vibration = !options.vibration;
+        break;
+      case SettingRow::DELETE_SAVE:
         break;
     }
   }
@@ -677,11 +727,26 @@ namespace ace::game {
     rows.push_back(SettingRow::LOOK);
     rows.push_back(SettingRow::MAP);
     rows.push_back(SettingRow::VIBRATION);
+    rows.push_back(SettingRow::DELETE_SAVE);
     return rows;
   }
 
   MenuScreen::SettingRow MenuScreen::ChosenRow() const {
     return row;
+  }
+
+  MenuScreen::Deletion MenuScreen::CurrentDeletion() const {
+    return deletion;
+  }
+
+  bool MenuScreen::IsAskingToDelete() const {
+    return deletion == Deletion::ASKED_NO || deletion == Deletion::ASKED_YES;
+  }
+
+  void MenuScreen::NoteDeletion(bool isAll) {
+    if (deletion == Deletion::DONE && !isAll) {
+      deletion = Deletion::PARTLY;
+    }
   }
 
   std::optional<Sound> MenuScreen::SoundStarted() const {
@@ -720,6 +785,7 @@ namespace ace::game {
     picked.AddTo(fingerprint);
     for (const int value : {
              static_cast<int>(row),
+             static_cast<int>(deletion),
              turn,
              turnTicks,
              lockTicks,

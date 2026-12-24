@@ -291,8 +291,19 @@ namespace {
     REQUIRE(tick.choices == std::array{static_cast<int>(menu.Chosen()),
                                        setup.machine, setup.course.stage,
                                        setup.course.course});
-    REQUIRE(SoundBit(menu.SoundStarted()) ==
-            static_cast<std::uint32_t>(tick.sounds));
+    const std::uint32_t ours = SoundBit(menu.SoundStarted());
+    const auto its = static_cast<std::uint32_t>(tick.sounds);
+    // Ours has a last row that left and right don't change.
+    const bool isOnOurLast =
+        menu.CurrentPage() == MenuScreen::Page::SETTINGS &&
+        menu.ChosenRow() == MenuScreen::SettingRow::DELETE_SAVE;
+    const ControlSet held = Held(static_cast<unsigned>(tick.keys));
+    const bool isChange = held.Has(Control::LEFT) || held.Has(Control::RIGHT);
+    if (isOnOurLast && isChange && its == SoundBit(Sound::CURSOR)) {
+      REQUIRE(ours == 0U);
+    } else {
+      REQUIRE(ours == its);
+    }
   }
 
 }  // namespace

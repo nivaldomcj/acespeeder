@@ -165,7 +165,8 @@ namespace {
   // The menu, and what it shows.
   class Menu {
   public:
-    explicit Menu(const SaveData& save = {}) : save(save) {
+    explicit Menu(const SaveData& save = {}, bool hasWindow = true)
+        : save(save), menu({}, ace::game::STAGES, hasWindow) {
       Wait(60);
     }
 
@@ -186,6 +187,10 @@ namespace {
         Press(Control::RIGHT);
       }
       Press(Control::BUTTON);
+    }
+
+    void NoteDeletion(bool isAll) {
+      menu.NoteDeletion(isAll);
     }
 
     [[nodiscard]] Overlay Now() const {
@@ -735,8 +740,8 @@ TEST_CASE("the settings show what is set") {
   menu.OpenSettings();
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  // The title, the cursor and ten rows.
-  CHECK(now.lines.size() == 22);
+  // The title, the cursor, ten rows, and the last with nothing to its right.
+  CHECK(now.lines.size() == 23);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
   const auto rowOf = [&](const std::string& label) {
@@ -763,6 +768,7 @@ TEST_CASE("the settings show what is set") {
            std::string("Look"),
            std::string("Map"),
            std::string("Vibration"),
+           std::string("Delete Saved Game"),
        }) {
     CAPTURE(label);
     CHECK(rowOf(cursor) == rowOf(label));
@@ -778,6 +784,7 @@ TEST_CASE("the settings show what is set") {
   CHECK(valueOf("Start Maximized") == off);
   CHECK(valueOf("Picture") == "4:3");
   CHECK(valueOf("Vibration") == "ON");
+  menu.Press(Control::UP);
   menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Vibration") == off);
@@ -804,7 +811,89 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Display") == "FULLSCREEN");
-  CHECK(menu.Now().lines.size() == 20);
+  CHECK(menu.Now().lines.size() == 21);
+}
+
+TEST_CASE("the settings stand in the middle of their board") {
+  // It sways between 51 and 64 at its top, and 418 and 431 at its foot.
+  constexpr float MIDDLE = 241.0f;
+  const auto check = [](const Overlay& overlay) {
+    float top = 480.0f;
+    float bottom = 0.0f;
+    for (const TextLine& line : overlay.lines) {
+      const Rectangle ink = ace::tests::InkOf(line);
+      top = std::min(top, ink.top);
+      bottom = std::max(bottom, ink.bottom);
+    }
+    CAPTURE(top, bottom);
+    CHECK(std::abs((top + bottom) / 2.0f - MIDDLE) < 4.0f);
+    CHECK(top > 90.0f);
+    CHECK(bottom < 392.0f);
+  };
+  // Eleven rows, ten in fullscreen and eight on a phone.
+  SaveData fullscreen;
+  fullscreen.options.fullscreen = true;
+  for (Menu menu : {Menu(), Menu(fullscreen), Menu({}, false)}) {
+    menu.OpenSettings();
+    check(menu.Now());
+    menu.Press(Control::UP);
+    menu.Press(Control::BUTTON);
+    REQUIRE(LineOf(menu.Now(), "Delete Saved Game?"));
+    check(menu.Now());
+  }
+}
+
+TEST_CASE("the question before the saved game is deleted takes the board") {
+  Menu menu;
+  menu.OpenSettings();
+  menu.Press(Control::UP);
+  menu.Press(Control::BUTTON);
+  const auto isMarked = [&](const char* marked) {
+    // The chosen answer blinks.
+    int shown = 0;
+    for (int tick = 0; tick < 60; ++tick) {
+      menu.Wait(1);
+      shown += LineOf(menu.Now(), marked) ? 1 : 0;
+    }
+    return shown > 15 && shown < 45;
+  };
+  CHECK(isMarked("<<NO>>"));
+  CHECK(!isMarked("<<YES>>"));
+  const Overlay now = menu.Now();
+  CHECK(LineOf(now, "Delete Saved Game?"));
+  CHECK(LineOf(now, "will be gone for good, the remix's too."));
+  CHECK(LineOf(now, "The settings stay."));
+  // The original's answers are about a replay.
+  for (const Text other : {
+           Text::SAVE_YES,
+           Text::SAVE_YES_SELECTED,
+           Text::SAVE_NO,
+           Text::SAVE_NO_SELECTED,
+       }) {
+    CHECK(!Has(now, other));
+  }
+  // No row of the page is left, and all of it is on the board.
+  CHECK(!LineOf(now, "Vibration"));
+  CHECK(!LineOf(now, Texts().Get(Text::OPTION_CURSOR)));
+  for (const TextLine& line : now.lines) {
+    CAPTURE(line.text);
+    const Rectangle ink = ace::tests::InkOf(line);
+    CHECK(ink.left > 120.0f);
+    CHECK(ink.right < 520.0f);
+    CHECK(ink.top > 110.0f);
+    CHECK(ink.bottom < 420.0f);
+  }
+  menu.Press(Control::LEFT);
+  CHECK(isMarked("<<YES>>"));
+  CHECK(!isMarked("<<NO>>"));
+  menu.Press(Control::BUTTON);
+  // The page is back, and says that it is done.
+  CHECK(LineOf(menu.Now(), "Vibration"));
+  CHECK(LineOf(menu.Now(), "Delete Saved Game"));
+  CHECK(LineOf(menu.Now(), "DONE"));
+  menu.NoteDeletion(false);
+  CHECK(LineOf(menu.Now(), "NOT ALL"));
+  CHECK(!LineOf(menu.Now(), "DONE"));
 }
 
 TEST_CASE("the settings are called Settings, in the modes and on their page") {

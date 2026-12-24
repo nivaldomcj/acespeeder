@@ -137,3 +137,37 @@ TEST_CASE("the remix's replays have the names it gives them") {
   CHECK(
       std::filesystem::exists(folders.players.Path() / "replay_remix_2_1.dat"));
 }
+
+TEST_CASE("the player's replays can be deleted, and only those") {
+  Folders folders;
+  constexpr CourseNumber REMIX{.stage = 8, .course = 3};
+  WriteFile(folders.shipped.Path() / "replay_1_2.dat", WriteReplay(Made(1)));
+  for (const CourseNumber& number : {SECOND, LAST, REMIX}) {
+    folders.replays.Store(number, Made(2));
+  }
+  // What else is there is none of ours.
+  for (const char* const name :
+       {"savedata.dat", "settings.ini", "replay_7_1.dat", "my replay.dat"}) {
+    WriteFile(folders.players.Path() / name, "mine");
+  }
+  int reports = 0;
+  const auto report = [&reports](const DataError&) { ++reports; };
+  folders.replays.DeletePlayers(report);
+  CHECK(folders.Load(SECOND) == Made(1));
+  CHECK(folders.replays.Find() == CourseSet{}.set(1));
+  CHECK(
+      std::distance(std::filesystem::directory_iterator(folders.players.Path()),
+                    std::filesystem::directory_iterator{}) == 4);
+  folders.replays.DeletePlayers(report);
+  CHECK(reports == 0);
+
+  // One that can't go is reported, and the others go.
+  std::filesystem::create_directories(folders.players.Path() /
+                                      "replay_1_2.dat" / "in the way");
+  folders.replays.Store(LAST, Made(2));
+  folders.replays.DeletePlayers(report);
+  CHECK(reports == 1);
+  CHECK(!folders.replays.Find().test(35));
+  ReplayFolders(folders.shipped.Path(), std::nullopt).DeletePlayers(report);
+  CHECK(reports == 1);
+}

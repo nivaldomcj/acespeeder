@@ -228,6 +228,49 @@ TEST_CASE("the settings are saved when their page is left") {
   CHECK(player.IsOn<MenuScreen>());
 }
 
+TEST_CASE("a deleted saved game starts over, with the same settings") {
+  SaveData played;
+  played.bestRanks.fill(Rank::A);
+  played.Keep(CourseNumber{.stage = 2}, 60.0, 20.0);
+  played.attractCourse = 7;
+  played.attractMachine = 3;
+  played.options.newLook = false;
+  played.options.smoothing = 2;
+  Player player(CourseSet{}.set(),
+                {.course = {.stage = 5, .course = 1}, .machine = 7}, played);
+  REQUIRE(player.Played().Saved().HasMachine(7));
+  player.Choose(Choice::SETTINGS);
+  const int saves = player.Played().SaveCount();
+  const auto press = [&player](Control control) {
+    player.Press(control);
+    for (int i = 0; i < 50; ++i) {
+      player.Tick();
+    }
+  };
+  press(Control::UP);
+  press(Control::BUTTON);
+  CHECK(player.Played().Saved() == played);
+  CHECK(player.Played().DeletionCount() == 0);
+  press(Control::LEFT);
+  press(Control::BUTTON);
+  // As a new save, but for the options.
+  SaveData fresh;
+  fresh.options = played.options;
+  CHECK(player.Played().Saved() == fresh);
+  CHECK(!player.Played().Saved().HasMachine(4));
+  CHECK(!player.Played().Saved().IsOpen(1));
+  CHECK(player.Played().Picked() == RaceSetup{});
+  // It is to be written at once.
+  CHECK(player.Played().DeletionCount() == 1);
+  CHECK(player.Played().SaveCount() == saves + 1);
+}
+
+TEST_CASE("the game learns which replays a deletion left") {
+  Game game(1, CourseSet{}.set(0).set(1));
+  game.NoteDeletion(true, CourseSet{}.set(1));
+  CHECK(game.Replays() == CourseSet{}.set(1));
+}
+
 TEST_CASE("another screen size is taken up at the next start") {
   ace::game::SaveData save;
   save.options.chosenScreenSize = 2;

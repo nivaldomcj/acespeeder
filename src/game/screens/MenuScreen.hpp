@@ -70,6 +70,19 @@ namespace ace::game {
       // Whether a race shows its map.
       MAP,
       VIBRATION,
+      // Sets nothing: the button leads to the question.
+      DELETE_SAVE,
+    };
+
+    // How far the player is with deleting the saved game: the answer that is
+    // chosen while it is asked, and then, until the page is left, that it is
+    // done, or that some of its files could not go.
+    enum class Deletion : std::uint8_t {
+      NONE,
+      ASKED_NO,
+      ASKED_YES,
+      DONE,
+      PARTLY,
     };
 
     enum class Event : std::uint8_t {
@@ -79,6 +92,9 @@ namespace ace::game {
       EXIT,
       // The settings page was left: they are to be kept. The menu goes on.
       SETTINGS_KEPT,
+      // The player wants to start over: the progress is to go, and the
+      // settings stay. The menu goes on.
+      SAVE_DELETED,
     };
 
     // How many modes there are to choose from.
@@ -107,6 +123,9 @@ namespace ace::game {
     std::optional<Event> Advance(const Controls& controls,
                                  const CourseSet& replays, SaveData& save);
 
+    // Whether all of the saved game could go, once the player deleted it.
+    void NoteDeletion(bool isAll);
+
     // The page the player is on; the others are leaving.
     [[nodiscard]] Page CurrentPage() const;
     // How long it has been there, in ticks.
@@ -128,6 +147,9 @@ namespace ace::game {
     // window.
     [[nodiscard]] std::vector<SettingRow> Rows(const Options& options) const;
     [[nodiscard]] SettingRow ChosenRow() const;
+    [[nodiscard]] Deletion CurrentDeletion() const;
+    // Whether the question before it is open.
+    [[nodiscard]] bool IsAskingToDelete() const;
     // The sound the last tick started.
     [[nodiscard]] std::optional<Sound> SoundStarted() const;
 
@@ -177,6 +199,8 @@ namespace ace::game {
     std::optional<Event> RunSettings(ShownPage& shown, const Controls& controls,
                                      Options& options);
     void ChangeSetting(int step, Options& options);
+    // The question whether to delete the saved game.
+    std::optional<Event> RunQuestion(const Controls& controls);
 
     // How many there are to choose from on a page with a carousel.
     [[nodiscard]] int CountOn(Page page) const;
@@ -201,6 +225,7 @@ namespace ace::game {
     int stages = STAGES;
     bool hasWindow = true;
     SettingRow row = SettingRow::SOUND;
+    Deletion deletion = Deletion::NONE;
     // Which way the open page's carousel turns: 1, -1 or 0.
     int turn = 0;
     int turnTicks = 0;

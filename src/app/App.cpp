@@ -99,6 +99,13 @@ namespace ace::app {
       });
     }
 
+    // Until settings.ini keeps the options, the save keeps them too, as the
+    // original's and older versions' did.
+    assets::SaveLayout LayoutBeside(bool hasSettings) {
+      return hasSettings ? assets::SaveLayout::PROGRESS
+                         : assets::SaveLayout::WHOLE;
+    }
+
     // What the player last set; none before there is a settings.ini.
     // Settings that are there but can't be read are left alone, as the
     // save: file goes, and this run keeps none.
@@ -281,6 +288,7 @@ namespace ace::app {
     window.Follow(game.Saved().options);
     KeepWindow(window.TakeChange());
     KeepReplay();
+    DeleteSave();
     KeepSave();
     // As the original's set-up of every race, the dressing restarts the
     // clock.
@@ -425,21 +433,38 @@ namespace ace::app {
     }
   }
 
+  void App::DeleteSave() {
+    if (game.DeletionCount() == deletedCount) {
+      return;
+    }
+    deletedCount = game.DeletionCount();
+    savedCount = game.SaveCount();
+    bool isAll = true;
+    const auto report = [&isAll](const assets::DataError& error) {
+      // What is still there is back at the next start.
+      isAll = false;
+      SDL_Log("Not all of the saved game is deleted: %s", error.what());
+    };
+    const bool hasSettings = KeepSettings();
+    if (saveFolder && !hasSettings) {
+      // They have the race picked last.
+      isAll = false;
+    }
+    saveFiles.StartOver(game.Saved(), LayoutBeside(hasSettings), report);
+    replays.DeletePlayers(report);
+    game.NoteDeletion(isAll, replays.Find());
+  }
+
   void App::KeepSave() {
     if (game.SaveCount() == savedCount) {
       return;
     }
     savedCount = game.SaveCount();
-    // Until settings.ini keeps the options, the save keeps them too, as the
-    // original's and older versions' did.
-    const bool hasSettings = KeepSettings();
-    saveFiles.Store(
-        game.Saved(),
-        hasSettings ? assets::SaveLayout::PROGRESS : assets::SaveLayout::WHOLE,
-        [](const assets::DataError& error) {
-          // The game goes on; the next change tries again.
-          SDL_Log("%s", error.what());
-        });
+    saveFiles.Store(game.Saved(), LayoutBeside(KeepSettings()),
+                    [](const assets::DataError& error) {
+                      // The game goes on; the next change tries again.
+                      SDL_Log("%s", error.what());
+                    });
   }
 
   assets::Settings App::SettingsNow() const {

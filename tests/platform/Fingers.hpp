@@ -51,6 +51,10 @@ namespace ace::tests {
       Down(TAPPING, window.width / 2, window.height / 2);
       Up(TAPPING, window.width / 2, window.height / 2);
     }
+    void TapAt(float x, float y) {
+      Down(TAPPING, x, y);
+      Up(TAPPING, x, y);
+    }
     void Flick(float x, float y) {
       Down(TAPPING, window.width / 2, window.height / 2);
       Move(TAPPING, window.width / 2 + x, window.height / 2 + y);

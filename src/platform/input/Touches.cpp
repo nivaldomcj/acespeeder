@@ -190,7 +190,14 @@ namespace ace::platform {
   void Touches::Lift(const Finger& finger) {
     // The game over wants the button for two ticks.
     constexpr int TAP = 2;
-    if (finger.part == Finger::Part::SWIPE && !finger.direction) {
+    if (finger.part != Finger::Part::SWIPE || finger.direction) {
+      return;
+    }
+    const Control side =
+        finger.now.x < shape.width / 2.0f ? Control::LEFT : Control::RIGHT;
+    if (use.answer && side != *use.answer) {
+      tapped.Add(side);
+    } else {
       tapTicks = TAP;
     }
   }

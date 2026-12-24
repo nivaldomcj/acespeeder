@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <variant>
 
 namespace ace::app {
@@ -34,6 +35,16 @@ namespace ace::app {
                       VIEWS.size());
     }
 
+    // The side of the answer chosen in the menu's question.
+    std::optional<game::Control> AnswerOf(const MenuScreen& menu) {
+      if (!menu.IsAskingToDelete()) {
+        return std::nullopt;
+      }
+      return menu.CurrentDeletion() == MenuScreen::Deletion::ASKED_YES
+                 ? game::Control::LEFT
+                 : game::Control::RIGHT;
+    }
+
   }  // namespace
 
   platform::Keyboard::Use KeyboardUseOf(const game::Game& game) {
@@ -56,6 +67,7 @@ namespace ace::app {
                       page == MenuScreen::Page::STAGES ||
                       page == MenuScreen::Page::COURSES ||
                       page == MenuScreen::Page::SETTINGS,
+          .answer = AnswerOf(*menu),
       };
     }
     const RaceScreen* const race = OwnRace(game);

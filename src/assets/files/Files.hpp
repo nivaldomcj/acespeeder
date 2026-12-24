@@ -49,6 +49,9 @@ namespace ace::assets {
   void WriteFile(const std::filesystem::path& path, Bytes content);
   void WriteFile(const std::filesystem::path& path, std::string_view text);
 
+  // Takes a file away, if there is one. Throws DataError when it can't.
+  void Remove(const std::filesystem::path& path);
+
   // Writes a new file beside this one, which then takes its place, so that a
   // write cut short never leaves half a file.
   void ReplaceFile(const std::filesystem::path& path, std::string_view text);

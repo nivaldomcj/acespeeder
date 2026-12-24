@@ -26,6 +26,7 @@ using ace::game::Rank;
 using ace::game::SaveData;
 using ace::game::STAGES;
 using Choice = ace::game::MenuScreen::Choice;
+using Deletion = ace::game::MenuScreen::Deletion;
 using Event = ace::game::MenuScreen::Event;
 using Page = ace::game::MenuScreen::Page;
 using ace::game::Sound;
@@ -82,6 +83,11 @@ namespace {
         event = Tick();
       }
       return event;
+    }
+
+    // As whoever runs the game does after a deletion.
+    void Note(bool isAll) {
+      menu.NoteDeletion(isAll);
     }
 
     [[nodiscard]] const MenuScreen& Menu() const {
@@ -588,9 +594,9 @@ TEST_CASE("in the settings the button changes a row as Left does") {
   for (OpenMenu* const menu : {&open, &other}) {
     menu->OpenMode(Choice::SETTINGS);
   }
-  const std::size_t rows = open.Menu().Rows(open.Settings()).size();
-  for (std::size_t row = 0; row < rows; ++row) {
-    CAPTURE(row);
+  // All but the last, which sets nothing.
+  while (open.Menu().ChosenRow() != Row::DELETE_SAVE) {
+    CAPTURE(static_cast<int>(open.Menu().ChosenRow()));
     const Options before = open.Settings();
     open.Tick({Control::BUTTON});
     CHECK(open.Menu().SoundStarted() == Sound::CURSOR);
@@ -611,7 +617,7 @@ TEST_CASE("our own rows come after the original's, and go around") {
   OpenMenu open;
   open.OpenMode(Choice::SETTINGS);
   open.Press(Control::UP);
-  CHECK(open.Menu().ChosenRow() == Row::VIBRATION);
+  CHECK(open.Menu().ChosenRow() == Row::DELETE_SAVE);
   open.Press(Control::DOWN);
   CHECK(open.Menu().ChosenRow() == Row::SOUND);
   open.Press(Control::DOWN);
@@ -660,7 +666,7 @@ TEST_CASE("only a window has a row on how it starts") {
   CHECK(open.Menu().Rows(save.options) ==
         std::vector{Row::SOUND, Row::GRAPHICS, Row::SCREEN_SIZE, Row::DISPLAY,
                     Row::PICTURE, Row::SMOOTHING, Row::LOOK, Row::MAP,
-                    Row::VIBRATION});
+                    Row::VIBRATION, Row::DELETE_SAVE});
   for (int i = 0; i < 4; ++i) {
     open.Press(Control::DOWN);
   }
@@ -689,7 +695,7 @@ TEST_CASE("a phone has no window to set") {
   const Options options;
   CHECK(MenuScreen({}, ace::game::STAGES, false).Rows(options) ==
         std::vector{Row::SOUND, Row::GRAPHICS, Row::PICTURE, Row::SMOOTHING,
-                    Row::LOOK, Row::MAP, Row::VIBRATION});
+                    Row::LOOK, Row::MAP, Row::VIBRATION, Row::DELETE_SAVE});
 }
 
 TEST_CASE("from any other size the window goes back to the one picked last") {
@@ -767,4 +773,147 @@ TEST_CASE("the doors open on the menu and close behind it") {
   open.Wait(10);
   CHECK(open.Menu().DoorsAhead().AreShown());
   CHECK(open.Ending() == Event::ATTRACT);
+}
+
+namespace {
+
+  // On the last row of the settings, with everything open and a race on the
+  // fourth stage picked last.
+  OpenMenu OnDelete() {
+    SaveData played;
+    played.bestRanks.fill(Rank::F);
+    OpenMenu open({}, played, {.course = {.stage = 3, .course = 2}});
+    open.OpenMode(Choice::SETTINGS);
+    open.Press(Control::UP);
+    REQUIRE(open.Menu().ChosenRow() == Row::DELETE_SAVE);
+    return open;
+  }
+
+}  // namespace
+
+TEST_CASE("deleting the saved game is asked first, and starts on no") {
+  OpenMenu open = OnDelete();
+  CHECK(open.Menu().CurrentDeletion() == Deletion::NONE);
+  // There is nothing to change to the left or the right.
+  for (const Control control : {Control::LEFT, Control::RIGHT}) {
+    CHECK(!open.Tick({control}));
+    CHECK(!open.Menu().SoundStarted());
+    CHECK(open.Menu().CurrentDeletion() == Deletion::NONE);
+    open.Tick();
+  }
+  CHECK(!open.Press(Control::BUTTON));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  CHECK(open.CurrentPage() == Page::SETTINGS);
+  // The rows wait behind it.
+  open.Press(Control::UP);
+  open.Press(Control::DOWN);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  CHECK(open.Menu().ChosenRow() == Row::DELETE_SAVE);
+  // Each answer has its side, so that a swipe that rests on the screen, which
+  // counts again and again, can't turn a no into a yes.
+  open.Tick({Control::RIGHT});
+  CHECK(!open.Menu().SoundStarted());
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  open.Tick();
+  for (int i = 0; i < 2; ++i) {
+    open.Tick({Control::LEFT});
+    CHECK(open.Menu().SoundStarted() ==
+          (i == 0 ? std::optional(Sound::CURSOR) : std::nullopt));
+    CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_YES);
+    open.Wait(20);
+  }
+  for (int i = 0; i < 2; ++i) {
+    open.Press(Control::RIGHT);
+    CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  }
+}
+
+TEST_CASE("quick taps don't run through the question") {
+  OpenMenu open = OnDelete();
+  // Four a second and faster: a tap on the left is the button at first, then
+  // picks yes, then is the button again.
+  constexpr int BETWEEN = 7;
+  const auto tap = [&open](Control control) {
+    const std::optional<Event> event = open.Tick({control});
+    open.Wait(BETWEEN);
+    return event;
+  };
+  CHECK(!tap(Control::BUTTON));
+  REQUIRE(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  CHECK(!tap(Control::LEFT));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  CHECK(!tap(Control::LEFT));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_YES);
+  CHECK(!tap(Control::BUTTON));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_YES);
+  CHECK(open.Menu().IsAskingToDelete());
+}
+
+TEST_CASE("no, and going back, delete nothing") {
+  OpenMenu open = OnDelete();
+  const Options before = open.Settings();
+  open.Press(Control::BUTTON);
+  // A button pressed twice too often picks no.
+  CHECK(!open.Press(Control::BUTTON));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::NONE);
+  // Going back leads to the page, also from yes.
+  open.Press(Control::BUTTON);
+  open.Press(Control::LEFT);
+  REQUIRE(open.Menu().CurrentDeletion() == Deletion::ASKED_YES);
+  CHECK(!open.Press(Control::BACK));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::NONE);
+  CHECK(open.CurrentPage() == Page::SETTINGS);
+  CHECK(open.Menu().ChosenRow() == Row::DELETE_SAVE);
+  // Also when the button comes with it.
+  open.Press(Control::BUTTON);
+  open.Press(Control::LEFT);
+  CHECK(!open.Tick({Control::BACK, Control::BUTTON}));
+  CHECK(open.Menu().CurrentDeletion() == Deletion::NONE);
+  open.Tick();
+  // It starts on no each time.
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
+  open.Press(Control::BACK);
+  CHECK(open.Settings() == before);
+  CHECK(open.Press(Control::BACK) == Event::SETTINGS_KEPT);
+}
+
+TEST_CASE("yes deletes the saved game, and the page says so until it is left") {
+  OpenMenu open = OnDelete();
+  open.Press(Control::BUTTON);
+  open.Press(Control::LEFT);
+  CHECK(open.Tick({Control::BUTTON}) == Event::SAVE_DELETED);
+  CHECK(open.Menu().SoundStarted() == Sound::CONFIRM);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::DONE);
+  CHECK(open.CurrentPage() == Page::SETTINGS);
+  open.Wait(50);
+  open.Press(Control::UP);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::DONE);
+  CHECK(open.Press(Control::BACK) == Event::SETTINGS_KEPT);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::NONE);
+  open.Wait(50);
+  // The last pick went with it: Practice starts on the first course.
+  open.Press(Control::LEFT);
+  open.Press(Control::LEFT);
+  REQUIRE(open.Menu().Chosen() == Choice::PRACTICE);
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().Setup().course == CourseNumber{});
+}
+
+TEST_CASE("the menu learns that not all of the saved game could go") {
+  MenuScreen untouched;
+  untouched.NoteDeletion(false);
+  CHECK(untouched.CurrentDeletion() == Deletion::NONE);
+  OpenMenu open = OnDelete();
+  open.Press(Control::BUTTON);
+  open.Press(Control::LEFT);
+  REQUIRE(open.Press(Control::BUTTON) == Event::SAVE_DELETED);
+  open.Note(true);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::DONE);
+  open.Note(false);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::PARTLY);
+  open.Wait(50);
+  // It can be tried again.
+  open.Press(Control::BUTTON);
+  CHECK(open.Menu().CurrentDeletion() == Deletion::ASKED_NO);
 }

@@ -17,7 +17,9 @@ namespace ace::platform {
   // of the two arrows' middle the finger is on, and can slide over to; the
   // right half pushes; the upper corners change the camera and pause.
   // Everywhere else a swipe is a press of its direction's key, which is held
-  // when the finger stays a while, and a tap one of the button.
+  // when the finger stays a while, and a tap one of the button; at a question
+  // with an answer on each side only on the chosen answer's side, while on the
+  // other it picks that one.
   class Touches {
   public:
     // What fingers do on the screen the game is on.
@@ -28,6 +30,8 @@ namespace ace::platform {
       bool canPause = false;
       // Where there is a way back, which the left corner goes.
       bool goesBack = false;
+      // At such a question, the side of the chosen answer: LEFT or RIGHT.
+      std::optional<game::Control> answer;
       // What the camera's corner picks in a race.
       game::Control nextView = game::Control::VIEW_1;
 

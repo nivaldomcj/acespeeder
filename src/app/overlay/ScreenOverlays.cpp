@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // The words over the screens around the races. Original: 0x423c30 (menu),
 // 0x417270 (course demo) and 0x40f820 (closing).
@@ -77,6 +78,17 @@ namespace ace::app {
 
     // The original has Setting for the mode and Option Setting on its page.
     constexpr std::string_view SETTINGS = "Settings";
+    // Our last row there, and the question it leads to.
+    constexpr std::string_view DELETE_SAVE = "Delete Saved Game";
+
+    // Where the title stands when it and the lines under it, the last of them
+    // so far below it, are to be in the middle of the settings' board.
+    constexpr float TitleOnBoard(float toLast) {
+      constexpr float BOARD_MIDDLE = 241.0f;
+      // From a line's place to the middle of its letters.
+      constexpr float LETTERS = 13.0f;
+      return BOARD_MIDDLE - LETTERS - toLast / 2.0f;
+    }
 
     std::string ModeText(MenuScreen::Choice choice, const GameText& texts) {
       using Choice = MenuScreen::Choice;
@@ -235,7 +247,56 @@ namespace ace::app {
               .label = "Vibration",
               .value = OnOrOff(options.vibration, texts),
           };
+        case SettingRow::DELETE_SAVE:
+          // Its value is what came of it: DeletionText.
+          return {.label = std::string(DELETE_SAVE), .value = ""};
       }
+    }
+
+    // What came of deleting the saved game, if anything.
+    std::string_view DeletionText(MenuScreen::Deletion deletion) {
+      switch (deletion) {
+        case MenuScreen::Deletion::DONE:
+          return "DONE";
+        case MenuScreen::Deletion::PARTLY:
+          return "NOT ALL";
+        default:
+          return "";
+      }
+    }
+
+    // In the place of the rows, in our words: the original asks only whether
+    // to keep a replay, and its answers say so.
+    void AddDeleteQuestion(Overlay& overlay, const MenuScreen& menu) {
+      constexpr float SIZE = 12.0f;
+      constexpr float TO_TEXT = 50.0f;
+      constexpr float TO_ANSWERS = 190.0f;
+      constexpr float TITLE = TitleOnBoard(TO_ANSWERS);
+      overlay.lines.push_back(
+          Centered(std::format("{}?", DELETE_SAVE), TITLE, 14.0f));
+      float y = TITLE + TO_TEXT;
+      for (const char* const line : {
+               "Your open stages and machines,",
+               "ranks, best times and own replays",
+               "will be gone for good, the remix's too.",
+               "The settings stay.",
+           }) {
+        overlay.lines.push_back(Centered(line, y, SIZE));
+        y += 26.0f;
+      }
+      const bool isYes =
+          menu.CurrentDeletion() == MenuScreen::Deletion::ASKED_YES;
+      const bool isMarked = IsMarkedAt(game::ScreenTimeAt(menu.PageTicks()));
+      const auto add = [&](std::string_view answer, bool isChosen, float x) {
+        TextLine line =
+            Centered(isChosen && isMarked ? std::format("<<{}>>", answer)
+                                          : std::string(answer),
+                     TITLE + TO_ANSWERS, 14.0f);
+        line.x = x;
+        overlay.lines.push_back(line);
+      };
+      add("YES", isYes, 240.0f);
+      add("NO", !isYes, 400.0f);
     }
 
     void AddSettingsPage(Overlay& overlay, const MenuScreen& menu,
@@ -243,16 +304,23 @@ namespace ace::app {
       // The board has come down by then.
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
-      constexpr float TOP = 180.0f;
-      // Ten rows fit on the board.
+      constexpr float TO_ROWS = 36.0f;
+      // Eleven rows fit on the board.
       constexpr float ROW = 22.5f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
       using SettingRow = MenuScreen::SettingRow;
-      overlay.lines.push_back(Centered(std::string(SETTINGS), 140.0f, 14.0f));
-      float y = TOP;
-      for (const SettingRow row : menu.Rows(options)) {
+      if (menu.IsAskingToDelete()) {
+        AddDeleteQuestion(overlay, menu);
+        return;
+      }
+      const std::vector<SettingRow> rows = menu.Rows(options);
+      const float title =
+          TitleOnBoard(TO_ROWS + static_cast<float>(rows.size() - 1) * ROW);
+      overlay.lines.push_back(Centered(std::string(SETTINGS), title, 14.0f));
+      float y = title + TO_ROWS;
+      for (const SettingRow row : rows) {
         if (row == menu.ChosenRow()) {
           overlay.lines.push_back({
               .text = texts.Get(Text::OPTION_CURSOR),
@@ -261,25 +329,35 @@ namespace ace::app {
               .size = SIZE,
           });
         }
-        const auto [label, value] = TextsOf(row, options, texts);
+        const RowTexts shown = TextsOf(row, options, texts);
+        const std::string value =
+            row == SettingRow::DELETE_SAVE
+                ? std::string(DeletionText(menu.CurrentDeletion()))
+                : shown.value;
         overlay.lines.push_back({
-            .text = label,
+            .text = shown.label,
             .x = 150.0f,
             .y = y,
             .size = SIZE,
         });
-        overlay.lines.push_back({
-            .text = value,
-            .x = 500.0f,
-            .y = y,
-            .size = SIZE,
-            .align = Align::RIGHT,
-        });
+        if (!value.empty()) {
+          overlay.lines.push_back({
+              .text = value,
+              .x = 500.0f,
+              .y = y,
+              .size = SIZE,
+              .align = Align::RIGHT,
+          });
+        }
         y += ROW;
       }
     }
 
   }  // namespace
+
+  bool IsMarkedAt(double time) {
+    return static_cast<int>(time) % 20 < 10;
+  }
 
   SheetPart At(Sheet sheet, const render::Rectangle& from, float x, float y) {
     return {

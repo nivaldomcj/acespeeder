@@ -100,6 +100,17 @@ namespace ace::game {
     return replays;
   }
 
+  int Game::DeletionCount() const {
+    return deletionCount;
+  }
+
+  void Game::NoteDeletion(bool isAll, const CourseSet& replaysLeft) {
+    replays = replaysLeft;
+    if (auto* const menu = std::get_if<MenuScreen>(&screen)) {
+      menu->NoteDeletion(isAll);
+    }
+  }
+
   int Game::SaveCount() const {
     return saveCount;
   }
@@ -162,6 +173,15 @@ namespace ace::game {
       case MenuScreen::Event::SETTINGS_KEPT:
         ++saveCount;
         break;
+      case MenuScreen::Event::SAVE_DELETED: {
+        SaveData fresh;
+        fresh.options = save.options;
+        save = fresh;
+        picked = {};
+        ++deletionCount;
+        ++saveCount;
+        break;
+      }
     }
   }
 
@@ -348,6 +368,7 @@ namespace ace::game {
     looks.AddTo(fingerprint);
     save.AddTo(fingerprint);
     fingerprint.Add(saveCount);
+    fingerprint.Add(deletionCount);
     // The kept replay is only handed out: the race it came from is in here
     // already.
     fingerprint.Add(keptReplayCount);

@@ -89,6 +89,9 @@ namespace ace::app {
     void Vibrate(const std::optional<game::Motors>& felt);
     // Starts counting time anew, so what went by is never made up for.
     void RestartClock();
+    // Puts a new save in the old one's place and takes the player's replays
+    // away when the player has asked for it. The settings stay.
+    void DeleteSave();
     // Writes the save and the settings when the game has changed them.
     void KeepSave();
     [[nodiscard]] assets::Settings SettingsNow() const;
@@ -127,6 +130,7 @@ namespace ace::app {
     TouchButtons touchButtons;
 
     int savedCount = 0;
+    int deletedCount = 0;
     int keptReplayCount = 0;
     platform::Keyboard keyboard;
     platform::Gamepads gamepads;

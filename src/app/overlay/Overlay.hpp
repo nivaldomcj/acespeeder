@@ -56,6 +56,10 @@ namespace ace::app {
       .blue = 64.0f / 255.0f,
   };
 
+  // Whether a chosen answer is marked at this time on its screen's clock: it
+  // blinks.
+  bool IsMarkedAt(double time);
+
   // A word where the original has a picture of one, or of a number.
   struct PicturedWord {
     std::string text;
