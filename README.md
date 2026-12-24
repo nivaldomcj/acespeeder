@@ -9,7 +9,7 @@ This is a port of it (version 1.00, the 2005 Windows rebuild) to macOS, iOS/iPad
 - **Three ways to play:** Racing, a whole stage in a row for a rank; Practice, one course; and Replay, to watch the best runs
 - **Keyboard, gamepad or touch,** on a computer, a phone or a tablet
 
-The port is finished and plays on all five systems; on Android it has only run on virtual phones so far. It is a personal project, not affiliated with AceSpeeder's authors, and you need your own copy of the game to build and play it.
+The port is finished and plays on all five systems. It is a personal project, not affiliated with AceSpeeder's authors, and you need your own copy of the game to build and play it.
 
 ## Improvements over the original
 
