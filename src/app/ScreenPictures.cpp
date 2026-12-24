@@ -1,5 +1,6 @@
 #include "app/ScreenPictures.hpp"
 
+#include "app/overlay/RaceMap.hpp"
 #include "game/base/Ticks.hpp"
 #include "game/car/Grid.hpp"
 #include "render/course/Effects.hpp"
@@ -179,6 +180,7 @@ namespace ace::app {
   void ScreenPictures::Prepare(const game::Course& next) {
     // Built when the race or course demo dresses it.
     loaded = next;
+    map.emplace(*gpu, next);
     dressing.reset();
     course.reset();
     // Brings the models of every machine over now, while time stands
@@ -223,6 +225,12 @@ namespace ace::app {
                },
                frame.aspect);
     }
+    AddMap(scene, game, part, frame);
+    const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
+    if (race != nullptr && race->CurrentPhase() == RaceScreen::Phase::FLY_BY) {
+      // The first of these is behind the doors, as with the map.
+      painter.Ready(RaceLetters(texts), frame);
+    }
     painter.Add(scene.flats, OverlayOf(game, part, frame), frame);
     if (rate) {
       // Shut doors don't hide it.
@@ -231,6 +239,27 @@ namespace ace::app {
       painter.Add(scene.above, overlay, frame);
     }
     return scene;
+  }
+
+  void ScreenPictures::AddMap(render::Scene& scene, const game::Game& game,
+                              float part, const PictureFrame& frame) {
+    const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
+    if (race == nullptr || !map || !game.Saved().options.showsMap) {
+      return;
+    }
+    // Drawn in the fly-by, before it shows, so that no picture of the race
+    // has to wait for it.
+    map->SetScale(frame.scale);
+    // A phone's buttons go away in the pause. The map stays where it stood
+    // beside them, unless the window has changed.
+    if (race->CurrentPhase() != RaceScreen::Phase::PAUSE ||
+        frame.scale != mapFrame.scale || frame.margin != mapFrame.margin) {
+      mapFrame = frame;
+    }
+    if (const auto shown = RaceMapOf(*race, game.Setup().mode, map->Map(), part,
+                                     mapFrame.room)) {
+      map->Add(scene.flats, *shown, frame);
+    }
   }
 
   Overlay ScreenPictures::OverlayOf(const game::Game& game, float part,

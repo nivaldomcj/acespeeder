@@ -64,6 +64,8 @@ namespace ace::game {
     // Whether flames, pads and lamps glow, and the flames light the road: a
     // part of the graphics option that the original doesn't have.
     bool glow = true;
+    // Whether a race shows the small map of its course.
+    bool showsMap = true;
     // Whether the pictures a second are written on the screen.
     bool showsFrameRate = false;
     // The window's size now when it isn't the one picked: in fullscreen,

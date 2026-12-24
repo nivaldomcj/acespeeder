@@ -28,6 +28,10 @@ namespace ace::app {
     void Add(std::vector<render::FlatItem>& flats, const Overlay& overlay,
              const PictureFrame& frame);
 
+    // Draws the letters of an overlay that comes later in this frame, so that
+    // its first picture doesn't have to wait for them.
+    void Ready(const Overlay& later, const PictureFrame& frame);
+
   private:
     // By Sheet.
     std::vector<render::Texture> sheets;

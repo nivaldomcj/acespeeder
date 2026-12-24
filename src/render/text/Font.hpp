@@ -15,6 +15,8 @@ namespace ace::render {
   struct LetterShape {
     float cell = 0.0f;
     bool isSlanted = false;
+    // How many times wider it is than the font has it.
+    float stretch = 1.0f;
 
     auto operator<=>(const LetterShape&) const = default;
   };
@@ -42,7 +44,7 @@ namespace ace::render {
     Font& operator=(const Font&) = delete;
     ~Font();
 
-    // How far the next letter is, in pixels.
+    // How far the next letter is, in pixels, unless they are stretched.
     [[nodiscard]] float Advance(char letter, float cell) const;
 
     [[nodiscard]] Letter Draw(char letter, const LetterShape& shape) const;

@@ -2,6 +2,7 @@
 #include "app/overlay/GlowingWords.hpp"
 #include "app/overlay/Overlay.hpp"
 #include "game/base/Ticks.hpp"
+#include "render/text/TekturFont.hpp"
 
 #include <array>
 #include <cstddef>
@@ -63,14 +64,15 @@ namespace ace::app {
       return Centered(text, 220.0f, 10.0f, BLUE);
     }
 
-    // Mode, Machine or Stage Select: one under the other in their sheet.
-    SheetPart PageTitle(int number) {
-      constexpr float WIDTH = 420.0f;
-      constexpr float HEIGHT = 60.0f;
-      const float top = static_cast<float>(number) * HEIGHT;
-      return At(Sheet::MENU_TITLES,
-                {.top = top, .right = WIDTH, .bottom = top + HEIGHT}, 110.0f,
-                80.0f);
+    // What a page is for, at its top.
+    TextLine PageTitle(const std::string& text) {
+      return LineFor({
+          .text = text,
+          .x = MIDDLE,
+          .line = 126.0f,
+          .height = 32.0f,
+          .color = {.red = 1.0f, .green = 1.0f},
+      });
     }
 
     Text ModeText(MenuScreen::Choice choice) {
@@ -100,7 +102,7 @@ namespace ace::app {
           },
       };
       constexpr Color GREY{.red = 0.9f, .green = 0.9f, .blue = 0.9f};
-      overlay.pictures.push_back(PageTitle(1));
+      overlay.lines.push_back(PageTitle("Machine Select"));
       overlay.lines.push_back(Help(texts.Get(Text::MENU_MACHINE_HELP)));
       overlay.lines.push_back({
           .text = texts.Get(Following(Text::MACHINE_1, machine)),
@@ -215,6 +217,11 @@ namespace ace::app {
                            ? texts.Get(Text::OPTION_OFF)
                            : std::format("{}X", 2 * options.smoothing),
           };
+        case SettingRow::MAP:
+          return {
+              .label = "Map",
+              .value = OnOrOff(options.showsMap, texts),
+          };
         case SettingRow::FRAME_RATE:
           return {
               .label = "FPS Counter",
@@ -234,8 +241,8 @@ namespace ace::app {
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
       constexpr float TOP = 180.0f;
-      // Nine rows fit on the board.
-      constexpr float ROW = 25.0f;
+      // Ten rows fit on the board.
+      constexpr float ROW = 22.5f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
@@ -286,6 +293,22 @@ namespace ace::app {
     };
   }
 
+  TextLine LineFor(const PicturedWord& word) {
+    // The original's letters are so much wider than the font's.
+    constexpr float STRETCH = 1.25f;
+    const float cell = word.height / render::TEKTUR_CAPITAL;
+    return {
+        .text = word.text,
+        .x = word.x,
+        .y = word.line - cell * render::TEKTUR_LINE,
+        .size = cell / 2.0f,
+        .color = word.color,
+        .align = word.align,
+        .isSlanted = false,
+        .stretch = STRETCH,
+    };
+  }
+
   std::string StageText(const GameText& texts, Text key, int stage,
                         std::optional<int> course) {
     constexpr std::string_view ORIGINALS = "Stage";
@@ -305,21 +328,13 @@ namespace ace::app {
     constexpr float EDGE = 8.0f;
     // Just under a replay's label.
     constexpr float TOP = 460.0f;
-    constexpr float SHADOW = 1.0f;
-    const TextLine line{
+    overlay.lines.push_back({
         .text = std::format("{} FPS", rate),
         .x = room.Right(TOP, TOP + 2.0f * SIZE) - EDGE,
         .y = TOP,
         .size = SIZE,
         .align = Align::RIGHT,
-    };
-    // To be read before a white sky too.
-    TextLine shadow = line;
-    shadow.x += SHADOW;
-    shadow.y += SHADOW;
-    shadow.color = Color{};
-    overlay.lines.push_back(shadow);
-    overlay.lines.push_back(line);
+    });
   }
 
   Overlay MenuOverlay(const MenuScreen& menu, const game::CourseSet& replays,
@@ -341,7 +356,7 @@ namespace ace::app {
         break;
       }
       case Page::MODES:
-        overlay.pictures.push_back(PageTitle(0));
+        overlay.lines.push_back(PageTitle("Mode Select"));
         overlay.lines.push_back(Help(texts.Get(Text::MENU_MODE_HELP)));
         overlay.lines.push_back(ChosenName(texts.Get(ModeText(menu.Chosen()))));
         break;
@@ -356,7 +371,7 @@ namespace ace::app {
         break;
       case Page::STAGES: {
         const int stage = setup.course.stage;
-        overlay.pictures.push_back(PageTitle(2));
+        overlay.lines.push_back(PageTitle("Stage Select"));
         overlay.lines.push_back(Help(texts.Get(Text::MENU_STAGE_HELP)));
         overlay.lines.push_back(
             ChosenName(StageText(texts, Text::MENU_STAGE_NUMBER, stage)));
@@ -375,7 +390,7 @@ namespace ace::app {
         break;
       }
       case Page::COURSES:
-        overlay.pictures.push_back(PageTitle(2));
+        overlay.lines.push_back(PageTitle("Stage Select"));
         overlay.lines.push_back(Help(texts.Get(Text::MENU_STAGE_HELP)));
         overlay.lines.push_back(ChosenName(StageText(
             texts, Text::RACE_STAGE, setup.course.stage, setup.course.course)));
@@ -437,18 +452,15 @@ namespace ace::app {
     }
     if (const auto credit = demo.CreditShown()) {
       const Place& place = PLACES.at(static_cast<std::size_t>(*credit));
-      // First their shadow.
-      for (const float away : {1.0f, 0.0f}) {
-        for (const bool isName : {false, true}) {
-          overlay.lines.push_back({
-              .text = texts.Get(isName ? place.name : place.role),
-              .x = place.x + away,
-              .y = place.y + away + (isName ? 30.0f : 0.0f),
-              .size = SIZE,
-              .color = away > 0.0f ? Color{} : WHITE,
-              .align = place.align,
-          });
-        }
+      // The original gives them a shadow. Ours have an edge, like all words.
+      for (const bool isName : {false, true}) {
+        overlay.lines.push_back({
+            .text = texts.Get(isName ? place.name : place.role),
+            .x = place.x,
+            .y = place.y + (isName ? 30.0f : 0.0f),
+            .size = SIZE,
+            .align = place.align,
+        });
       }
     }
     if (demo.ShownPart() == Demo::Part::DRIVE) {

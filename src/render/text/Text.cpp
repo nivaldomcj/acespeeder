@@ -1,6 +1,9 @@
 #include "render/text/Text.hpp"
 
+#include "render/text/Rim.hpp"
+
 #include <cmath>
+#include <optional>
 
 namespace ace::render {
 
@@ -23,10 +26,11 @@ namespace ace::render {
     }
   }
 
-  float TextWriter::WidthOf(std::string_view text, float size) const {
+  float TextWriter::WidthOf(std::string_view text, float size,
+                            float stretch) const {
     float width = 0.0f;
     for (const char letter : text) {
-      width += font.Advance(letter, CellOf(size));
+      width += font.Advance(letter, CellOf(size)) * stretch;
     }
     return width;
   }
@@ -37,44 +41,58 @@ namespace ace::render {
     const LetterShape shape{
         .cell = CellOf(line.size) * scale.down,
         .isSlanted = line.isSlanted,
+        .stretch = line.stretch,
     };
-    float x = line.x * scale.across;
-    const float width = WidthOf(line.text, line.size) * scale.down;
+    float start = line.x * scale.across;
+    const float width =
+        WidthOf(line.text, line.size, line.stretch) * scale.down;
     if (line.align == Align::CENTER) {
-      x -= width / 2.0f;
+      start -= width / 2.0f;
     } else if (line.align == Align::RIGHT) {
-      x -= width;
+      start -= width;
     }
     const float y = std::round(line.y * scale.down);
-    for (const char letter : line.text) {
-      const Drawn& drawn = Find(letter, shape);
-      if (drawn.texture) {
-        // On whole pixels, where the letter was drawn for.
-        const float left = std::round(x) + drawn.left;
-        const float top = y + drawn.top;
-        const Texture& texture = *drawn.texture;
-        flats.push_back({
-            .texture = &texture,
-            .from = {.right = texture.Width(), .bottom = texture.Height()},
-            .to =
-                {
-                    .left = left / scale.across,
-                    .top = top / scale.down,
-                    .right = (left + texture.Width()) / scale.across,
-                    .bottom = (top + texture.Height()) / scale.down,
-                },
-            .tint = line.color,
-        });
+    const auto addAll = [&](const std::optional<float>& rim,
+                            const Color& color) {
+      float x = start;
+      for (const char letter : line.text) {
+        const Drawn& drawn =
+            Find({.letter = letter, .shape = shape, .rim = rim});
+        if (drawn.texture) {
+          // On whole pixels, where the letter was drawn for.
+          const float left = std::round(x) + drawn.left;
+          const float top = y + drawn.top;
+          const Texture& texture = *drawn.texture;
+          flats.push_back({
+              .texture = &texture,
+              .from = {.right = texture.Width(), .bottom = texture.Height()},
+              .to =
+                  {
+                      .left = left / scale.across,
+                      .top = top / scale.down,
+                      .right = (left + texture.Width()) / scale.across,
+                      .bottom = (top + texture.Height()) / scale.down,
+                  },
+              .tint = color,
+          });
+        }
+        x += font.Advance(letter, shape.cell) * line.stretch;
       }
-      x += font.Advance(letter, shape.cell);
+    };
+    // First, or a letter's edge would lie over the letter before it.
+    if (line.rim > 0.0f) {
+      addAll(line.rim * scale.down, WHITE);
     }
+    addAll(std::nullopt, line.color);
   }
 
-  const TextWriter::Drawn& TextWriter::Find(char letter,
-                                            const LetterShape& shape) {
-    const auto [place, isNew] = letters.try_emplace({letter, shape});
+  const TextWriter::Drawn& TextWriter::Find(const Look& look) {
+    const auto [place, isNew] = letters.try_emplace(look);
     if (isNew) {
-      const Letter drawn = font.Draw(letter, shape);
+      Letter drawn = font.Draw(look.letter, look.shape);
+      if (look.rim) {
+        drawn = RimOf(drawn, *look.rim);
+      }
       place->second.left = drawn.left;
       place->second.top = drawn.top;
       if (!drawn.picture.pixels.empty()) {

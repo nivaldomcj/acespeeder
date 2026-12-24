@@ -287,6 +287,9 @@ namespace ace::app {
     if (std::holds_alternative<game::ExitScreen>(game.CurrentScreen())) {
       return SDL_APP_SUCCESS;
     }
+    // The buttons of what the game is at now: the last tick may have ended a
+    // pause, and the race's display stands beside them.
+    touches.SetUse(TouchUseOf(game));
     render::Scene scene = pictures->Draw(
         game, runner.Fraction(), Frame(),
         game.Saved().options.showsFrameRate ? frameRate.Shown() : std::nullopt);

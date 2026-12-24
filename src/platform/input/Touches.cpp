@@ -204,9 +204,7 @@ namespace ace::platform {
     tapTicks = 0;
   }
 
-  ControlSet Touches::TakeControls(const Use& newUse) {
-    // Half a second, so that a slow swipe is still one step.
-    constexpr int PATIENCE = 15;
+  void Touches::SetUse(const Use& newUse) {
     const bool isOtherUse = newUse.isDriving != use.isDriving;
     use = newUse;
     if (isOtherUse) {
@@ -215,6 +213,12 @@ namespace ace::platform {
         PlaceThumbs();
       }
     }
+  }
+
+  ControlSet Touches::TakeControls(const Use& newUse) {
+    // Half a second, so that a slow swipe is still one step.
+    constexpr int PATIENCE = 15;
+    SetUse(newUse);
     ControlSet controls = tapped;
     tapped = {};
     if (tapTicks > 0) {

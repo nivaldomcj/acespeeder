@@ -153,6 +153,7 @@ add_library(ace_render STATIC
   src/render/models/ParticleCloud.cpp
   src/render/models/PropModels.cpp
   src/render/text/Font.cpp
+  src/render/text/Rim.cpp
   src/render/text/TekturFont.cpp
   src/render/text/Text.cpp
   src/render/text/VgaFont.cpp
@@ -225,12 +226,16 @@ set(appSources
   src/app/display/PictureFrame.cpp
   src/app/display/PlayersWindow.cpp
   src/app/display/Room.cpp
+  src/app/display/Strokes.cpp
   src/app/display/WindowControl.cpp
   src/app/display/WindowSize.cpp
   src/app/input/InputUse.cpp
   src/app/input/TouchButtons.cpp
+  src/app/overlay/CourseMap.cpp
+  src/app/overlay/DrawnMap.cpp
   src/app/overlay/GlowingWords.cpp
   src/app/overlay/OverlayPainter.cpp
+  src/app/overlay/RaceMap.cpp
   src/app/overlay/RaceOverlay.cpp
   src/app/overlay/ScreenOverlays.cpp
   src/app/overlay/StartMessage.cpp
@@ -428,12 +433,16 @@ if(ACE_TESTS)
       src/app/display/FrameRate.cpp
       src/app/display/PictureFrame.cpp
       src/app/display/Room.cpp
+      src/app/display/Strokes.cpp
       src/app/display/WindowControl.cpp
       src/app/display/WindowSize.cpp
       src/app/input/InputUse.cpp
       src/app/input/TouchButtons.cpp
+      src/app/overlay/CourseMap.cpp
+      src/app/overlay/DrawnMap.cpp
       src/app/overlay/GlowingWords.cpp
       src/app/overlay/OverlayPainter.cpp
+      src/app/overlay/RaceMap.cpp
       src/app/overlay/RaceOverlay.cpp
       src/app/overlay/ScreenOverlays.cpp
       src/app/overlay/StartMessage.cpp
@@ -443,12 +452,16 @@ if(ACE_TESTS)
       tests/app/display/FrameRateTest.cpp
       tests/app/display/PictureFrameTest.cpp
       tests/app/display/RoomTest.cpp
+      tests/app/display/StrokesTest.cpp
       tests/app/display/WindowControlTest.cpp
       tests/app/display/WindowSizeTest.cpp
       tests/app/input/InputUseTest.cpp
       tests/app/input/TouchButtonsTest.cpp
+      tests/app/overlay/CourseMapTest.cpp
+      tests/app/overlay/DrawnMapTest.cpp
       tests/app/overlay/GlowingWordsTest.cpp
       tests/app/overlay/OverlayTest.cpp
+      tests/app/overlay/RaceMapTest.cpp
       tests/app/overlay/StartMessageTest.cpp
       tests/assets/extractor/InstallerTest.cpp
       tests/assets/extractor/archive/CabinetTest.cpp

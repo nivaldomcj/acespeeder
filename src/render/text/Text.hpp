@@ -28,6 +28,10 @@ namespace ace::render {
     Color color = WHITE;
     Align align = Align::LEFT;
     bool isSlanted = true;
+    // How many times wider the letters are than the font has them.
+    float stretch = 1.0f;
+    // How wide the dark edge around them is (Rim.hpp), none at 0.
+    float rim = 0.0f;
 
     bool operator==(const TextLine&) const = default;
   };
@@ -44,11 +48,22 @@ namespace ace::render {
     void SetScale(PixelScale newScale);
 
     // How wide a text is, in the screen's units.
-    [[nodiscard]] float WidthOf(std::string_view text, float size) const;
+    [[nodiscard]] float WidthOf(std::string_view text, float size,
+                                float stretch = 1.0f) const;
 
     void Add(std::vector<FlatItem>& flats, const TextLine& line);
 
   private:
+    // What there is to draw, in pixels.
+    struct Look {
+      char letter = ' ';
+      LetterShape shape;
+      // Its dark edge's width, for the edge alone; none for the letter.
+      std::optional<float> rim;
+
+      auto operator<=>(const Look&) const = default;
+    };
+
     struct Drawn {
       // None for a space.
       std::optional<Texture> texture;
@@ -56,12 +71,12 @@ namespace ace::render {
       float top = 0.0f;
     };
 
-    const Drawn& Find(char letter, const LetterShape& shape);
+    const Drawn& Find(const Look& look);
 
     const Gpu* gpu;
     Font font;
     PixelScale scale;
-    std::map<std::pair<char, LetterShape>, Drawn> letters;
+    std::map<Look, Drawn> letters;
   };
 
 }  // namespace ace::render

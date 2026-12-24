@@ -187,6 +187,19 @@ TEST_CASE("thumbs that wait for the race drive it, but don't pause it") {
         ControlSet{Control::BUTTON, Control::LEFT});
 }
 
+TEST_CASE("the buttons are a race's as soon as it goes on") {
+  Touches touches(true);
+  Fingers fingers(touches);
+  CHECK(touches.TakeControls(CHOOSING) == ControlSet{});
+  fingers.DownOn(1, touches.Layout().push);
+  CHECK(!IsShown(touches, Button::PUSH));
+  // Before the next tick takes its controls: a picture can come first.
+  touches.SetUse(DRIVING);
+  CHECK(IsShown(touches, Button::PUSH));
+  CHECK(IsHeld(touches, Button::PUSH));
+  CHECK(touches.TakeControls(DRIVING) == ControlSet{Control::BUTTON});
+}
+
 TEST_CASE("fingers that are taken away leave nothing held") {
   Touches touches(true);
   Fingers fingers(touches);

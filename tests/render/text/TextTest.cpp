@@ -1,10 +1,12 @@
 #include "assets/files/DataError.hpp"
 #include "render/MadeFont.hpp"
 #include "render/TestGpu.hpp"
+#include "render/text/Rim.hpp"
 #include "render/text/Text.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -78,6 +80,17 @@ TEST_CASE("a slanted letter leans to the right and stands on the line") {
   CHECK(Covered(bar, 2, 80) == 255);
   CHECK(Covered(bar, 2, 1) == 0);
   CHECK(Covered(bar, 46, 1) == 255);
+}
+
+TEST_CASE("a letter can be wider than the font has it") {
+  const Font font = TheMadeFont();
+  const Letter bar = font.Draw('I', {.cell = 100.0f, .stretch = 1.5f});
+  // From 15 to 45 pixels, and as high as ever.
+  CHECK(bar.picture.width == 32);
+  CHECK(bar.picture.height == 82);
+  CHECK(bar.left == 14.0f);
+  CHECK(bar.top == -1.0f);
+  CHECK(Covered(bar, 30, 40) == 255);
 }
 
 TEST_CASE("what is not a font is refused") {
@@ -154,6 +167,86 @@ TEST_CASE("a line of text is put on whole pixels across and down apart") {
           Approx(static_cast<float>(bar.picture.width)));
     CHECK((letter.to.bottom - letter.to.top) * 1.5f ==
           Approx(static_cast<float>(bar.picture.height)));
+  }
+}
+
+TEST_CASE("a stretched line of text has its letters farther apart") {
+  const TestGpu gpu;
+  TextWriter writer(gpu.Get(), TheMadeFont());
+  CHECK(writer.WidthOf("I I", 50.0f, 1.5f) == Approx(195.0f));
+  std::vector<FlatItem> flats;
+  writer.Add(flats, {
+                        .text = "I I",
+                        .x = 200.0f,
+                        .size = 50.0f,
+                        .align = Align::RIGHT,
+                        .isSlanted = false,
+                        .stretch = 1.5f,
+                    });
+  REQUIRE(flats.size() == 2);
+  // It ends at its point: the second letter's 60 units before it.
+  CHECK(flats.back().to.left == Approx(200.0f - 60.0f + 14.0f));
+  CHECK(flats.front().to.left == Approx(flats.back().to.left - 135.0f));
+}
+
+TEST_CASE("text has a dark edge around it where it is asked for") {
+  const TestGpu gpu;
+  TextWriter writer(gpu.Get(), TheMadeFont());
+  const float scale = GENERATE(1.0f, 2.0f);
+  CAPTURE(scale);
+  writer.SetScale({.across = scale, .down = scale});
+  constexpr float RIM = 2.0f;
+  Scene scene{.background = {.green = 1.0f}};
+  // Bars from 100 to 120 and from 140 to 160 units, 80 high.
+  writer.Add(scene.flats, {
+                              .text = "II",
+                              .x = 90.0f,
+                              .y = 50.0f,
+                              .size = 50.0f,
+                              .color = {.red = 1.0f},
+                              .isSlanted = false,
+                              .rim = RIM,
+                          });
+  // All edges lie under all letters: one never covers the letter before it.
+  REQUIRE(scene.flats.size() == 4);
+  CHECK(scene.flats.at(2).tint == ace::render::Color{.red = 1.0f});
+  CHECK(scene.flats.at(3).tint == ace::render::Color{.red = 1.0f});
+  CHECK(scene.flats.at(0).to.left <= scene.flats.at(2).to.left - RIM);
+  CHECK(scene.flats.at(1).to.bottom >= scene.flats.at(3).to.bottom + RIM);
+
+  const Picture picture = PictureRenderer(gpu.Get()).Draw(
+      scene, static_cast<std::uint32_t>(640.0f * scale),
+      static_cast<std::uint32_t>(480.0f * scale));
+  const auto at = [&](float x, float y) {
+    const auto pixel =
+        picture.pixels.begin() +
+        static_cast<std::ptrdiff_t>(
+            (static_cast<std::size_t>(y * scale) * picture.width +
+             static_cast<std::size_t>(x * scale)) *
+            Picture::BYTES_PER_PIXEL);
+    return std::array<int, 3>{*pixel, *(pixel + 1), *(pixel + 2)};
+  };
+  constexpr std::array GROUND{0, 255, 0};
+  constexpr std::array LETTER{255, 0, 0};
+  const auto isEdge = [](const std::array<int, 3>& color) {
+    // It lets a little of the ground through.
+    return color.at(0) == 0 && color.at(2) == 0 &&
+           std::abs(color.at(1) -
+                    std::lround(255.0f * (1.0f - ace::render::RIM_COVERS))) <=
+               2;
+  };
+  for (const float bar : {100.0f, 140.0f}) {
+    CAPTURE(bar);
+    CHECK(at(bar + 0.5f, 90.0f) == LETTER);
+    CHECK(at(bar + 19.5f, 90.0f) == LETTER);
+    CHECK(isEdge(at(bar - 1.5f, 90.0f)));
+    CHECK(isEdge(at(bar + 20.5f, 90.0f)));
+    CHECK(isEdge(at(bar + 10.0f, 48.5f)));
+    CHECK(isEdge(at(bar + 10.0f, 131.0f)));
+    CHECK(at(bar - 3.5f, 90.0f) == GROUND);
+    CHECK(at(bar + 23.0f, 90.0f) == GROUND);
+    // Round at the corners: next to nothing where a square one would be.
+    CHECK(at(bar - 2.0f + 0.1f, 48.1f).at(1) > 200);
   }
 }
 

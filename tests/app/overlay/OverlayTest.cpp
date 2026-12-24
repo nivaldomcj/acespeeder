@@ -1,10 +1,15 @@
 #include "MadeTexts.hpp"
 #include "app/display/PictureFrame.hpp"
+#include "app/overlay/CourseMap.hpp"
 #include "app/overlay/Overlay.hpp"
+#include "app/overlay/RaceMap.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "game/MadeRace.hpp"
+#include "render/text/Font.hpp"
+#include "render/text/TekturFont.hpp"
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators_all.hpp>
 
@@ -16,7 +21,9 @@
 #include <cstdlib>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 using ace::app::Overlay;
@@ -41,6 +48,7 @@ using ace::render::Align;
 using ace::render::Rectangle;
 using ace::render::TextLine;
 using ace::tests::Race;
+using Catch::Approx;
 using Choice = ace::game::MenuScreen::Choice;
 using Phase = ace::game::RaceScreen::Phase;
 using EndingStep = ace::game::RaceScreen::EndingStep;
@@ -74,28 +82,61 @@ namespace {
     return LineOf(overlay, Texts().Get(key, numbers)).has_value();
   }
 
-  // Which cell of a sheet of this width stands at a place.
-  std::optional<int> CellAt(const Overlay& overlay, Sheet sheet, float width,
-                            float x, float y) {
+  // Which digit so high stands in the middle of a cell of the original's, on
+  // its line.
+  std::optional<int> DigitAt(const Overlay& overlay, float middle, float line,
+                             float height) {
     const auto found =
-        std::ranges::find_if(overlay.pictures, [&](const SheetPart& part) {
-          return part.sheet == sheet && part.to.left == x && part.to.top == y;
+        std::ranges::find_if(overlay.lines, [&](const TextLine& digit) {
+          const float cell = 2.0f * digit.size;
+          return digit.x == Approx(middle) && digit.align == Align::CENTER &&
+                 digit.y + cell * ace::render::TEKTUR_LINE == Approx(line) &&
+                 cell * ace::render::TEKTUR_CAPITAL == Approx(height);
         });
-    return found == overlay.pictures.end()
-               ? std::nullopt
-               : std::optional(static_cast<int>(found->from.left / width));
+    if (found == overlay.lines.end()) {
+      return std::nullopt;
+    }
+    CHECK(found->color == ace::app::NUMBERS_COLOR);
+    CHECK(!found->isSlanted);
+    REQUIRE(found->text.size() == 1);
+    return found->text.front() - '0';
   }
 
+  // The original's cells are 32 units wide and high, its digits 25 high.
   std::optional<int> LargeAt(const Overlay& overlay, float x, float y) {
-    return CellAt(overlay, Sheet::LARGE_DIGITS, 32.0f, x, y);
+    return DigitAt(overlay, x + 16.0f, y + 29.0f, 25.0f);
   }
 
+  // 20 units, and 16 high.
   std::optional<int> SmallAt(const Overlay& overlay, float x, float y) {
-    return CellAt(overlay, Sheet::SMALL_DIGITS, 20.0f, x, y);
+    return DigitAt(overlay, x + 10.0f, y + 18.0f, 16.0f);
   }
 
   std::ptrdiff_t Count(const Overlay& overlay, Sheet sheet) {
     return std::ranges::count(overlay.pictures, sheet, &SheetPart::sheet);
+  }
+
+  // What a line of text covers, in the font the game has.
+  Rectangle InkOf(const TextLine& line) {
+    static const ace::render::Font FONT = ace::render::LoadTekturFont();
+    const float cell = 2.0f * line.size;
+    float width = 0.0f;
+    for (const char letter : line.text) {
+      width += FONT.Advance(letter, cell) * line.stretch;
+    }
+    float left = line.x;
+    if (line.align == Align::RIGHT) {
+      left -= width;
+    } else if (line.align == Align::CENTER) {
+      left -= width / 2.0f;
+    }
+    const float bottom = line.y + cell * ace::render::TEKTUR_LINE;
+    return {
+        .left = left,
+        .top = bottom - cell * ace::render::TEKTUR_CAPITAL,
+        .right = left + width,
+        .bottom = bottom,
+    };
   }
 
   // How far to the right each picture and then each line of an overlay is
@@ -245,8 +286,15 @@ TEST_CASE("the race shows its time, place, lap, power and machines") {
   CHECK(LargeAt(overlay, 20.0f, 140.0f) == 1);
   CHECK(SmallAt(overlay, 60.0f, 151.0f) == course.laps);
   CHECK(SmallAt(overlay, 140.0f, 450.0f) == 3);
-  CHECK(Count(overlay, Sheet::LABELS) == 3);
-  CHECK(Count(overlay, Sheet::MACHINES) == 1);
+  for (const char* const label : {"Time", "Pos", "Lap", "Machine"}) {
+    CAPTURE(label);
+    const TextLine line = LineOf(overlay, label).value_or(TextLine{});
+    CHECK(line.text == label);
+    CHECK(line.color == ace::render::WHITE);
+    CHECK(!line.isSlanted);
+  }
+  // 4 labels, 5 large and 5 small digits, 2 strokes; no digit twice.
+  CHECK(overlay.lines.size() == 16);
   // 2 units of the bar for each point of power.
   const auto bar =
       std::ranges::find(overlay.pictures, Sheet::POWER, &SheetPart::sheet);
@@ -254,7 +302,44 @@ TEST_CASE("the race shows its time, place, lap, power and machines") {
   const float power = shown.race.Screen().PlayersCar().State().power;
   CHECK(bar->from.left == std::trunc(210.0f - 2.0f * power));
   CHECK(bar->from.right - bar->from.left == 200.0f);
-  CHECK(overlay.lines.empty());
+  CHECK(overlay.pictures.size() == 1);
+}
+
+TEST_CASE("the letters of the race's display are known before it shows") {
+  // Every letter of an overlay with how it is drawn.
+  using Look = std::tuple<char, float, float, bool>;
+  const auto looksOf = [](const Overlay& overlay) {
+    std::set<Look> looks;
+    for (const TextLine& line : overlay.lines) {
+      for (const char letter : line.text) {
+        looks.emplace(letter, line.size, line.stretch, line.isSlanted);
+      }
+    }
+    return looks;
+  };
+  const std::set<Look> known = looksOf(ace::app::RaceLetters(Texts()));
+  const RaceMode mode = GENERATE(RaceMode::RACING, RaceMode::REPLAY);
+  Course course = ace::tests::StraightCourse();
+  course.laps = 2;
+  const RaceSetup setup{.mode = mode, .retries = 3};
+  Race race(course, setup, 1, ace::tests::DrivenOn(course, 1));
+  race.FlyBy();
+  ace::tests::SideLane lane;
+  bool hasLapTime = false;
+  while (race.Screen().CurrentPhase() == Phase::RACE) {
+    REQUIRE(race.Screen().Ticks() < 5000);
+    const Overlay now =
+        ace::app::RaceOverlay(race.Screen(), course, setup, {}, Texts(), 1.0f);
+    CHECK(std::ranges::includes(known, looksOf(now)));
+    hasLapTime =
+        hasLapTime || std::ranges::any_of(now.lines, [](const TextLine& line) {
+          return line.y == 340.0f;
+        });
+    race.Tick(mode == RaceMode::REPLAY
+                  ? ControlSet{}
+                  : lane.Next(race.Screen().PlayersCar().State()));
+  }
+  CHECK((hasLapTime || mode == RaceMode::REPLAY));
 }
 
 TEST_CASE("in a wide picture the race's display goes along with its sides") {
@@ -290,7 +375,11 @@ TEST_CASE("a replay's label is on the right of a wide picture") {
     return ace::app::RaceOverlay(race.Screen(), course, setup, {}, Texts(),
                                  1.0f, frame);
   };
-  CHECK(Moves(now({}), now(Wide())).back() == 100.0f);
+  // The label comes first; the time, the place and the lap go left.
+  CHECK((Has(now({}), Text::RACE_REPLAY) || Has(now({}), Text::GAME_NAME)));
+  const std::vector<float> moves = Moves(now({}), now(Wide()));
+  CHECK(moves.front() == 100.0f);
+  CHECK(std::ranges::count(moves, 100.0f) == 1);
 }
 
 TEST_CASE("the race's display makes way for the buttons as one") {
@@ -363,21 +452,24 @@ TEST_CASE("no touch button lies over a part of the race's display") {
                top + place.bottom * unit > at.top + SLACK;
       });
     };
+    const auto map = RaceMapOf(shown.race.Screen(), RaceMode::RACING,
+                               ace::app::CourseMap(shown.race.TheCourse()),
+                               1.0f, frame.room);
+    CHECK(map.has_value() == isRacing);
+    CHECK((!map || isFree(map->place)));
     for (const SheetPart& part : now.pictures) {
       CAPTURE(part.to.left, part.to.top);
       CHECK(isFree(part.to));
+      // The map stands beside all of it.
+      CHECK((!map || map->place.left >= part.to.right ||
+             map->place.top >= part.to.bottom));
     }
     for (const TextLine& line : now.lines) {
-      // At least three letters' worth on from where it stands.
-      const float way = line.align == Align::RIGHT ? -3.0f : 3.0f;
-      const float end = line.x + way * line.size;
-      CAPTURE(line.text);
-      CHECK(isFree({
-          .left = std::min(line.x, end),
-          .top = line.y,
-          .right = std::max(line.x, end),
-          .bottom = line.y + 2.0f * line.size,
-      }));
+      const Rectangle place = InkOf(line);
+      CAPTURE(line.text, place.left, place.top);
+      CHECK(isFree(place));
+      CHECK((!map || map->place.left >= place.right ||
+             map->place.top >= place.bottom || map->place.bottom <= place.top));
     }
   };
   check(false);
@@ -390,15 +482,9 @@ TEST_CASE("the frame rate stands in the bottom right corner") {
   const auto rate = [](const PictureFrame& frame) {
     Overlay overlay;
     AddFrameRate(overlay, 165, frame.room);
-    // Over its shadow, for the sky can be as white as the letters.
-    REQUIRE(overlay.lines.size() == 2);
-    const TextLine& shadow = overlay.lines.front();
-    const TextLine& line = overlay.lines.back();
-    CHECK(shadow.text == line.text);
-    CHECK(shadow.color.green < 0.1f);
-    CHECK(shadow.x > line.x);
-    CHECK(shadow.y > line.y);
-    CHECK(shadow.align == line.align);
+    // All words have a dark edge, so it needs no shadow.
+    REQUIRE(overlay.lines.size() == 1);
+    const TextLine& line = overlay.lines.front();
     CHECK(line.text == "165 FPS");
     CHECK(line.color == ace::render::WHITE);
     CHECK(line.align == Align::RIGHT);
@@ -425,20 +511,19 @@ TEST_CASE("the frame rate stands clear of the race's display") {
   const RaceMode mode = GENERATE(RaceMode::RACING, RaceMode::REPLAY);
   Overlay rate;
   AddFrameRate(rate, 165);
-  const TextLine& line = rate.lines.back();
-  // A letter is at most as wide as its cell is high.
-  const float left = line.x - 7.0f * 2.0f * line.size;
+  const Rectangle place = InkOf(rate.lines.back());
 
   Shown shown(ace::tests::StraightCourse(), {.mode = mode, .retries = 3});
   const auto check = [&] {
     const Overlay now = shown.Now();
     for (const SheetPart& part : now.pictures) {
       CAPTURE(part.to.left, part.to.top);
-      CHECK((part.to.bottom <= line.y || part.to.right <= left));
+      CHECK((part.to.bottom <= place.top || part.to.right <= place.left));
     }
     for (const TextLine& other : now.lines) {
       CAPTURE(other.text);
-      CHECK(other.y + 2.0f * other.size <= line.y);
+      const Rectangle ink = InkOf(other);
+      CHECK((ink.bottom <= place.top || ink.right <= place.left));
     }
   };
   shown.race.Tick();
@@ -471,7 +556,7 @@ TEST_CASE("Practice shows no machines, and a replay a label for the power") {
   Shown practice(course, {.mode = RaceMode::PRACTICE});
   practice.race.FlyBy();
   practice.race.Tick();
-  CHECK(Count(practice.Now(), Sheet::MACHINES) == 0);
+  CHECK(!LineOf(practice.Now(), "Machine"));
   CHECK(Count(practice.Now(), Sheet::POWER) == 1);
 
   RaceSetup setup{.mode = RaceMode::REPLAY};
@@ -585,11 +670,11 @@ TEST_CASE("a failure shows the machines left, the game over its word") {
   // The big word alone.
   CHECK(shown.Now().pictures.size() == 1);
   shown.race.Through(EndingStep::WORD);
-  CHECK(Count(shown.Now(), Sheet::MACHINES) == 1);
+  CHECK(LineOf(shown.Now(), "Machine"));
   CHECK(SmallAt(shown.Now(), 370.0f, 380.0f) == 0);
   CHECK(Count(shown.Now(), Sheet::WORDS) == 1);
   shown.race.Through(EndingStep::WAITING);
-  CHECK(Count(shown.Now(), Sheet::MACHINES) == 0);
+  CHECK(!LineOf(shown.Now(), "Machine"));
   shown.race.Through(EndingStep::TO_GAME_OVER);
   shown.race.Through(EndingStep::WORD);
   CHECK(Has(shown.Now(), Text::RACE_TRY_AGAIN));
@@ -602,30 +687,45 @@ TEST_CASE("every page of the menu says what it is for") {
   CHECK(Has(now, Text::MENU_START));
   CHECK(Count(now, Sheet::NAME) == 1);
 
+  // The page's name, as large as in the original's picture of it.
+  const auto checkTitle = [&now](const std::string& text) {
+    CAPTURE(text);
+    const TextLine title = LineOf(now, text).value_or(TextLine{});
+    CHECK(title.text == text);
+    CHECK(!title.isSlanted);
+    CHECK(title.color == ace::render::Color{.red = 1.0f, .green = 1.0f});
+    const Rectangle ink = InkOf(title);
+    CHECK(ink.top == Approx(94.0f));
+    CHECK(ink.bottom == Approx(126.0f));
+    CHECK((ink.left + ink.right) / 2.0f == Approx(320.0f));
+  };
   menu.Press(Control::BUTTON);
   now = menu.Now();
-  CHECK(Count(now, Sheet::MENU_TITLES) == 1);
-  CHECK(now.lines.size() == 2);
+  checkTitle("Mode Select");
+  CHECK(now.pictures.empty());
+  CHECK(now.lines.size() == 3);
   CHECK(Has(now, Text::MENU_MODE_HELP));
   CHECK(Has(now, Text::MENU_MODE_RACING));
 
   menu.Press(Control::BUTTON);
   menu.Press(Control::RIGHT);
   now = menu.Now();
-  CHECK(now.lines.size() == 5);
+  checkTitle("Machine Select");
+  CHECK(now.lines.size() == 6);
   CHECK(Has(now, Text::MENU_MACHINE_HELP));
   CHECK(Has(now, Text::MACHINE_2));
   CHECK(Count(now, Sheet::BARS) == 3);
 
   menu.Press(Control::BUTTON);
   now = menu.Now();
-  CHECK(now.lines.size() == 3);
+  checkTitle("Stage Select");
+  CHECK(now.lines.size() == 4);
   CHECK(Has(now, Text::MENU_STAGE_HELP));
   CHECK(Has(now, Text::MENU_STAGE_NUMBER, {1}));
   CHECK(Has(now, Text::RANK_NONE));
   menu.Press(Control::RIGHT);
   now = menu.Now();
-  CHECK(now.lines.size() == 4);
+  CHECK(now.lines.size() == 5);
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {1}));
 }
 
@@ -641,15 +741,15 @@ TEST_CASE("a machine that isn't open says which stage opens it") {
     }
     return menu.Now();
   };
-  CHECK(turnTo(3).lines.size() == 5);
+  CHECK(turnTo(3).lines.size() == 6);
   Overlay now = turnTo(4);
-  CHECK(now.lines.size() == 6);
+  CHECK(now.lines.size() == 7);
   CHECK(Has(now, Text::MACHINE_5));
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {1}));
   // Stage 2 has a rank.
-  CHECK(turnTo(5).lines.size() == 5);
+  CHECK(turnTo(5).lines.size() == 6);
   now = turnTo(7);
-  CHECK(now.lines.size() == 6);
+  CHECK(now.lines.size() == 7);
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {4}));
 }
 
@@ -660,8 +760,9 @@ TEST_CASE("a course without a replay says so, only in Replay") {
   menu.Press(Control::RIGHT);
   CHECK(Has(menu.Now(), Text::MENU_MODE_REPLAY));
   menu.Press(Control::BUTTON);
-  // No rank here, and every stage is open.
-  CHECK(menu.Now().lines.size() == 2);
+  // The page's name, the stage's and the help: no rank here, and every stage
+  // is open.
+  CHECK(menu.Now().lines.size() == 3);
   menu.Press(Control::BUTTON);
   CHECK(Has(menu.Now(), Text::RACE_STAGE, {1, 1}));
   CHECK(Has(menu.Now(), Text::MENU_NO_REPLAY));
@@ -679,8 +780,8 @@ TEST_CASE("the settings show what is set") {
   menu.OpenSettings();
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  // The title, the cursor and nine rows.
-  CHECK(now.lines.size() == 20);
+  // The title, the cursor and ten rows.
+  CHECK(now.lines.size() == 22);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
   const auto rowOf = [&](const std::string& label) {
@@ -704,6 +805,7 @@ TEST_CASE("the settings show what is set") {
            std::string("Start Maximized"),
            std::string("Picture"),
            std::string("Smooth Edges"),
+           std::string("Map"),
            std::string("FPS Counter"),
            std::string("Vibration"),
        }) {
@@ -729,6 +831,10 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::RIGHT);
   CHECK(valueOf("FPS Counter") == "ON");
   menu.Press(Control::UP);
+  CHECK(valueOf("Map") == "ON");
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("Map") == off);
+  menu.Press(Control::UP);
   CHECK(valueOf("Smooth Edges") == "2X");
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Smooth Edges") == "4X");
@@ -743,7 +849,7 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Display") == "FULLSCREEN");
-  CHECK(menu.Now().lines.size() == 18);
+  CHECK(menu.Now().lines.size() == 20);
 }
 
 TEST_CASE("the graphics' value names the glow after the original's words") {
@@ -802,11 +908,10 @@ TEST_CASE("the course demo shows its credits, its name and where it is") {
         ace::app::DemoOverlay(demo, {.stage = 1, .course = 2}, Texts(), 1.0f);
     if (const auto credit = demo.CreditShown()) {
       ++credits;
-      // Two lines, each on its shadow.
-      REQUIRE(now.lines.size() == 4);
-      CHECK(now.lines.at(0).text == now.lines.at(2).text);
-      CHECK(now.lines.at(0).x == now.lines.at(2).x + 1.0f);
-      CHECK(now.lines.at(0).color == ace::render::Color{});
+      // Two lines. The original's shadow is gone: all words have an edge.
+      REQUIRE(now.lines.size() == 2);
+      CHECK(now.lines.at(0).color == ace::render::WHITE);
+      CHECK(now.lines.at(1).y == now.lines.at(0).y + 30.0f);
     } else if (demo.ShownPart() == CourseDemoScreen::Part::DRIVE) {
       REQUIRE(now.lines.size() == 2);
       CHECK(Has(now, Text::GAME_NAME));

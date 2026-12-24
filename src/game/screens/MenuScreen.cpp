@@ -486,6 +486,9 @@ namespace ace::game {
         options.smoothing =
             Around(options.smoothing, step, Options::SMOOTHINGS);
         break;
+      case SettingRow::MAP:
+        options.showsMap = !options.showsMap;
+        break;
       case SettingRow::FRAME_RATE:
         options.showsFrameRate = !options.showsFrameRate;
         break;
@@ -672,6 +675,7 @@ namespace ace::game {
     }
     rows.push_back(SettingRow::PICTURE);
     rows.push_back(SettingRow::SMOOTHING);
+    rows.push_back(SettingRow::MAP);
     rows.push_back(SettingRow::FRAME_RATE);
     rows.push_back(SettingRow::VIBRATION);
     return rows;

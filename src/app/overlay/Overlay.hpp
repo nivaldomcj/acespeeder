@@ -23,27 +23,18 @@ namespace ace::app {
 
   // The game's flat pictures, each a file with one or more cells.
   enum class Sheet : std::uint8_t {
-    LARGE_DIGITS,
-    SMALL_DIGITS,
-    // The stroke between two numbers.
-    SIGNS,
-    // Time, Pos and Lap.
-    LABELS,
-    // The word before the machines left.
-    MACHINES,
     POWER,
-    MENU_TITLES,
     // These shine: the game's name, a race's big words and the bars of the
     // machines' page.
     NAME,
     WORDS,
     BARS,
   };
-  constexpr int SHEETS = 10;
+  constexpr int SHEETS = 4;
 
   // A part of a sheet on the screen.
   struct SheetPart {
-    Sheet sheet = Sheet::LARGE_DIGITS;
+    Sheet sheet = Sheet::POWER;
     render::Rectangle from;
     render::Rectangle to;
     // Of one that shines.
@@ -57,8 +48,32 @@ namespace ace::app {
   // The same, as large on the screen as in its sheet.
   SheetPart At(Sheet sheet, const render::Rectangle& from, float x, float y);
 
+  // Of the race's numbers, and the player's machine on the map: the
+  // original's pictures of numbers have it.
+  constexpr render::Color NUMBERS_COLOR{
+      .red = 1.0f,
+      .green = 128.0f / 255.0f,
+      .blue = 64.0f / 255.0f,
+  };
+
+  // A word where the original has a picture of one, or of a number.
+  struct PicturedWord {
+    std::string text;
+    float x = 0.0f;
+    // The line its letters stand on.
+    float line = 0.0f;
+    // How high its capitals are.
+    float height = 0.0f;
+    render::Color color = render::WHITE;
+    render::Align align = render::Align::CENTER;
+  };
+
+  // The same in the game's font: upright, and as wide as in those pictures.
+  render::TextLine LineFor(const PicturedWord& word);
+
   struct Overlay {
     std::vector<SheetPart> pictures;
+    // They are drawn with a dark edge, whatever they say of it here.
     std::vector<render::TextLine> lines;
   };
 
@@ -82,6 +97,8 @@ namespace ace::app {
                       const game::CourseRecord& record,
                       const assets::GameText& texts, float part,
                       const PictureFrame& frame = {});
+  // All that a race's display ever writes, wherever it stands.
+  Overlay RaceLetters(const assets::GameText& texts);
   Overlay MenuOverlay(const game::MenuScreen& menu,
                       const game::CourseSet& replays,
                       const game::SaveData& save, const assets::GameText& texts,

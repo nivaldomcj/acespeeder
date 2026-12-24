@@ -65,6 +65,8 @@ namespace ace::game {
       PICTURE,
       // How smooth its edges are.
       SMOOTHING,
+      // Whether a race shows its map.
+      MAP,
       // Whether it is written on the screen.
       FRAME_RATE,
       VIBRATION,

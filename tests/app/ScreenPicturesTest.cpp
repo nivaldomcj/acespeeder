@@ -1,4 +1,6 @@
 #include "app/ScreenPictures.hpp"
+#include "app/display/PictureFrame.hpp"
+#include "app/overlay/RaceMap.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "render/MadeData.hpp"
@@ -16,6 +18,7 @@
 #include <variant>
 #include <vector>
 
+using ace::app::PictureFrame;
 using ace::app::ScreenPictures;
 using ace::assets::GameText;
 using ace::game::ClosingScreen;
@@ -89,13 +92,7 @@ namespace {
       names.push_back(std::format("board{}.x", number));
     }
     return MadeData(names, {
-                               "number2.bmp",
-                               "number3.bmp",
-                               "kigo.bmp",
-                               "inf.bmp",
-                               "left.bmp",
                                "power.bmp",
-                               "menu.bmp",
                                "ace.bmp",
                                "info.bmp",
                                "remix.bmp",
@@ -335,11 +332,94 @@ TEST_CASE("the frame rate is written over any screen, when there is one") {
   Run(game, 1);
   REQUIRE(std::holds_alternative<OpeningScreen>(game.CurrentScreen()));
   CHECK(pictures.Draw(game, 0.5f).above.empty());
-  // The one letter of 165 FPS that this font has, and its shadow. The doors,
-  // still shut, don't hide it.
+  // The one letter of 165 FPS that this font has, over its dark edge. The
+  // doors, still shut, don't hide it.
   const Scene scene = pictures.Draw(game, 0.5f, {}, 165);
   CHECK(scene.front.size() == 2);
-  CHECK(scene.above.size() == 2);
+  REQUIRE(scene.above.size() == 2);
+  const ace::render::Rectangle& edge = scene.above.front().to;
+  const ace::render::Rectangle& letter = scene.above.back().to;
+  CHECK(edge.left <= letter.left - 1.0f);
+  CHECK(edge.right >= letter.right + 1.0f);
+}
+
+TEST_CASE("a race has a map of its course, unless it is switched off") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  // The flat pictures as large as the map, at this many pixels to a unit.
+  const auto maps = [&](const Game& game, float scale) {
+    const Scene scene =
+        pictures.Draw(game, 1.0f, {.scale = {.across = scale, .down = scale}});
+    return std::ranges::count_if(
+        scene.flats, [&](const ace::render::FlatItem& item) {
+          return item.from.right == ace::app::RaceMap::SIDE * scale &&
+                 item.from.bottom == ace::app::RaceMap::SIDE * scale;
+        });
+  };
+  for (const bool isOn : {true, false}) {
+    CAPTURE(isOn);
+    ace::game::SaveData save;
+    save.options.showsMap = isOn;
+    Game game(1, {}, save);
+    GoToPractice(game);
+    pictures.Prepare(ace::tests::StraightCourse());
+    game.GiveCourse(ace::tests::StraightCourse());
+    const auto& race = std::get<RaceScreen>(game.CurrentScreen());
+    Run(game, 10);
+    REQUIRE(race.IsFlyingBy());
+    CHECK(maps(game, 1.0f) == 0);
+    while (race.IsFlyingBy()) {
+      Run(game, 1);
+    }
+    CHECK(maps(game, 1.0f) == (isOn ? 1 : 0));
+    // In a larger window it is drawn anew.
+    CHECK(maps(game, 2.0f) == (isOn ? 1 : 0));
+  }
+}
+
+TEST_CASE("the map stays where it is when a phone's race is paused") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  Game game(1);
+  GoToPractice(game);
+  pictures.Prepare(ace::tests::StraightCourse());
+  game.GiveCourse(ace::tests::StraightCourse());
+  const auto& race = std::get<RaceScreen>(game.CurrentScreen());
+  // The first of the flat pictures.
+  const auto place = [&](const PictureFrame& frame) {
+    const Scene scene = pictures.Draw(game, 1.0f, frame);
+    REQUIRE(!scene.flats.empty());
+    REQUIRE(scene.flats.front().from.right == ace::app::RaceMap::SIDE);
+    return scene.flats.front().to;
+  };
+  constexpr ace::render::Rectangle PUSH{
+      .left = 540.0f,
+      .top = 340.0f,
+      .right = 640.0f,
+      .bottom = 440.0f,
+  };
+  const PictureFrame driving{.room = {0.0f, 640.0f, {PUSH}}};
+  while (race.IsFlyingBy()) {
+    Run(game, 1);
+  }
+  const ace::render::Rectangle beside = place(driving);
+  CHECK(beside.right == 520.0f);
+  Run(game, 2, {Control::BACK});
+  REQUIRE(race.CurrentPhase() == RaceScreen::Phase::PAUSE);
+  // Its buttons are gone.
+  CHECK(place({}) == beside);
+  CHECK(place({}) == beside);
+  // Not in another window, where the button was somewhere else.
+  CHECK(place({.margin = 100.0f, .room = {-100.0f, 740.0f}}).right == 820.0f);
+  // On again without a button, as with a gamepad.
+  Run(game, 1);
+  Run(game, 2, {Control::BACK});
+  REQUIRE(race.CurrentPhase() == RaceScreen::Phase::RACE);
+  CHECK(place({}).right == 620.0f);
 }
 
 TEST_CASE("the smoothing can be switched off") {

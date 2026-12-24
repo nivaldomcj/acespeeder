@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/display/PictureFrame.hpp"
+#include "app/overlay/DrawnMap.hpp"
 #include "app/overlay/Overlay.hpp"
 #include "app/overlay/OverlayPainter.hpp"
 #include "assets/formats/GameText.hpp"
@@ -56,6 +57,9 @@ namespace ace::app {
                            const render::DrawnCourse& around, float part);
     render::Scene DrawDemo(const game::CourseDemoScreen& demo,
                            const render::DrawnCourse& around, float part);
+    // In a race, for a player who wants it.
+    void AddMap(render::Scene& scene, const game::Game& game, float part,
+                const PictureFrame& frame);
 
     const render::Gpu* gpu;
     render::ModelCache models;
@@ -63,6 +67,10 @@ namespace ace::app {
     OverlayPainter painter;
     render::ParticleCloud particles;
     std::optional<game::Course> loaded;
+    // The loaded course's.
+    std::optional<DrawnMap> map;
+    // The one the map was last placed in.
+    PictureFrame mapFrame;
     // Built from the loaded course, dressed so.
     std::optional<render::DrawnCourse> course;
     std::optional<game::CourseDressing> dressing;

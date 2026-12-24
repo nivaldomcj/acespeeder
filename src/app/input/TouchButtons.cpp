@@ -1,5 +1,6 @@
 #include "app/input/TouchButtons.hpp"
 
+#include "app/display/Strokes.hpp"
 #include "assets/formats/Picture.hpp"
 
 #include <algorithm>
@@ -17,32 +18,7 @@ namespace ace::app {
     using platform::Touches;
     using Button = platform::Touches::Button;
 
-    struct Point {
-      float x = 0.0f;
-      float y = 0.0f;
-    };
-
-    // A straight line of a button's sign. The button is 100 wide and high.
-    struct Stroke {
-      Point from;
-      Point to;
-    };
-
-    float DistanceTo(const Stroke& stroke, const Point& point) {
-      const Point along{
-          .x = stroke.to.x - stroke.from.x,
-          .y = stroke.to.y - stroke.from.y,
-      };
-      const Point off{
-          .x = point.x - stroke.from.x,
-          .y = point.y - stroke.from.y,
-      };
-      const float length = along.x * along.x + along.y * along.y;
-      const float part =
-          std::clamp((off.x * along.x + off.y * along.y) / length, 0.0f, 1.0f);
-      return std::hypot(off.x - part * along.x, off.y - part * along.y);
-    }
-
+    // The lines of its sign. The button is 100 wide and high.
     std::span<const Stroke> SignOf(Button button) {
       static constexpr std::array TO_THE_LEFT{
           Stroke{.from = {.x = 58, .y = 28}, .to = {.x = 36, .y = 50}},
@@ -108,9 +84,8 @@ namespace ace::app {
 
       const auto side = static_cast<std::size_t>(size);
       const float unit = 100.0f / static_cast<float>(size);
-      // How much of a pixel lies inside an edge this far outside its middle.
       const auto inside = [unit](float outside) {
-        return std::clamp(0.5f - outside / unit, 0.0f, 1.0f);
+        return CoverAt(outside / unit);
       };
       assets::Picture picture{.width = side, .height = side, .pixels = {}};
       picture.pixels.reserve(side * side * assets::Picture::BYTES_PER_PIXEL);

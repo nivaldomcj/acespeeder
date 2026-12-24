@@ -52,9 +52,13 @@ namespace ace::platform {
 
     void HandleEvent(const SDL_Event& event);
 
-    // The controls for the next tick, as Keyboard's. After a race what its
-    // fingers hold counts no more, so a thumb that still pushes at the
-    // finish skips nothing; thumbs that are there before a race drive it.
+    // What touch does from now on, and so which buttons there are. After a
+    // race what its fingers hold counts no more, so a thumb that still pushes
+    // at the finish skips nothing; thumbs that are there before a race drive
+    // it.
+    void SetUse(const Use& newUse);
+
+    // The controls for the next tick, as Keyboard's, in this use.
     game::ControlSet TakeControls(const Use& newUse);
 
     // A button of the screen the game is on.

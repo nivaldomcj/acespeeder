@@ -18,44 +18,58 @@ namespace ace::app {
     using game::RaceScreen;
     using render::Align;
     using render::Color;
+    using render::TextLine;
     using render::WHITE;
 
     constexpr Color LIGHT_BLUE{.red = 0.7f, .green = 0.7f, .blue = 1.0f};
 
-    // One cell of a sheet whose cells lie side by side.
-    SheetPart Cell(Sheet sheet, int cell, float width, float height, float x,
-                   float y) {
-      const float left = static_cast<float>(cell) * width;
-      return At(sheet, {.left = left, .right = left + width, .bottom = height},
-                x, y);
+    // Below, x and y are the corner of the picture that the original has of
+    // each number or label. A digit is in the middle of its picture, so that
+    // it stays there when another one changes.
+
+    TextLine LargeDigit(int digit, float x, float y) {
+      return LineFor({
+          .text = std::to_string(digit),
+          .x = x + 16.0f,
+          .line = y + 29.0f,
+          .height = 25.0f,
+          .color = NUMBERS_COLOR,
+      });
     }
 
-    SheetPart LargeDigit(int digit, float x, float y) {
-      constexpr float SIZE = 32.0f;
-      return Cell(Sheet::LARGE_DIGITS, digit, SIZE, SIZE, x, y);
+    TextLine Small(const std::string& text, float x, float y) {
+      return LineFor({
+          .text = text,
+          .x = x + 10.0f,
+          .line = y + 18.0f,
+          .height = 16.0f,
+          .color = NUMBERS_COLOR,
+      });
     }
 
-    SheetPart SmallDigit(int digit, float x, float y) {
-      constexpr float SIZE = 20.0f;
-      return Cell(Sheet::SMALL_DIGITS, digit, SIZE, SIZE, x, y);
+    TextLine SmallDigit(int digit, float x, float y) {
+      return Small(std::to_string(digit), x, y);
     }
 
-    SheetPart Stroke(float x, float y) {
-      constexpr float SIZE = 20.0f;
-      return Cell(Sheet::SIGNS, 0, SIZE, SIZE, x, y);
+    // Between two numbers, with less room than they have.
+    TextLine Stroke(float x, float y) {
+      TextLine stroke = Small("/", x, y);
+      stroke.stretch = 0.7f;
+      return stroke;
     }
 
-    // Time, Pos or Lap: one under the other in their sheet.
-    SheetPart Label(int label, float x, float y) {
-      constexpr float WIDTH = 60.0f;
-      constexpr float HEIGHT = 20.0f;
-      const float top = static_cast<float>(label) * HEIGHT;
-      return At(Sheet::LABELS,
-                {.top = top, .right = WIDTH, .bottom = top + HEIGHT}, x, y);
+    TextLine Label(const std::string& text, float x, float y) {
+      return LineFor({
+          .text = text,
+          .x = x + 2.0f,
+          .line = y + 15.0f,
+          .height = 13.0f,
+          .align = Align::LEFT,
+      });
     }
 
-    SheetPart MachinesWord(float x, float y) {
-      return Cell(Sheet::MACHINES, 0, 110.0f, 20.0f, x, y);
+    TextLine MachinesWord(float x, float y) {
+      return Label("Machine", x + 1.0f, y + 2.0f);
     }
 
     // A time with two digits of hundredths; the original has a text of its
@@ -140,22 +154,21 @@ namespace ace::app {
       const auto digit = [seconds](double part) {
         return static_cast<int>(std::floor(seconds * part)) % 10;
       };
-      overlay.pictures.push_back(Label(0, left, 24.0f));
-      overlay.pictures.push_back(LargeDigit(digit(0.01), left, 40.0f));
-      overlay.pictures.push_back(LargeDigit(digit(0.1), left + 30.0f, 40.0f));
-      overlay.pictures.push_back(LargeDigit(digit(1.0), left + 60.0f, 40.0f));
-      overlay.pictures.push_back(SmallDigit(digit(10.0), left + 92.0f, 51.0f));
-      overlay.pictures.push_back(
-          SmallDigit(digit(100.0), left + 112.0f, 51.0f));
+      overlay.lines.push_back(Label("Time", left, 24.0f));
+      overlay.lines.push_back(LargeDigit(digit(0.01), left, 40.0f));
+      overlay.lines.push_back(LargeDigit(digit(0.1), left + 30.0f, 40.0f));
+      overlay.lines.push_back(LargeDigit(digit(1.0), left + 60.0f, 40.0f));
+      overlay.lines.push_back(SmallDigit(digit(10.0), left + 92.0f, 51.0f));
+      overlay.lines.push_back(SmallDigit(digit(100.0), left + 112.0f, 51.0f));
     }
 
     // One of how many, under its label.
-    void AddShare(Overlay& overlay, int label, int number, int count,
-                  float left, float top) {
-      overlay.pictures.push_back(Label(label, left, top));
-      overlay.pictures.push_back(LargeDigit(number, left, top + 16.0f));
-      overlay.pictures.push_back(Stroke(left + 25.0f, top + 27.0f));
-      overlay.pictures.push_back(SmallDigit(count, left + 40.0f, top + 27.0f));
+    void AddShare(Overlay& overlay, const std::string& label, int number,
+                  int count, float left, float top) {
+      overlay.lines.push_back(Label(label, left, top));
+      overlay.lines.push_back(LargeDigit(number, left, top + 16.0f));
+      overlay.lines.push_back(Stroke(left + 25.0f, top + 27.0f));
+      overlay.lines.push_back(SmallDigit(count, left + 40.0f, top + 27.0f));
     }
 
     // A window 200 wide that slides along a bar of two colors: the first
@@ -218,13 +231,14 @@ namespace ace::app {
       const float left = EDGE + ToLeft(room, 24.0f, 172.0f);
       AddTimeLeft(overlay, std::max(race.Clock().TimeLeft(course), 0.0), left);
       const int lap = race.PlayersCar().State().lap;
-      AddShare(overlay, 1, race.PlaceInRace(course), game::CARS, left, 74.0f);
-      AddShare(overlay, 2, lap, course.laps, left, 124.0f);
+      AddShare(overlay, "Pos", race.PlaceInRace(course), game::CARS, left,
+               74.0f);
+      AddShare(overlay, "Lap", lap, course.laps, left, 124.0f);
       if (setup.mode == RaceMode::RACING) {
         constexpr float Y = 450.0f;
         const float x = EDGE + ToLeft(room, Y, Y + 20.0f);
-        overlay.pictures.push_back(MachinesWord(x, Y));
-        overlay.pictures.push_back(SmallDigit(setup.retries, x + 120.0f, Y));
+        overlay.lines.push_back(MachinesWord(x, Y));
+        overlay.lines.push_back(SmallDigit(setup.retries, x + 120.0f, Y));
       }
       if (lap > 1) {
         const double since = race.Clock().LapTime(lap);
@@ -359,6 +373,29 @@ namespace ace::app {
 
   }  // namespace
 
+  Overlay RaceLetters(const GameText& texts) {
+    constexpr int DIGITS = 10;
+    Overlay overlay;
+    for (int digit = 0; digit < DIGITS; ++digit) {
+      overlay.lines.push_back(LargeDigit(digit, 0.0f, 0.0f));
+      overlay.lines.push_back(SmallDigit(digit, 0.0f, 0.0f));
+    }
+    overlay.lines.push_back(Stroke(0.0f, 0.0f));
+    for (const char* const label : {"Time", "Pos", "Lap"}) {
+      overlay.lines.push_back(Label(label, 0.0f, 0.0f));
+    }
+    overlay.lines.push_back(MachinesWord(0.0f, 0.0f));
+    AddLapTime(overlay, 0.0, texts);
+    TextLine digits = overlay.lines.back();
+    digits.text = "0123456789";
+    overlay.lines.push_back(digits);
+    // Both words of a replay's label.
+    for (const double time : {0.0, 100.0}) {
+      AddReplayLabel(overlay, time, texts, {});
+    }
+    return overlay;
+  }
+
   Overlay RaceOverlay(const RaceScreen& race, const game::Course& course,
                       const game::RaceSetup& setup,
                       const game::CourseRecord& record, const GameText& texts,
@@ -386,8 +423,8 @@ namespace ace::app {
         if (setup.mode == RaceMode::RACING &&
             race.CurrentEndingStep() == EndingStep::WAITING) {
           constexpr float Y = 380.0f;
-          overlay.pictures.push_back(MachinesWord(250.0f, Y));
-          overlay.pictures.push_back(SmallDigit(setup.retries, 370.0f, Y));
+          overlay.lines.push_back(MachinesWord(250.0f, Y));
+          overlay.lines.push_back(SmallDigit(setup.retries, 370.0f, Y));
         }
         break;
       case Phase::GAME_OVER:

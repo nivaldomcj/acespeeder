@@ -2,12 +2,14 @@
 
 #include "assets/files/Files.hpp"
 #include "assets/formats/Picture.hpp"
+#include "render/text/Rim.hpp"
 
 #include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace ace::app {
 
@@ -15,8 +17,10 @@ namespace ace::app {
 
     // By Sheet. Original: 0x419d70 for most of them.
     constexpr std::array<std::string_view, SHEETS> FILES{
-        "number2.bmp", "number3.bmp", "kigo.bmp", "inf.bmp",  "left.bmp",
-        "power.bmp",   "menu.bmp",    "ace.bmp",  "info.bmp", "remix.bmp",
+        "power.bmp",
+        "ace.bmp",
+        "info.bmp",
+        "remix.bmp",
     };
 
     bool Shines(Sheet sheet) {
@@ -57,8 +61,14 @@ namespace ace::app {
     }
     for (render::TextLine line : overlay.lines) {
       line.x += frame.margin;
+      line.rim = render::RIM;
       writer.Add(flats, line);
     }
+  }
+
+  void OverlayPainter::Ready(const Overlay& later, const PictureFrame& frame) {
+    std::vector<render::FlatItem> unused;
+    Add(unused, later, frame);
   }
 
 }  // namespace ace::app

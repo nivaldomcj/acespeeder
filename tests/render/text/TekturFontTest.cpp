@@ -20,4 +20,6 @@ TEST_CASE("the game's words are Tektur SemiBold, which the program carries") {
   CHECK(bar.picture.height == 72);
   CHECK(bar.picture.width == 58);
   CHECK(bar.top == 29.0f);
+  CHECK(ace::render::TEKTUR_CAPITAL == Approx(70.0f / 130.0f));
+  CHECK(ace::render::TEKTUR_LINE == Approx(100.0f / 130.0f));
 }

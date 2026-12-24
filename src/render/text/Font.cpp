@@ -93,6 +93,7 @@ namespace ace::render {
 
   Letter Font::Draw(char letter, const LetterShape& shape) const {
     const float scale = reader->ScaleFor(shape.cell);
+    const float across = scale * shape.stretch;
     stbtt_vertex* found = nullptr;
     const int count =
         stbtt_GetGlyphShape(&reader->font, reader->Find(letter), &found);
@@ -125,9 +126,9 @@ namespace ace::render {
       }
     }
     // A free pixel all around, so that smoothing finds nothing else there.
-    const int fromX = static_cast<int>(std::floor(left * scale)) - 1;
+    const int fromX = static_cast<int>(std::floor(left * across)) - 1;
     const int fromY = static_cast<int>(std::floor(-high * scale)) - 1;
-    const int width = static_cast<int>(std::ceil(right * scale)) + 1 - fromX;
+    const int width = static_cast<int>(std::ceil(right * across)) + 1 - fromX;
     const int height = static_cast<int>(std::ceil(-low * scale)) + 1 - fromY;
     std::vector<std::uint8_t> covered(static_cast<std::size_t>(width) *
                                       static_cast<std::size_t>(height));
@@ -137,7 +138,7 @@ namespace ace::render {
         .stride = width,
         .pixels = covered.data(),
     };
-    stbtt_Rasterize(&bitmap, FLATNESS, corners.data(), count, scale, scale,
+    stbtt_Rasterize(&bitmap, FLATNESS, corners.data(), count, across, scale,
                     0.0f, 0.0f, fromX, fromY, 1, nullptr);
 
     Letter drawn{
