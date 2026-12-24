@@ -15,7 +15,7 @@ case ${1:-} in
   "") ;;
   --remove)
     rm -f "$ENTRY"
-    echo "AceSpeeder is no longer in the list of programs."
+    echo "AceSpeeder! is no longer in the list of programs."
     exit
     ;;
   *)
@@ -40,10 +40,10 @@ mkdir -p "$PLACE"
 cat >"$ENTRY" <<END
 [Desktop Entry]
 Type=Application
-Name=AceSpeeder
+Name=AceSpeeder!
 Exec="$command/AceSpeeder"
 Icon=$text/AceSpeeder.png
 Categories=Game;ArcadeGame;
 StartupWMClass=$NAME
 END
-echo "AceSpeeder is in the list of programs now."
+echo "AceSpeeder! is in the list of programs now."

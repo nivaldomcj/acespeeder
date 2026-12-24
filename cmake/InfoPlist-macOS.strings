@@ -1,0 +1,4 @@
+/* What the Finder and the Dock call the app. Its file has no exclamation mark,
+   which a shell takes for a command of its own. */
+"CFBundleDisplayName" = "AceSpeeder!";
+"CFBundleName" = "AceSpeeder!";

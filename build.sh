@@ -250,8 +250,10 @@ fi
 makeApp() {
   local new=$RESULT.new
   rm -rf "$new"
-  mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
+  mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources/en.lproj"
   cp cmake/Info-macOS.plist "$new/Contents/Info.plist"
+  cp cmake/InfoPlist-macOS.strings \
+    "$new/Contents/Resources/en.lproj/InfoPlist.strings"
   cp "build/$PRESET/acespeeder" "$new/Contents/MacOS/AceSpeeder"
   scripts/fill-app.sh "$new/Contents/Resources" macosx
   # Signed last: the signature covers the game's files too.

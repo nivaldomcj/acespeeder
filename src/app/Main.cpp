@@ -17,7 +17,7 @@ namespace {
   SDL_AppResult Fail(const std::string& what, const std::exception& error) {
     const std::string message = what + ": " + error.what() + ".";
     SDL_Log("%s", message.c_str());
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "AceSpeeder",
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "AceSpeeder!",
                              message.c_str(), nullptr);
     return SDL_APP_FAILURE;
   }
@@ -27,7 +27,7 @@ namespace {
 SDL_AppResult SDL_AppInit(void** appState, int /*argc*/, char* /*argv*/[]) {
   // Linux finds the game's icon and its place in the dock by this name, which
   // is also the Mac's and the phones'.
-  SDL_SetAppMetadata("AceSpeeder", "0.1", "com.nivaldomcj.acespeeder");
+  SDL_SetAppMetadata("AceSpeeder!", "0.1", "com.nivaldomcj.acespeeder");
   try {
     *appState = std::make_unique<App>().release();
     return SDL_APP_CONTINUE;

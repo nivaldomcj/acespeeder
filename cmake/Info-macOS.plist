@@ -4,6 +4,10 @@
 <dict>
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
+  <!-- The file's name. The Finder shows the one in InfoPlist-macOS.strings
+       instead, but only while the two match. -->
+  <key>CFBundleDisplayName</key>
+  <string>AceSpeeder</string>
   <key>CFBundleExecutable</key>
   <string>AceSpeeder</string>
   <key>CFBundleIconFile</key>
@@ -14,8 +18,9 @@
   <string>com.nivaldomcj.acespeeder</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
+  <!-- In the menu bar. -->
   <key>CFBundleName</key>
-  <string>AceSpeeder</string>
+  <string>AceSpeeder!</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
@@ -25,6 +30,8 @@
   <!-- As a game, macOS gives it Game Mode in fullscreen. -->
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.racing-games</string>
+  <key>LSHasLocalizedDisplayName</key>
+  <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

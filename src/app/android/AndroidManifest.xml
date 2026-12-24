@@ -24,7 +24,7 @@
         android:extractNativeLibs="false"
         android:hasFragileUserData="true"
         android:icon="@mipmap/icon"
-        android:label="AceSpeeder"
+        android:label="AceSpeeder!"
         android:theme="@style/Game">
         <!-- No tablet's maker overrides the landscape. -->
         <property

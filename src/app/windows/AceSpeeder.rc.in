@@ -13,11 +13,11 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "AceSpeeder"
+      VALUE "FileDescription", "AceSpeeder!"
       VALUE "FileVersion", "0.1"
       VALUE "InternalName", "AceSpeeder"
       VALUE "OriginalFilename", "AceSpeeder.exe"
-      VALUE "ProductName", "AceSpeeder"
+      VALUE "ProductName", "AceSpeeder!"
       VALUE "ProductVersion", "0.1"
     END
   END
