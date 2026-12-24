@@ -1,6 +1,8 @@
+#include "MadeBitmap.hpp"
 #include "app/ScreenPictures.hpp"
 #include "app/display/PictureFrame.hpp"
 #include "app/overlay/RaceMap.hpp"
+#include "assets/files/Files.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "render/MadeData.hpp"
@@ -8,9 +10,12 @@
 #include "render/TestGpu.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
 #include <format>
 #include <set>
 #include <string>
@@ -500,4 +505,56 @@ TEST_CASE("every screen begins behind shut doors, also before its first tick") {
   }
   CHECK(seen.size() == 4);
   CHECK(ace::game::ClosingScreen(ace::game::Rank::A).DoorsAhead().AreShown());
+}
+
+TEST_CASE("the look chosen in the settings picks the textures at once") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  std::filesystem::create_directories(data.Path() / "enlarged");
+  const auto write = [&data](const char* folder, std::uint32_t times) {
+    ace::assets::WriteFile(data.Path() / folder / "sky1.bmp",
+                           ace::tests::PlainBitmap(8 * times, 8 * times, 90));
+  };
+  write("textures", 1);
+  write("enlarged", 4);
+  const bool startsNew = GENERATE(true, false);
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont(), startsNew);
+  // How wide the sky's texture is in a race with this look.
+  const auto skyWidth = [&](bool isNew) {
+    ace::game::SaveData save;
+    save.options.newLook = isNew;
+    Game game(1, {}, save);
+    GoToPractice(game);
+    pictures.Prepare(ace::tests::RingCourse());
+    game.GiveCourse(ace::tests::RingCourse());
+    Run(game, 10);
+    const Scene scene = pictures.Draw(game, 1.0f);
+    float widest = 0.0f;
+    for (const auto& item : scene.items) {
+      widest = std::max(widest,
+                        item.texture == nullptr ? 0.0f : item.texture->Width());
+    }
+    return widest;
+  };
+  CHECK(skyWidth(true) == 32.0f);
+  CHECK(skyWidth(false) == 8.0f);
+  CHECK(skyWidth(true) == 32.0f);
+}
+
+TEST_CASE("a change of the look is no game time") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  const auto withLook = [](bool isNew) {
+    ace::game::SaveData save;
+    save.options.newLook = isNew;
+    return Game(1, {}, save);
+  };
+  // Bringing the other look's models over takes a moment, on any screen.
+  CHECK_FALSE(pictures.Dress(withLook(true)));
+  CHECK(pictures.Dress(withLook(false)));
+  CHECK_FALSE(pictures.Dress(withLook(false)));
+  CHECK(pictures.Dress(withLook(true)));
 }

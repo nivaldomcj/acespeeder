@@ -97,6 +97,7 @@ namespace ace::game {
     fingerprint.Add(options.smoothing);
     fingerprint.Add(options.glow);
     fingerprint.Add(options.showsMap);
+    fingerprint.Add(options.newLook);
     const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
     fingerprint.Add(ownSize.width);
     fingerprint.Add(ownSize.height);

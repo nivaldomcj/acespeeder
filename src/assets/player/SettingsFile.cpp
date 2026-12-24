@@ -31,6 +31,8 @@ namespace ace::assets {
     constexpr std::array<std::string_view, game::Options::SMOOTHINGS>
         SMOOTHINGS{"off", "2x", "4x"};
 
+    constexpr std::array<std::string_view, 2> LOOKS{"original", "new"};
+
     constexpr std::string_view HEADING =
         "# AceSpeeder's settings, written again whenever one changes. A line\n"
         "# that can't be read gives its setting the first value.\n";
@@ -188,6 +190,9 @@ namespace ace::assets {
             PlaceIn(SMOOTHINGS, value).value_or(first.smoothing);
       } else if (name == "map") {
         options.showsMap = ReadOnOrOff(value).value_or(first.showsMap);
+      } else if (name == "look") {
+        const auto look = PlaceIn(LOOKS, value);
+        options.newLook = look ? *look == 1 : first.newLook;
       }
     }
 
@@ -258,7 +263,7 @@ namespace ace::assets {
         "[sound]\nmusic = {}\neffects = {}\n\n"
         "[screen]\ngraphics = {}\nglow = {}\nwide = {}\nsmooth = "
         "{}\n{}fullscreen = {}\n"
-        "maximized = {}\nmap = {}\n\n"
+        "maximized = {}\nmap = {}\nlook = {}\n\n"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
@@ -267,7 +272,7 @@ namespace ace::assets {
         SMOOTHINGS.at(static_cast<std::size_t>(options.smoothing)),
         SizeLines(options), OnOrOffText(options.fullscreen),
         OnOrOffText(options.startsMaximized), OnOrOffText(options.showsMap),
-        OnOrOffText(options.vibration),
+        LOOKS.at(options.newLook ? 1 : 0), OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

@@ -1,3 +1,4 @@
+#include "MadeBitmap.hpp"
 #include "MadeBytes.hpp"
 #include "PlayerFiles.hpp"
 #include "assets/files/Files.hpp"
@@ -11,8 +12,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using ace::assets::Model;
@@ -26,6 +31,7 @@ using ace::render::Scene;
 using ace::render::TextureCache;
 using ace::tests::Add16;
 using ace::tests::Add32;
+using ace::tests::PlainBitmap;
 using ace::tests::TemporaryFolder;
 using ace::tests::TestGpu;
 
@@ -186,4 +192,136 @@ TEST_CASE("a model knows its middle and how far it reaches") {
   const DrawnModel model(gpu.Get(), Square(""), {}, textures);
   CHECK(model.Middle() == ace::math::Vector3{.z = 10.0f});
   CHECK(std::abs(model.Radius() - 1.41421356f) < 1.0e-6f);
+}
+
+TEST_CASE("an enlarged texture takes the place of the original's") {
+  const TestGpu gpu;
+  const TemporaryFolder folder("textures");
+  const TemporaryFolder enlarged("enlarged");
+  const auto write = [](const TemporaryFolder& to, const std::string& name,
+                        const std::vector<std::uint8_t>& content) {
+    ace::assets::WriteFile(to.Path() / name, content);
+  };
+  for (const char* const name : {
+           "road.bmp",
+           "wall.bmp",
+           "gate.bmp",
+           "sky.bmp",
+           "roof.bmp",
+           "door.bmp",
+           "sign.bmp",
+       }) {
+    write(folder, name, PlainBitmap(8, 4, 10));
+  }
+  write(enlarged, "Road.BMP", PlainBitmap(32, 16, 20));
+  write(enlarged, "wall.bmp", PlainBitmap(8, 4, 20));
+  // Not the same shape, not a whole number of times as large, smaller, and
+  // no picture at all: the original's stay.
+  write(enlarged, "gate.bmp", PlainBitmap(32, 8, 20));
+  write(enlarged, "sky.bmp", PlainBitmap(12, 6, 20));
+  write(enlarged, "roof.bmp", PlainBitmap(4, 2, 20));
+  write(enlarged, "door.bmp", {'B', 'M'});
+  // One that the original doesn't have is none of the game's.
+  write(enlarged, "tree.bmp", PlainBitmap(8, 8, 20));
+
+  const TextureCache textures(gpu.Get(), folder.Path(), enlarged.Path());
+  const auto readFrom = [](const TextureCache& cache, const std::string& name) {
+    const Picture picture = cache.Read(name).value_or(Picture{});
+    return std::pair(picture.width,
+                     picture.pixels.empty() ? 0 : int{picture.pixels.front()});
+  };
+  const auto read = [&](const std::string& name) {
+    return readFrom(textures, name);
+  };
+  CHECK(read("road.bmp") == std::pair(std::size_t{32}, 20));
+  CHECK(read("wall.bmp") == std::pair(std::size_t{8}, 20));
+  for (const char* const name :
+       {"gate.bmp", "sky.bmp", "roof.bmp", "door.bmp", "sign.bmp"}) {
+    CAPTURE(name);
+    CHECK(read(name) == std::pair(std::size_t{8}, 10));
+  }
+  CHECK(!textures.Read("tree.bmp"));
+
+  // Without them, or without their folder, all are the original's.
+  const std::pair original(std::size_t{8}, 10);
+  CHECK(readFrom(TextureCache(gpu.Get(), folder.Path()), "road.bmp") ==
+        original);
+  CHECK(readFrom(
+            TextureCache(gpu.Get(), folder.Path(), folder.Path() / "nothing"),
+            "road.bmp") == original);
+}
+
+namespace {
+
+  // A folder that only those who read through assets/files find, as an
+  // Android app's data.
+  class PackedFolder : public ace::assets::Package {
+  public:
+    explicit PackedFolder(std::filesystem::path folder)
+        : folder(std::move(folder)) {}
+
+    [[nodiscard]] bool Has(const std::string& name) const override {
+      return std::filesystem::is_regular_file(folder / name);
+    }
+
+    [[nodiscard]] std::optional<std::string> Read(
+        const std::string& name) const override {
+      if (!Has(name)) {
+        return std::nullopt;
+      }
+      return ace::assets::ReadTextFile(folder / name);
+    }
+
+    [[nodiscard]] std::optional<std::vector<std::string>> NamesIn(
+        const std::string& name) const override {
+      if (!std::filesystem::is_directory(folder / name)) {
+        return std::nullopt;
+      }
+      std::vector<std::string> names;
+      for (const auto& file : ace::assets::FilesIn(folder / name)) {
+        names.push_back(file.filename().string());
+      }
+      return names;
+    }
+
+  private:
+    std::filesystem::path folder;
+  };
+
+  // Mounted for as long as this is there.
+  struct MountedAt {
+    MountedAt(const std::filesystem::path& place,
+              const std::filesystem::path& folder) {
+      ace::assets::Mount(place, std::make_shared<PackedFolder>(folder));
+    }
+    ~MountedAt() {
+      ace::assets::Mount({}, nullptr);
+    }
+    MountedAt(const MountedAt&) = delete;
+    MountedAt& operator=(const MountedAt&) = delete;
+    MountedAt(MountedAt&&) = delete;
+    MountedAt& operator=(MountedAt&&) = delete;
+  };
+
+}  // namespace
+
+TEST_CASE("the enlarged textures are found inside an app too") {
+  const TestGpu gpu;
+  const TemporaryFolder folder("packed");
+  // No such folder where the program runs.
+  const std::filesystem::path place("in-an-app");
+  const std::filesystem::path data = folder.Path() / place;
+  for (const char* const name : {"textures", "enlarged"}) {
+    std::filesystem::create_directories(data / name);
+  }
+  ace::assets::WriteFile(data / "textures" / "sky.bmp", PlainBitmap(8, 4, 10));
+  ace::assets::WriteFile(data / "enlarged" / "sky.bmp",
+                         PlainBitmap(32, 16, 20));
+  const MountedAt mounted(place, folder.Path());
+  const TextureCache textures(gpu.Get(), place / "textures",
+                              place / "enlarged");
+  CHECK(textures.Read("sky.bmp").value_or(Picture{}).width == 32);
+  // And without that folder all are the original's.
+  const TextureCache without(gpu.Get(), place / "textures", place / "nothing");
+  CHECK(without.Read("sky.bmp").value_or(Picture{}).width == 8);
 }

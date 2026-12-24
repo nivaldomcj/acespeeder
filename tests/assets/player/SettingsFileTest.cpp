@@ -42,6 +42,7 @@ namespace {
                 .smoothing = 2,
                 .glow = false,
                 .showsMap = false,
+                .newLook = false,
             },
         .lastRace =
             {
@@ -71,6 +72,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "fullscreen = on\n"
                                          "maximized = on\n"
                                          "map = off\n"
+                                         "look = original\n"
                                          "\n"
                                          "[controls]\n"
                                          "vibration = off\n"
@@ -160,6 +162,7 @@ TEST_CASE("older settings, without the wide picture's, have the first ones") {
   CHECK(read.smoothing == 1);
   CHECK(read.glow);
   CHECK(read.showsMap);
+  CHECK(read.newLook);
   CHECK(read.chosenScreenSize == 0);
 }
 
@@ -183,7 +186,7 @@ TEST_CASE("a setting that can't be read keeps its first value") {
             "[sound]\nmusic = maybe\n"
             "[screen]\ngraphics = 8\nsize = 1024x768\n"
             "glow = 1\nfullscreen = 1\nwide = 16:9\nsmooth = 8x\nmaximized = "
-            "yes\npicked = 1\nmap = small\n"
+            "yes\npicked = 1\nmap = small\nlook = on\n"
             "[controls]\nvibration = strong\n"
             "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
             "course = x\n"

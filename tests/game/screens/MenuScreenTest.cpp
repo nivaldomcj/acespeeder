@@ -647,6 +647,7 @@ TEST_CASE("our own rows come after the original's, and go around") {
     open.Press(Control::LEFT);
     CHECK(open.Settings().smoothing == left);
   }
+  check(Row::LOOK, &Options::newLook, true);
   check(Row::MAP, &Options::showsMap, true);
   check(Row::VIBRATION, &Options::vibration, true);
 }
@@ -658,7 +659,8 @@ TEST_CASE("only a window has a row on how it starts") {
   open.OpenMode(Choice::SETTINGS);
   CHECK(open.Menu().Rows(save.options) ==
         std::vector{Row::SOUND, Row::GRAPHICS, Row::SCREEN_SIZE, Row::DISPLAY,
-                    Row::PICTURE, Row::SMOOTHING, Row::MAP, Row::VIBRATION});
+                    Row::PICTURE, Row::SMOOTHING, Row::LOOK, Row::MAP,
+                    Row::VIBRATION});
   for (int i = 0; i < 4; ++i) {
     open.Press(Control::DOWN);
   }
@@ -687,7 +689,7 @@ TEST_CASE("a phone has no window to set") {
   const Options options;
   CHECK(MenuScreen({}, ace::game::STAGES, false).Rows(options) ==
         std::vector{Row::SOUND, Row::GRAPHICS, Row::PICTURE, Row::SMOOTHING,
-                    Row::MAP, Row::VIBRATION});
+                    Row::LOOK, Row::MAP, Row::VIBRATION});
 }
 
 TEST_CASE("from any other size the window goes back to the one picked last") {

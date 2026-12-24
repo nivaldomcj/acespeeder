@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 using ace::assets::Picture;
@@ -24,10 +25,10 @@ namespace {
   // As the original's sheets: eight small surfaces over two large ones.
   // The colors come from each pixel's place.
   template <typename ColorOf>
-  Picture MadeSheet(const ColorOf& colorOf) {
-    Picture picture{.width = SIDE, .height = SIDE};
-    for (std::size_t y = 0; y < SIDE; ++y) {
-      for (std::size_t x = 0; x < SIDE; ++x) {
+  Picture MadeSheet(const ColorOf& colorOf, std::size_t side = SIDE) {
+    Picture picture{.width = side, .height = side};
+    for (std::size_t y = 0; y < side; ++y) {
+      for (std::size_t x = 0; x < side; ++x) {
         const std::array<std::uint8_t, 3> color = colorOf(x, y);
         picture.pixels.insert(picture.pixels.end(), color.begin(), color.end());
         picture.pixels.push_back(255);
@@ -204,4 +205,39 @@ TEST_CASE("the green lamp of the sheet shines, and nothing else does") {
     CHECK((shineAt(RoadSheet(green), surface) > 150) == (surface == 3));
     CHECK(shineAt(RoadSheet(wall), surface) == 0);
   }
+}
+
+TEST_CASE("an enlarged sheet has every surface and lamp where the other has") {
+  // Each surface in a color of its own, bright green the lamp's.
+  const auto colorAt = [](std::size_t times) {
+    return [times](std::size_t x, std::size_t y) {
+      const std::size_t part = times * SIDE / 4;
+      const bool isLarge = y >= 2 * part;
+      const std::size_t number =
+          isLarge ? 8 + x / (2 * part) : y / part * 4 + x / part;
+      return std::array<std::uint8_t, 3>{
+          static_cast<std::uint8_t>(20 * number),
+          static_cast<std::uint8_t>(number == 3 ? 240 : 0),
+      };
+    };
+  };
+  constexpr std::size_t TIMES = 4;
+  const Picture sheet = RoadSheet(MadeSheet(colorAt(1)));
+  const Picture enlarged = RoadSheet(MadeSheet(colorAt(TIMES), TIMES * SIDE));
+  REQUIRE(enlarged.width == TIMES * sheet.width);
+  REQUIRE(enlarged.height == TIMES * sheet.height);
+  bool isSame = true;
+  for (std::size_t y = 0; y < enlarged.height; ++y) {
+    for (std::size_t x = 0; x < enlarged.width; ++x) {
+      const auto pixel = [](const Picture& picture, std::size_t across,
+                            std::size_t down) {
+        const std::size_t at =
+            (down * picture.width + across) * Picture::BYTES_PER_PIXEL;
+        return std::pair(picture.pixels.at(at), picture.pixels.at(at + 3));
+      };
+      isSame =
+          isSame && pixel(enlarged, x, y) == pixel(sheet, x / TIMES, y / TIMES);
+    }
+  }
+  CHECK(isSame);
 }

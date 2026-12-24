@@ -352,7 +352,8 @@ namespace ace::app {
         Draw(startMessage->Draw(Frame(), 0));
       }
       pictures = std::make_unique<ScreenPictures>(gpu, data.Path(), texts,
-                                                  render::LoadTekturFont());
+                                                  render::LoadTekturFont(),
+                                                  game.Saved().options.newLook);
       sound = std::make_unique<sound::SoundOutput>(data.Path());
       return;
     }

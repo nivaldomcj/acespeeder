@@ -66,6 +66,9 @@ namespace ace::game {
     bool glow = true;
     // Whether a race shows the small map of its course.
     bool showsMap = true;
+    // Whether the game has our look, with enlarged textures, or the
+    // original's.
+    bool newLook = true;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;

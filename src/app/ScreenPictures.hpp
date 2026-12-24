@@ -28,17 +28,20 @@ namespace ace::app {
   // What the game's screens look like.
   class ScreenPictures {
   public:
-    // data is the game's data folder. The Gpu must outlive the pictures.
+    // data is the game's data folder. newLook: the option's, whose models
+    // are ready at once. The Gpu must outlive the pictures.
     ScreenPictures(const render::Gpu& gpu, const std::filesystem::path& data,
-                   assets::GameText texts, render::Font font);
+                   assets::GameText texts, render::Font font,
+                   bool newLook = true);
 
     // Readies all that the next screens show: their course and the
     // machines.
     void Prepare(const game::Course& next);
 
     // Builds the course with what the race or the course demo picked for its
-    // looks, when it is another race than the last. Returns whether it did:
-    // that takes a moment, which is not game time. Draw does it too.
+    // looks, when it is another race than the last, and brings the models of
+    // a newly chosen look over. Returns whether it did either: that takes a
+    // moment, which is not game time. Draw does it too.
     bool Dress(const game::Game& game);
 
     // The picture part of the way (0 to 1) from the last tick but one to the
@@ -47,6 +50,11 @@ namespace ace::app {
                                      const PictureFrame& frame = {});
 
   private:
+    // Of the look the game has now.
+    render::ModelCache& Models();
+    void BringModels();
+    void BringMachines();
+    bool SetLook(bool newLook);
     [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part,
                                     const PictureFrame& frame) const;
     // Without the doors.
@@ -60,7 +68,10 @@ namespace ace::app {
                 const PictureFrame& frame);
 
     const render::Gpu* gpu;
-    render::ModelCache models;
+    // One for each look, empty until the player has chosen it.
+    render::ModelCache originals;
+    render::ModelCache enlarged;
+    bool hasNewLook;
     assets::GameText texts;
     OverlayPainter painter;
     render::ParticleCloud particles;

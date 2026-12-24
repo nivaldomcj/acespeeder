@@ -10,7 +10,7 @@ The repository is private and stays free of copyrighted material anyway.
 
 - Never commit, push or upload the game's files or anything made from them: executables, DLLs, models, textures, sounds, music, replays, save files, text or data tables taken from the game, decompiler output, recordings or traces of the original, screenshots of it.
 - The only exceptions: the README's pictures of the port, `docs/pictures/race.webp` and `docs/pictures/macos.webp`.
-- They live in git-ignored folders: `originals/` (the player's copy), `extracted/`, `analysis/`, `captures/`, `private/`.
+- They live in git-ignored folders: `originals/` (the player's copy), `extracted/`, `analysis/`, `captures/`, `private/`, and `game-files`, a folder or a link to one kept elsewhere. They leave this computer only for the AI that enlarges the textures, and for what `AGENTS.local.md` allows.
 - An agent that reviews a diff (the `review` skill: Codex, Kimi, a Claude sub-agent) reads neither `TODO.md` nor `AGENTS.local.md`, and opens nothing in those folders, in `build/` (the game's unpacked data, the built apps) or in `.vm/`: what it reads may leave this computer.
 - The game reads what it needs from the player's own copy, at build or run time.
 - Constants we write while porting the logic (a top speed, a timer length) may live in code.

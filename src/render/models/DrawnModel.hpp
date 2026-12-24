@@ -23,7 +23,11 @@ namespace ace::render {
   // when it is first needed. The Gpu must outlive it.
   class TextureCache {
   public:
-    TextureCache(const Gpu& gpu, const std::filesystem::path& folder);
+    // enlarged: a folder with the same pictures, or some of them, a whole
+    // number of times as large, which are used instead. It doesn't have to
+    // be there, and one that doesn't fit is passed over.
+    TextureCache(const Gpu& gpu, const std::filesystem::path& folder,
+                 const std::filesystem::path& enlarged = {});
 
     // Makes the texture of a picture that isn't used as it is in its file.
     using Arrange = assets::Picture (*)(const assets::Picture&);
@@ -39,6 +43,7 @@ namespace ace::render {
   private:
     const Gpu* gpu;
     assets::TextureFiles files;
+    std::optional<assets::TextureFiles> enlarged;
     std::map<std::tuple<std::string, Arrange, Texture::Sizes>,
              std::unique_ptr<Texture>>
         textures;

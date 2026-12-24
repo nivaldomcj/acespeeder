@@ -238,6 +238,7 @@ else
 fi
 "$EXTRACT" "${installers[@]}" "$DATA"
 cp "$BANK" "$DATA/bank.sf2"
+scripts/enlarged.sh "$DATA"
 if $android; then
   "$EXTRACT" --icon "$installer" build/AndroidIcon/res
 else

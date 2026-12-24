@@ -47,7 +47,8 @@ namespace ace::render {
     Texture(const Gpu& gpu, const assets::Picture& picture,
             Sizes sizes = Sizes::ONE);
 
-    // In pixels.
+    // In pixels of the picture, also where the graphics processor has it
+    // smaller because it takes none so large.
     [[nodiscard]] float Width() const;
     [[nodiscard]] float Height() const;
 

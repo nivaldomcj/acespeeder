@@ -1,5 +1,6 @@
 #include "render/models/DrawnModel.hpp"
 
+#include "assets/files/DataError.hpp"
 #include "assets/files/Files.hpp"
 
 #include <algorithm>
@@ -40,11 +41,33 @@ namespace ace::render {
       return corners;
     }
 
+    // None if it is no picture: only the original's have to be there.
+    std::optional<assets::Picture> ReadMade(const std::filesystem::path& file,
+                                            std::string_view name) {
+      try {
+        return assets::ReadPicture(assets::ReadFile(file), name);
+      } catch (const assets::DataError&) {
+        return std::nullopt;
+      }
+    }
+
   }  // namespace
 
   TextureCache::TextureCache(const Gpu& gpu,
-                             const std::filesystem::path& folder)
-      : gpu(&gpu), files(folder) {}
+                             const std::filesystem::path& folder,
+                             const std::filesystem::path& enlarged)
+      : gpu(&gpu), files(folder) {
+    if (enlarged.empty()) {
+      return;
+    }
+    // Asked for as any of the game's files, for on Android they are inside
+    // the app, where the system knows of no folder.
+    try {
+      this->enlarged.emplace(enlarged);
+    } catch (const assets::DataError&) {
+      this->enlarged.reset();
+    }
+  }
 
   const Texture* TextureCache::Find(std::string_view name, Arrange arrange,
                                     Texture::Sizes sizes) {
@@ -67,7 +90,15 @@ namespace ace::render {
     if (!file) {
       return std::nullopt;
     }
-    return assets::ReadPicture(assets::ReadFile(*file), name);
+    assets::Picture original =
+        assets::ReadPicture(assets::ReadFile(*file), name);
+    const auto larger = enlarged ? enlarged->Find(name) : std::nullopt;
+    if (!larger) {
+      return original;
+    }
+    auto picture = ReadMade(*larger, name);
+    const bool fits = picture && assets::IsEnlargementOf(*picture, original);
+    return fits ? std::move(picture) : std::move(original);
   }
 
   DrawnModel::DrawnModel(const Gpu& gpu, const assets::Model& model,

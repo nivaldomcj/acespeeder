@@ -65,6 +65,8 @@ namespace ace::game {
       PICTURE,
       // How smooth its edges are.
       SMOOTHING,
+      // Ours, or the original's.
+      LOOK,
       // Whether a race shows its map.
       MAP,
       VIBRATION,

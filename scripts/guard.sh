@@ -11,7 +11,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 readonly MAX_BYTES=$((1024 * 1024))
-readonly BLOCKED_DIRS='^(originals|extracted|analysis|captures|private|\.vm)/'
+# The folders, and links that go by their names.
+readonly BLOCKED_DIRS='^(originals|extracted|analysis|captures|game-files|private|\.vm)(/|$)'
 # The last one is any name as a CD's file system writes it (README.TXT;1).
 readonly BLOCKED_TYPES='(\.(exe|ex_|dll|cab|x|bmp|png|jpe?g|gif|webp|ico|wav|mid|midi|dat|sav)|\.rea-bundle\.json|;[0-9]+)$'
 

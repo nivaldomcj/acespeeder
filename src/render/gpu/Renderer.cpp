@@ -201,12 +201,26 @@ namespace ace::render {
     return bounds;
   }
 
+  namespace {
+
+    // The longest side a texture can have: what every graphics processor of a
+    // computer or an Apple device takes, and every one of an Android phone.
+#ifdef SDL_PLATFORM_ANDROID
+    constexpr std::size_t LONGEST_SIDE = 8192;
+#else
+    constexpr std::size_t LONGEST_SIDE = 16'384;
+#endif
+
+  }  // namespace
+
   Texture::Texture(const Gpu& gpu, const assets::Picture& picture, Sizes sizes)
       : width(static_cast<float>(picture.width)),
         height(static_cast<float>(picture.height)) {
     SDL_GPUDevice* const device = gpu.Device();
     // The largest first, then each one's half.
-    std::vector<assets::Picture> pictures{picture};
+    std::vector<assets::Picture> pictures{
+        assets::FittingWithin(picture, LONGEST_SIDE),
+    };
     // Eight pixels for each of the four pictures along a side of a sheet.
     const std::size_t smallest = sizes == Sizes::OF_SHEET ? 32 : 1;
     while (sizes != Sizes::ONE &&
@@ -214,8 +228,8 @@ namespace ace::render {
       pictures.push_back(assets::HalfSize(pictures.back()));
     }
     texture = MakeTexture(device, PICTURE_FORMAT, SDL_GPU_TEXTUREUSAGE_SAMPLER,
-                          static_cast<std::uint32_t>(picture.width),
-                          static_cast<std::uint32_t>(picture.height),
+                          static_cast<std::uint32_t>(pictures.front().width),
+                          static_cast<std::uint32_t>(pictures.front().height),
                           static_cast<std::uint32_t>(pictures.size()));
     std::vector<GpuTransferBuffer> uploads;
     uploads.reserve(pictures.size());

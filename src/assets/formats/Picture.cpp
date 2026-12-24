@@ -155,4 +155,20 @@ namespace ace::assets {
     return half;
   }
 
+  Picture FittingWithin(Picture picture, std::size_t longest) {
+    while (std::max(picture.width, picture.height) > longest) {
+      picture = HalfSize(picture);
+    }
+    return picture;
+  }
+
+  bool IsEnlargementOf(const Picture& picture, const Picture& original) {
+    if (original.width == 0 || original.height == 0) {
+      return false;
+    }
+    const std::size_t times = picture.width / original.width;
+    return times > 0 && picture.width == times * original.width &&
+           picture.height == times * original.height;
+  }
+
 }  // namespace ace::assets

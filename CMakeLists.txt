@@ -215,6 +215,13 @@ if(NOT ACE_PHONE)
       $<TARGET_FILE_DIR:acespeeder>/data/bank.sf2
     VERBATIM
   )
+  if(NOT CMAKE_HOST_WIN32)
+    add_custom_command(TARGET data POST_BUILD
+      COMMAND ${CMAKE_SOURCE_DIR}/scripts/enlarged.sh
+        $<TARGET_FILE_DIR:acespeeder>/data
+      VERBATIM
+    )
+  endif()
 endif()
 
 # The application: window, GPU, input and the main loop, on SDL3.

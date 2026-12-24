@@ -485,6 +485,9 @@ namespace ace::game {
         options.smoothing =
             Around(options.smoothing, step, Options::SMOOTHINGS);
         break;
+      case SettingRow::LOOK:
+        options.newLook = !options.newLook;
+        break;
       case SettingRow::MAP:
         options.showsMap = !options.showsMap;
         break;
@@ -671,6 +674,7 @@ namespace ace::game {
     }
     rows.push_back(SettingRow::PICTURE);
     rows.push_back(SettingRow::SMOOTHING);
+    rows.push_back(SettingRow::LOOK);
     rows.push_back(SettingRow::MAP);
     rows.push_back(SettingRow::VIBRATION);
     return rows;

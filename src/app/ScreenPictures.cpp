@@ -145,14 +145,26 @@ namespace ace::app {
 
   ScreenPictures::ScreenPictures(const render::Gpu& gpu,
                                  const std::filesystem::path& data,
-                                 assets::GameText texts, render::Font font)
+                                 assets::GameText texts, render::Font font,
+                                 bool newLook)
       : gpu(&gpu),
-        models(gpu, data),
+        originals(gpu, data),
+        enlarged(gpu, data, render::TextureSet::ENLARGED),
+        hasNewLook(newLook),
         texts(std::move(texts)),
         painter(gpu, data / "textures", std::move(font)),
         particles(gpu) {
+    BringModels();
+  }
+
+  render::ModelCache& ScreenPictures::Models() {
+    return hasNewLook ? enlarged : originals;
+  }
+
+  void ScreenPictures::BringModels() {
     // Brings the models of the other screens over now, not with the first
     // picture of each.
+    render::ModelCache& models = Models();
     std::vector<render::SceneItem> unused;
     for (int kind = 0; kind <= static_cast<int>(game::PropKind::ROLL); ++kind) {
       AddProp(unused, models, {.kind = static_cast<game::PropKind>(kind)});
@@ -177,21 +189,41 @@ namespace ace::app {
     static_cast<void>(models.Textures().Find("smoke.bmp"));
   }
 
+  void ScreenPictures::BringMachines() {
+    // Every machine, not with the first picture: the others show any of
+    // them.
+    std::vector<render::SceneItem> unused;
+    for (int machine = 1; machine <= game::MACHINES; ++machine) {
+      AddMachine(unused, Models(), machine, {}, render::Placement{}, 0.0f,
+                 0.0f);
+    }
+  }
+
+  bool ScreenPictures::SetLook(bool newLook) {
+    if (newLook == hasNewLook) {
+      return false;
+    }
+    hasNewLook = newLook;
+    BringModels();
+    // The next race can be on the same course, which isn't prepared again.
+    if (loaded) {
+      BringMachines();
+    }
+    return true;
+  }
+
   void ScreenPictures::Prepare(const game::Course& next) {
     // Built when the race or course demo dresses it.
     loaded = next;
     map.emplace(*gpu, next);
     dressing.reset();
     course.reset();
-    // Brings the models of every machine over now, while time stands
-    // still, not with the first picture: the others show any of them.
-    std::vector<render::SceneItem> unused;
-    for (int machine = 1; machine <= game::MACHINES; ++machine) {
-      AddMachine(unused, models, machine, {}, render::Placement{}, 0.0f, 0.0f);
-    }
+    // Now, while time stands still.
+    BringMachines();
   }
 
   bool ScreenPictures::Dress(const game::Game& game) {
+    const bool isOtherLook = SetLook(game.Saved().options.newLook);
     const game::CourseDressing* next = std::visit(
         Each{
             [](const RaceScreen& race) { return &race.Dressing(); },
@@ -202,10 +234,10 @@ namespace ace::app {
         },
         game.CurrentScreen());
     if (next == nullptr || !loaded || dressing == *next) {
-      return false;
+      return isOtherLook;
     }
     dressing = *next;
-    course.emplace(*gpu, *loaded, models, next->searchlights, next->tinted,
+    course.emplace(*gpu, *loaded, Models(), next->searchlights, next->tinted,
                    DetailOf(game.Saved().options));
     return true;
   }
@@ -217,7 +249,7 @@ namespace ace::app {
     render::Scene scene = DrawModels(game, part);
     scene.aspect = frame.aspect;
     if (const game::Doors* const doors = DoorsOf(game)) {
-      AddDoors(scene.front, models, *doors, part,
+      AddDoors(scene.front, Models(), *doors, part,
                {
                    .position = scene.camera.position,
                    .orientation = scene.camera.orientation,
@@ -283,7 +315,7 @@ namespace ace::app {
     const auto addModels = [&](render::Scene& scene, const auto& screen,
                                const std::optional<render::Fog>& fog = {}) {
       for (const game::Prop& prop : screen.Models().At(part)) {
-        AddProp(scene.items, models, prop, fog);
+        AddProp(scene.items, Models(), prop, fog);
       }
     };
     return std::visit(
@@ -299,9 +331,9 @@ namespace ace::app {
               scene.background = MENU_COLOR;
               for (const game::Prop& prop : menu.Models().At(part)) {
                 if (menu.IsClosed(prop.kind, prop.number, game.Saved())) {
-                  AddClosedProp(scene.items, models, prop);
+                  AddClosedProp(scene.items, Models(), prop);
                 } else {
-                  AddProp(scene.items, models, prop);
+                  AddProp(scene.items, Models(), prop);
                 }
               }
               return scene;
@@ -334,22 +366,22 @@ namespace ace::app {
     const game::CarPicture car = race.PictureOfCar(part);
     render::Scene scene =
         around.MakeScene(camera.position, camera.orientation, ticks);
-    AddMachine(scene.items, models, game.Setup().machine + 1,
+    AddMachine(scene.items, Models(), game.Setup().machine + 1,
                PlacementOf(car.machine), ShadowOf(car), car.push, ticks,
                around.Haze());
     const game::Course& road = game.CurrentCourse();
-    AddZone(scene, models, race.ZoneOn(road, 0, part), PlacementOf(car.machine),
-            ticks, around.Haze());
+    AddZone(scene, Models(), race.ZoneOn(road, 0, part),
+            PlacementOf(car.machine), ticks, around.Haze());
     if (const auto ring = race.RingAround(part)) {
-      AddEffect(scene.items, models, render::Effect::RING,
+      AddEffect(scene.items, Models(), render::Effect::RING,
                 PlacementOf(ring->pose), ring->progress, ticks, around.Haze());
     }
     around.AddFlameLight(scene, PlacementOf(car.machine), car.push);
-    AddRivals(scene, models, race, road, around, part, ticks);
+    AddRivals(scene, Models(), race, road, around, part, ticks);
     around.AddSearchlights(scene, ticks);
-    particles.Add(scene.items, models.Textures(), race.SparksOff(), car.machine,
-                  camera.orientation, part);
-    particles.Add(scene.items, models.Textures(), race.SmokeOver(),
+    particles.Add(scene.items, Models().Textures(), race.SparksOff(),
+                  car.machine, camera.orientation, part);
+    particles.Add(scene.items, Models().Textures(), race.SmokeOver(),
                   camera.orientation, part);
     return scene;
   }
@@ -373,7 +405,7 @@ namespace ace::app {
         // The tunnel ends somewhere past that.
         scene.camera.far = render::Camera{}.far;
         for (const game::Prop& prop : props) {
-          AddProp(scene.items, models, prop);
+          AddProp(scene.items, Models(), prop);
         }
         break;
       case Part::DRIVE:

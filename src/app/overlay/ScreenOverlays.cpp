@@ -220,6 +220,11 @@ namespace ace::app {
                            ? texts.Get(Text::OPTION_OFF)
                            : std::format("{}X", 2 * options.smoothing),
           };
+        case SettingRow::LOOK:
+          return {
+              .label = "Look",
+              .value = options.newLook ? "NEW" : "ORIGINAL",
+          };
         case SettingRow::MAP:
           return {
               .label = "Map",
@@ -239,8 +244,8 @@ namespace ace::app {
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
       constexpr float TOP = 180.0f;
-      // Nine rows fit on the board.
-      constexpr float ROW = 25.0f;
+      // Ten rows fit on the board.
+      constexpr float ROW = 22.5f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }

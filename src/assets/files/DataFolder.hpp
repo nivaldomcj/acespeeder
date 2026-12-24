@@ -13,7 +13,8 @@ namespace ace::assets {
   class DataFolder {
   public:
     // Raise it whenever ace_extract writes something differently, comments
-    // aside, or the build adds something else.
+    // aside, or the build adds something else that the game needs. It does
+    // without the enlarged textures.
     static constexpr int VERSION = 5;
 
     // The one installer we support, acespeeder.exe.

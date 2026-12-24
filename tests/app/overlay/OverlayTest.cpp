@@ -704,8 +704,8 @@ TEST_CASE("the settings show what is set") {
   menu.OpenSettings();
   Overlay now = menu.Now();
   CHECK(now.pictures.empty());
-  // The title, the cursor and nine rows.
-  CHECK(now.lines.size() == 20);
+  // The title, the cursor and ten rows.
+  CHECK(now.lines.size() == 22);
   CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
   CHECK(Has(now, Text::OPTION_SCREEN_640));
   const auto rowOf = [&](const std::string& label) {
@@ -729,6 +729,7 @@ TEST_CASE("the settings show what is set") {
            std::string("Start Maximized"),
            std::string("Picture"),
            std::string("Smooth Edges"),
+           std::string("Look"),
            std::string("Map"),
            std::string("Vibration"),
        }) {
@@ -754,6 +755,10 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Map") == off);
   menu.Press(Control::UP);
+  CHECK(valueOf("Look") == "NEW");
+  menu.Press(Control::RIGHT);
+  CHECK(valueOf("Look") == "ORIGINAL");
+  menu.Press(Control::UP);
   CHECK(valueOf("Smooth Edges") == "2X");
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Smooth Edges") == "4X");
@@ -768,7 +773,7 @@ TEST_CASE("the settings show what is set") {
   menu.Press(Control::UP);
   menu.Press(Control::RIGHT);
   CHECK(valueOf("Display") == "FULLSCREEN");
-  CHECK(menu.Now().lines.size() == 18);
+  CHECK(menu.Now().lines.size() == 20);
 }
 
 TEST_CASE("the settings are called Settings, in the modes and on their page") {

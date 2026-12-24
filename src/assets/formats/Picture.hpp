@@ -39,4 +39,12 @@ namespace ace::assets {
   // pixel: each pixel is the average of all it covers.
   Picture HalfSize(const Picture& picture);
 
+  // The same, half as large as often as it takes until no side is longer
+  // than so many pixels.
+  Picture FittingWithin(Picture picture, std::size_t longest);
+
+  // Whether a picture has the shape of another and is a whole number of times
+  // as large, or as large.
+  bool IsEnlargementOf(const Picture& picture, const Picture& original);
+
 }  // namespace ace::assets

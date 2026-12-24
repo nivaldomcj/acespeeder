@@ -30,13 +30,27 @@ On Linux `build.sh` uses the system's own Clang. `scripts/linux-packages.sh` nam
 
 ## The game's data
 
-`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently, comments aside, or the build adds something else.
+`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently, comments aside, or the build adds something else that the game needs (it does without the enlarged textures).
 
 For a development build, make the folder once:
 
 ```sh
 cmake --build --preset dev --target data
 ```
+
+## The enlarged textures
+
+The settings' Look, NEW, shows textures four times as large as the original's, made with AI from the player's own copy of the game. Like the game's files they are never committed; without them the game plays the same and NEW has the original's textures. A build takes along what lies in `game-files/enlarged/textures` (`scripts/enlarged.sh`, and `build.ps1` on Windows) and says how many there are. `game-files` is git-ignored: a folder, or a link to one kept elsewhere.
+
+To make them you need a built game (`build/data`), uv and OpenAI's [Codex CLI](https://github.com/openai/codex), signed in. **This sends the game's textures to OpenAI** and uses some of your plan's allowance: all of them took about 1 % of a week here.
+
+```sh
+uv run --group enlarge scripts/enlarge/enlarge.py --most 50
+```
+
+It cuts the textures into tiles (`tiles.py` says how, and what each shows), has Codex draw each one sharper (`send`), measures how true the results are (`check`) and puts the textures together (`put`). `--most` sends no more once that percent of the allowance is used; it looks before every six pictures, so a few can go over. It never sends a tile twice, so it can be stopped and started again; each step can also run alone, and for some tiles only. Then build the game again.
+
+The AI gives another picture every time. `check` marks a tile that moved, changed its colors or looks different; `sheet` puts tiles beside the original's to look at. To have one made again, delete its picture in `game-files/enlarged/raw`; `--model` takes another of Codex's models, which helped with a few that had moved. How much of the AI's detail a texture gets is in `tiles.py` (`strength`) and needs only `put`.
 
 ## Looking at models and courses
 

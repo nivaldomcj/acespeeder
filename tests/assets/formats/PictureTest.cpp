@@ -170,3 +170,15 @@ TEST_CASE("half of a picture of an odd size counts every pixel the same") {
   // Nothing has no half.
   CHECK(HalfSize({}) == Picture{});
 }
+
+TEST_CASE(
+    "a picture too large for a graphics processor is halved until it fits") {
+  using ace::assets::FittingWithin;
+  const Picture wide = GrayPicture(8, 2, std::vector<std::uint8_t>(16, 60));
+  CHECK(FittingWithin(wide, 8) == wide);
+  CHECK(FittingWithin(wide, 7) ==
+        GrayPicture(4, 1, std::vector<std::uint8_t>(4, 60)));
+  CHECK(FittingWithin(wide, 2) == GrayPicture(2, 1, {60, 60}));
+  const Picture high = GrayPicture(1, 5, std::vector<std::uint8_t>(5, 60));
+  CHECK(FittingWithin(high, 2) == GrayPicture(1, 2, {60, 60}));
+}

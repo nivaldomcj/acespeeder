@@ -25,6 +25,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - Every machine has a shadow, not only yours.
 - The searchlights no longer shine through the road, and their beams have soft edges.
 - A small map in the corner shows the course and where every machine is on it.
+- Textures four times as large, if you make them from your copy of the game ([docs/dev.md](docs/dev.md), "The enlarged textures").
 
 ### How it plays
 
@@ -39,7 +40,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - The music sounds the same on every system, played with one free sound bank.
 - A counter shows how many pictures a second you get, if you like.
 
-The glow, the smooth edges, the wide picture and the vibration can each be turned off in the settings.
+The glow, the smooth edges, the wide picture, the map, the enlarged textures and the vibration can each be turned off in the settings.
 
 ## No game files here
 
@@ -157,7 +158,7 @@ In a race the gamepad you play with vibrates when your machine hits a wall or an
 
 The graphic setting works from the next race on, all others at once; it says what is drawn besides the road and the machines: the sky (SKY), the gates and buildings (OBJ), the searchlights (LIT), and the soft light around flames, pads and lamps, with the flames' light on the road (GLOW). Resolution is the window's size; when you pull the window to another size or maximize it, the row shows that one, and picking a size again goes back to a window of it, also from fullscreen. Display goes into fullscreen and back, and Start Maximized is for the game's next start in a window; a phone or tablet has none of these three rows.
 
-Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture in the settings brings back the original's 4:3. Smooth Edges starts at 2X; 4X is smoother still and asks more of the graphics chip, and off, edges have steps and what is far away flickers, as in the original. Map takes the small map of the course out of the race, or puts it back. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
+Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture in the settings brings back the original's 4:3. Smooth Edges starts at 2X; 4X is smoother still and asks more of the graphics chip, and off, edges have steps and what is far away flickers, as in the original. Look picks between the enlarged textures (NEW), as far as the game was built with them, and the original's (ORIGINAL). Map takes the small map of the course out of the race, or puts it back. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
 
 ### The counter of pictures
 
@@ -196,6 +197,7 @@ To build and test it:
 - [glslang](https://github.com/KhronosGroup/glslang), [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) and the [DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler), the shaders for every system
 - [MoltenVK](https://github.com/KhronosGroup/MoltenVK) and [Wine](https://www.winehq.org/), which run the Vulkan and the Windows version on a Mac
 - [Python](https://www.python.org/), [uv](https://github.com/astral-sh/uv), [Ruff](https://github.com/astral-sh/ruff), [ShellCheck](https://www.shellcheck.net/), [shfmt](https://github.com/mvdan/sh) and [rumdl](https://github.com/rvben/rumdl), which keep the scripts and the docs tidy
+- [Codex](https://github.com/openai/codex), by OpenAI, [NumPy](https://numpy.org/) and [Pillow](https://python-pillow.github.io/), which enlarge the textures
 
 To understand the original and to measure the port:
 
