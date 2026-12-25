@@ -43,6 +43,7 @@ The repository is private and stays free of copyrighted material anyway.
 The procedures come from a skill kit, the private repository `nivaldomcj/game-port-kit`, shared by several ports: Claude Code has it as the plugin `port` (`/port:<skill>`, named in `.claude/settings.json`), other agents read its `SKILL.md` files in a clone of it when a task matches. The kit holds the method; this project's commands, folders and files for each skill are in `docs/dev.md`, "For the shared skills". A lesson that holds for every port goes into the kit, one that holds here goes into that section.
 
 - `workon`: one task of the board from its number to a change ready for the maintainer to try (`/port:workon <number>`): split into steps first if it has none (`--split` only splits), each step by the skill that fits, then the full check and the review.
+- `wrapup`: the end of that task, when the maintainer types `/port:wrapup`: its commit, the squash merge into `main`, the push and the board. An agent never starts it.
 - `port-function`: port one function of the original: decompile it with REA, rewrite it as clean C++20, test it.
 - `feel-check`: compare how the port plays with the original, on the measured feel list.
 - `gpu-shaders`: write or change a shader or a pipeline for SDL3's GPU API.
