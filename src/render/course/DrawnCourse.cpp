@@ -7,9 +7,11 @@
 #include "render/course/Scenery.hpp"
 #include "render/course/Searchlights.hpp"
 #include "render/course/SkyLight.hpp"
+#include "render/course/SkyMirror.hpp"
 #include "render/course/SkyTop.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -109,6 +111,31 @@ namespace ace::render {
     constexpr float LAMP_GLOW = 1.5f;
     constexpr float PAD_GLOW = 0.6f;
 
+    // What machines mirror under one of the three skies. ground: its color, in
+    // which the light from above falls on it.
+    assets::Picture SurroundingsOf(ModelCache& models, int set,
+                                   const assets::Picture& picture,
+                                   const Color& ground, const Color& light) {
+      const assets::Model sky = models.Read(std::format("sky{}.x", set));
+      const assets::Picture hazy = HazySky(picture);
+      const auto top =
+          models.Textures().ReadAdded(std::format("skytop{}.bmp", set));
+      const DividedSky divided =
+          top ? DivideSky(sky) : DividedSky{.around = WholeSky(sky)};
+      const std::array<SkyPart, 2> parts{
+          {
+              {.corners = divided.around, .picture = &hazy},
+              {.corners = divided.above, .picture = top ? &*top : &hazy},
+          },
+      };
+      return MirroredSky(parts, SkyAround({}).scale, HorizonOf(picture),
+                         {
+                             .red = ground.red * light.red,
+                             .green = ground.green * light.green,
+                             .blue = ground.blue * light.blue,
+                         });
+    }
+
   }  // namespace
 
   DrawnCourse::DrawnCourse(const Gpu& gpu, const game::Course& course,
@@ -152,6 +179,12 @@ namespace ace::render {
           LightsOf(*picture, *groundPicture, original.direction);
       skyLight = ofCourse;
       light = ofMachines;
+      surroundings =
+          models.Textures().FindMade(std::format("surroundings{}", set), [&] {
+            return SurroundingsOf(models, set, *picture,
+                                  ColorOfRows(*groundPicture, 0.0f, 1.0f),
+                                  ofCourse.above);
+          });
     }
 
     for (RoadPiece& piece : BuildRoad(course, tinted)) {
@@ -274,6 +307,7 @@ namespace ace::render {
             },
         .light = light,
         .skyLight = skyLight.value_or(FULL_LIGHT),
+        .surroundings = surroundings,
         .hasGlow = detail.glow,
         .background = detail.sky ? Color{} : NO_SKY,
         // The doors, which every other screen has too.

@@ -24,6 +24,17 @@ namespace ace::render {
       look.moveV = look.moveU;
     }
 
+    // How a machine's paint mirrors the sky (picked from pictures of races in
+    // several strengths). Without a sky over it the spot of the light stays.
+    Mirror PaintUnder(float skyOver) {
+      return {
+          .before = 0.5f * skyOver,
+          .along = 1.6f * skyOver,
+          .bend = 0.8f,
+          .power = 20.0f,
+      };
+    }
+
   }  // namespace
 
   EffectFrame FrameOf(Effect effect, float progress, float ticks) {
@@ -105,7 +116,7 @@ namespace ace::render {
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
                   const Placement& placement,
                   const std::optional<Placement>& shadow, float push,
-                  float ticks, const std::optional<Fog>& fog) {
+                  float ticks, const std::optional<Fog>& fog, float skyOver) {
     constexpr float MACHINE_SIZE = 18.0f;
     constexpr float SHADOW_SIZE = 20.0f;
     constexpr float FULL_FLAME = 3.5f;
@@ -117,8 +128,12 @@ namespace ace::render {
       models.Get(std::format("shadow{}.x", number))
           .AddTo(items, sized(*shadow, SHADOW_SIZE), fog);
     }
+    const std::size_t machine = items.size();
     models.Get(std::format("machine{}.x", number))
         .AddTo(items, sized(placement, MACHINE_SIZE), fog);
+    for (std::size_t i = machine; i < items.size(); ++i) {
+      items.at(i).look.mirror = PaintUnder(skyOver);
+    }
     AddEffect(items, models, Effect::BACKFIRE, placement, FULL_FLAME * push,
               ticks, fog);
   }

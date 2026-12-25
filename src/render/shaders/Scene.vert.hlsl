@@ -13,7 +13,8 @@ cbuffer Object : register(b0, space1) {
   // Where the texture goes: scale, then offset.
   float4 texturePlace;
   // x: 1 if light falls on the mesh, the scene's on a lit one and the sky's on
-  // an unlit one, 0 if it keeps its own colors.
+  // an unlit one, 0 if it keeps its own colors. y: how much the normal leans
+  // outwards for what mirrors.
   float4 lit;
 };
 
@@ -63,6 +64,9 @@ struct Output {
   float2 place : TEXCOORD4;
   // From the viewer.
   centroid float3 away : TEXCOORD5;
+#endif
+#ifdef MIRROR
+  centroid float3 normal : TEXCOORD6;
 #endif
 #ifdef WIRES
   // 1 at one corner of the triangle and 0 at the others, for each corner.
@@ -118,6 +122,10 @@ Output main(Input input) {
 #endif
   output.place = input.place * texturePlace.xy + texturePlace.zw;
   output.away = world.xyz - viewer.xyz;
+#ifdef MIRROR
+  output.normal =
+      mul(input.normal + lit.y * input.position, (float3x3)toWorld);
+#endif
 #ifdef WIRES
   // Every triangle has three corners of its own.
   uint corner = number % 3;

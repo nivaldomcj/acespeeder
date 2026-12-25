@@ -29,10 +29,12 @@ namespace ace::render {
   // Adds a machine (number 1 to 8) with its flame, which is as large as the
   // machine pushes hard: 1 is its best. Its shadow, if there is one, has a
   // place of its own on the road. The placements' scales are not used. The
-  // fog is for all of it.
+  // fog is for all of it. skyOver: how much of the sky there is over it, from
+  // 0 to 1, for its paint to mirror where the scene has surroundings.
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
                   const Placement& placement,
                   const std::optional<Placement>& shadow, float push,
-                  float ticks, const std::optional<Fog>& fog = std::nullopt);
+                  float ticks, const std::optional<Fog>& fog = std::nullopt,
+                  float skyOver = 1.0f);
 
 }  // namespace ace::render

@@ -242,6 +242,47 @@ TEST_CASE("a race shows the others however far away they are") {
         }) == near);
 }
 
+TEST_CASE("each machine mirrors the sky unless it is in a tunnel itself") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  Game game(1);
+  GoToPractice(game);
+  // The player starts in the middle of the last segment.
+  ace::game::Course course = ace::tests::WideRing();
+  constexpr int TUNNEL = 3;
+  ace::tests::SetKind(course.segments.at(TUNNEL), ace::game::RoadKind::TUNNEL);
+  pictures.Prepare(course);
+  game.GiveCourse(course);
+  Run(game, 10);
+  const auto& race = std::get<RaceScreen>(game.CurrentScreen());
+  const Scene scene = pictures.Draw(game, 1.0f);
+  int outside = 0;
+  for (int car = 0; car < ace::game::CARS; ++car) {
+    CAPTURE(car);
+    const auto place = race.PictureOf(car, 1.0f).machine.position;
+    const auto machine =
+        std::ranges::find_if(scene.items, [&](const auto& item) {
+          return item.placement.position == place && item.look.mirror;
+        });
+    REQUIRE(machine != scene.items.end());
+    const float before =
+        machine->look.mirror.value_or(ace::render::Mirror{}).before;
+    if (race.SegmentOf(car) == TUNNEL) {
+      CHECK(before < 0.5f);
+    } else {
+      CHECK(before == 0.5f);
+      ++outside;
+    }
+    if (car == 0) {
+      CHECK(race.SegmentOf(car) == TUNNEL);
+      CHECK(before == 0.0f);
+    }
+  }
+  CHECK(outside > 0);
+}
+
 TEST_CASE("every screen has the picture of its kind") {
   const TestGpu gpu;
   const MadeData data = AllModels();

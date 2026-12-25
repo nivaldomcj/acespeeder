@@ -8,12 +8,17 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <iterator>
+#include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -290,6 +295,201 @@ TEST_CASE("a searchlight's beam has soft edges, from wherever one looks") {
     CHECK(lit > 40);
     CHECK(lit < 72);
   }
+}
+
+namespace {
+
+  // Four walls of a sky, near enough to be drawn at their corners too, seen
+  // from inside, with a quarter of the picture on each: towards x, z, -x and
+  // -z.
+  std::string SkyOfFourWalls() {
+    struct Corner {
+      float x = 0.0f;
+      float z = 0.0f;
+    };
+    constexpr std::array<Corner, 4> CORNERS{
+        {
+            {.x = 0.8f, .z = -0.8f},
+            {.x = 0.8f, .z = 0.8f},
+            {.x = -0.8f, .z = 0.8f},
+            {.x = -0.8f, .z = -0.8f},
+        },
+    };
+    std::string places;
+    std::string faces;
+    std::string pictures;
+    std::string normals;
+    std::string materials;
+    for (std::size_t wall = 0; wall < CORNERS.size(); ++wall) {
+      const bool isLast = wall + 1 == CORNERS.size();
+      for (std::size_t side = 0; side < 2; ++side) {
+        const auto [x, z] = CORNERS.at((wall + side) % CORNERS.size());
+        const float u = 0.25f * static_cast<float>(wall + side);
+        const char* const end = isLast && side == 1 ? ";;\n" : ";,\n";
+        places += std::format("{:.1f};0.0;{:.1f};,\n{:.1f};1.0;{:.1f}{}", x, z,
+                              x, z, end);
+        pictures += std::format("{:.2f};1.0;,\n{:.2f};0.0{}", u, u, end);
+      }
+      const std::size_t at = 4 * wall;
+      const char* const end = isLast ? ";;\n" : ";,\n";
+      // Clockwise from inside, where the next corner is on the left.
+      faces += std::format("3;{},{},{};,\n3;{},{},{}{}", at, at + 2, at + 3, at,
+                           at + 3, at + 1, end);
+      normals += std::format("3;0,0,0;,\n3;0,0,0{}", end);
+      materials += isLast ? "0,0;;\n" : "0,0,";
+    }
+    return std::format(
+        "xof 0302txt 0032\nMesh {{\n16;\n{}8;\n{}MeshNormals {{\n1;\n"
+        "0.0;1.0;0.0;;\n8;\n{}}}\nMeshTextureCoords {{\n16;\n{}}}\n"
+        "MeshMaterialList {{\n1;\n8;\n{}Material {{\n1.0;1.0;1.0;1.0;;\n"
+        "1.0;\n0.0;0.0;0.0;;\n0.0;0.0;0.0;;\n}}\n}}\n}}\n",
+        places, faces, normals, pictures, materials);
+  }
+
+  using Rgb = std::array<int, 3>;
+  constexpr std::array<Rgb, 4> QUARTERS{
+      {{250, 0, 0}, {0, 250, 0}, {0, 0, 250}, {250, 250, 0}},
+  };
+
+  // A bitmap with a color for each quarter of its width.
+  std::vector<std::uint8_t> FourColors() {
+    constexpr std::uint32_t SIDE = 64;
+    constexpr std::size_t HEADER = 54;
+    std::vector<std::uint8_t> bitmap = ace::tests::PlainBitmap(SIDE, SIDE, 0);
+    for (std::size_t i = 0; i < std::size_t{SIDE} * SIDE; ++i) {
+      const Rgb& color = QUARTERS.at(i % SIDE / (SIDE / 4));
+      for (std::size_t part = 0; part < color.size(); ++part) {
+        // Blue first.
+        bitmap.at(HEADER + 3 * i + 2 - part) =
+            static_cast<std::uint8_t>(color.at(part));
+      }
+    }
+    return bitmap;
+  }
+
+  // The middle of a picture of this scene, as which of its colors are there.
+  std::array<bool, 3> ColorsSeen(ace::render::PictureRenderer& renderer,
+                                 const Scene& scene) {
+    constexpr std::uint32_t SIDE = 16;
+    const ace::assets::Picture picture = renderer.Draw(scene, SIDE, SIDE);
+    std::array<bool, 3> seen{};
+    for (std::size_t part = 0; part < seen.size(); ++part) {
+      seen.at(part) =
+          picture.pixels.at((SIDE / 2 * SIDE + SIDE / 2) *
+                                ace::assets::Picture::BYTES_PER_PIXEL +
+                            part) > 100;
+    }
+    return seen;
+  }
+
+}  // namespace
+
+TEST_CASE("a mirror shows the sky that is drawn there") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ace::assets::WriteFile(data.Path() / "models" / "sky1.x", SkyOfFourWalls());
+  ace::assets::WriteFile(data.Path() / "textures" / "sky1.bmp", FourColors());
+  ace::assets::WriteFile(data.Path() / "textures" / "ground1.bmp",
+                         ace::tests::PlainBitmap(8, 8, 0));
+  ModelCache models(gpu.Get(), data.Path());
+  const DrawnCourse course(gpu.Get(), PavedRing(), models);
+  ace::render::PictureRenderer renderer(gpu.Get());
+  // A black panel that looks along -z.
+  const auto corner = [](float x, float y) {
+    return ace::render::Vertex{
+        .position = {.x = x, .y = y},
+        .normal = {.z = -1.0f},
+        .color = {},
+    };
+  };
+  const std::vector<ace::render::Vertex> corners{
+      corner(-1, -1), corner(-1, 1), corner(1, 1),
+      corner(-1, -1), corner(1, 1),  corner(1, -1),
+  };
+  const ace::render::Mesh panel(gpu.Get(), corners);
+  std::set<std::array<bool, 3>> colors;
+  for (int i = 0; i < 12; ++i) {
+    // Never within nine degrees of a corner: what is mirrored is soft.
+    const float around = 0.1f + static_cast<float>(i) * 0.5236f;
+    CAPTURE(i);
+    const Vector3 way = ace::math::Normalized(
+        {.x = std::sin(around), .y = 0.35f, .z = std::cos(around)});
+    const Vector3 viewer{.y = 300.0f};
+    const Scene direct =
+        course.MakeOpenGround(viewer, ace::math::Facing({}, way));
+    // Someone who looks another way, at a panel that turns the look there.
+    const Vector3 looks = ace::math::Normalized({
+        .x = std::sin(around + 2.0f),
+        .y = 0.1f,
+        .z = std::cos(around + 2.0f),
+    });
+    Scene mirrored =
+        course.MakeOpenGround(viewer, ace::math::Facing({}, looks));
+    REQUIRE(mirrored.surroundings != nullptr);
+    mirrored.items.assign(
+        1, {
+               .mesh = &panel,
+               .placement =
+                   {
+                       .position = viewer + 100.0f * looks,
+                       .orientation = ace::math::Facing({}, looks - way),
+                       .scale = {.x = 60.0f, .y = 60.0f, .z = 60.0f},
+                   },
+               .look =
+                   {
+                       .shading = ace::render::Shading::SMOOTH,
+                       .mirror =
+                           ace::render::Mirror{.before = 1.0f, .along = 1.0f},
+                   },
+           });
+    const auto seen = ColorsSeen(renderer, direct);
+    CHECK(ColorsSeen(renderer, mirrored) == seen);
+    colors.insert(seen);
+  }
+  // It has been all round.
+  CHECK(colors.size() == 4);
+}
+
+TEST_CASE("there is something to mirror only with the new look, and a sky") {
+  const TestGpu gpu;
+  const MadeData data(CourseModels(), {"sky1.bmp", "ground1.bmp"});
+  ModelCache models(gpu.Get(), data.Path());
+  const auto has = [&](const ace::game::Detail& detail) {
+    const DrawnCourse course(gpu.Get(), PavedRing(), models, {}, {}, detail);
+    const bool inRace = course.MakeScene({}, {}, 0.0f).surroundings != nullptr;
+    CHECK((course.MakeOpenGround({}, {}).surroundings != nullptr) == inRace);
+    return inRace;
+  };
+  CHECK(has({}));
+  CHECK_FALSE(has({.skyLight = false}));
+  CHECK_FALSE(has({.sky = false}));
+}
+
+TEST_CASE("only the machine itself mirrors, and less of the sky in a tunnel") {
+  const TestGpu gpu;
+  const MadeData data({"shadow3.x", "machine3.x", "backfire.x"});
+  ModelCache models(gpu.Get(), data.Path());
+  const auto mirrorsWith = [&](float skyOver) {
+    std::vector<SceneItem> items;
+    AddMachine(items, models, 3, {}, Placement{}, 1.0f, 0.0f, std::nullopt,
+               skyOver);
+    REQUIRE(items.size() == 3);
+    CHECK_FALSE(items.at(0).look.mirror.has_value());
+    CHECK_FALSE(items.at(2).look.mirror.has_value());
+    return items.at(1).look.mirror.value_or(ace::render::Mirror{});
+  };
+  const ace::render::Mirror open = mirrorsWith(1.0f);
+  const ace::render::Mirror mouth = mirrorsWith(0.5f);
+  const ace::render::Mirror tunnel = mirrorsWith(0.0f);
+  CHECK(open.before > 0.0f);
+  CHECK(open.along > open.before);
+  CHECK(mouth.before == 0.5f * open.before);
+  CHECK(mouth.along == 0.5f * open.along);
+  CHECK(tunnel.before == 0.0f);
+  CHECK(tunnel.along == 0.0f);
+  // The light's spot stays as it is.
+  CHECK(tunnel.power == open.power);
+  CHECK(tunnel.bend == open.bend);
 }
 
 TEST_CASE("a machine has its shadow below and its flame behind it") {

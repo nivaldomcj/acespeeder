@@ -91,6 +91,8 @@ namespace ace::render {
     Light light;
     // None with the original's look, or without a sky.
     std::optional<Light> skyLight;
+    // What the machines mirror, if there is that light.
+    const Texture* surroundings = nullptr;
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;
     const Texture* skyTexture = nullptr;

@@ -40,8 +40,14 @@ namespace ace::render {
     // One that the enlarged folder has and the original doesn't, or none.
     const Texture* FindAdded(std::string_view name);
 
-    // The picture itself, read anew each time.
+    // One that the port makes itself, only when it is first asked for.
+    const Texture* FindMade(std::string_view name,
+                            const std::function<assets::Picture()>& make);
+
+    // The picture itself, read anew each time, and the same for an added one.
     [[nodiscard]] std::optional<assets::Picture> Read(
+        std::string_view name) const;
+    [[nodiscard]] std::optional<assets::Picture> ReadAdded(
         std::string_view name) const;
 
   private:
@@ -52,6 +58,7 @@ namespace ace::render {
              std::unique_ptr<Texture>>
         textures;
     std::map<std::string, std::unique_ptr<Texture>, std::less<>> added;
+    std::map<std::string, std::unique_ptr<Texture>, std::less<>> made;
   };
 
   // The colors a model is drawn in: its own, or greys as light as those.

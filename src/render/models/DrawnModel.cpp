@@ -106,15 +106,31 @@ namespace ace::render {
     auto found = added.find(name);
     if (found == added.end()) {
       std::unique_ptr<Texture> texture;
-      const auto file =
-          enlarged && !files.Find(name) ? enlarged->Find(name) : std::nullopt;
-      if (const auto picture = file ? ReadMade(*file, name) : std::nullopt) {
+      if (const auto picture = ReadAdded(name)) {
         texture =
             std::make_unique<Texture>(*gpu, *picture, Texture::Sizes::ALL);
       }
       found = added.emplace(name, std::move(texture)).first;
     }
     return found->second.get();
+  }
+
+  const Texture* TextureCache::FindMade(
+      std::string_view name, const std::function<assets::Picture()>& make) {
+    auto found = made.find(name);
+    if (found == made.end()) {
+      found = made.emplace(name, std::make_unique<Texture>(*gpu, make(),
+                                                           Texture::Sizes::ALL))
+                  .first;
+    }
+    return found->second.get();
+  }
+
+  std::optional<assets::Picture> TextureCache::ReadAdded(
+      std::string_view name) const {
+    const auto file =
+        enlarged && !files.Find(name) ? enlarged->Find(name) : std::nullopt;
+    return file ? ReadMade(*file, name) : std::nullopt;
   }
 
   std::optional<assets::Picture> TextureCache::Read(

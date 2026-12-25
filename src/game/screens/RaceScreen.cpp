@@ -780,6 +780,10 @@ namespace ace::game {
     return bumps;
   }
 
+  int RaceScreen::SegmentOf(int car) const {
+    return cars.at(static_cast<std::size_t>(car)).State().place.segment;
+  }
+
   float RaceScreen::RoomBeside(const Course& course, int car) const {
     return game::RoomBeside(
         course, cars.at(static_cast<std::size_t>(car)).State().place);

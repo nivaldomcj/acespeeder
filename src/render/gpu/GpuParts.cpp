@@ -102,7 +102,7 @@ namespace ace::render {
         .emissive = With(look.gloss.emissive),
         .tint = With(look.tint),
         .texturePlace = {look.scaleU, look.scaleV, look.moveU, look.moveV},
-        .lit = {isLit ? 1.0f : 0.0f},
+        .lit = {isLit ? 1.0f : 0.0f, look.mirror.value_or(Mirror{}).bend},
     };
   }
 

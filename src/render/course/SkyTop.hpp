@@ -20,4 +20,7 @@ namespace ace::render {
 
   DividedSky DivideSky(const assets::Model& sky);
 
+  // All of it, with only the clouds' picture.
+  std::vector<Vertex> WholeSky(const assets::Model& sky);
+
 }  // namespace ace::render

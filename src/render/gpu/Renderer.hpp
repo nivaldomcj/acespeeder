@@ -138,6 +138,8 @@ namespace ace::render {
     struct Pipelines {
       GpuPipeline covering;
       GpuPipeline adding;
+      // For what mirrors its surroundings.
+      GpuPipeline mirroring;
       GpuPipeline wires;
       // For unlit meshes.
       GpuPipeline plainCovering;
@@ -151,7 +153,8 @@ namespace ace::render {
     [[nodiscard]] Pipelines MakePipelines() const;
     // All that a picture of this size needs.
     void FitLayers(std::uint32_t width, std::uint32_t height);
-    [[nodiscard]] SDL_GPUGraphicsPipeline* PipelineFor(const Look& look) const;
+    [[nodiscard]] SDL_GPUGraphicsPipeline* PipelineFor(const Look& look,
+                                                       bool isMirror) const;
     void DrawItem(const SceneItem& item, const Scene& scene,
                   SDL_GPUCommandBuffer* commands, PassState& state);
     // width and height: of the screen the item is placed on, in its units.

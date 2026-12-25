@@ -4,6 +4,7 @@
 #include "game/base/Ticks.hpp"
 #include "game/car/Grid.hpp"
 #include "render/course/Effects.hpp"
+#include "render/course/SkyMirror.hpp"
 #include "render/models/PropModels.hpp"
 
 #include <algorithm>
@@ -124,7 +125,9 @@ namespace ace::app {
         const game::CarPicture picture = race.PictureOf(car, part);
         const render::Placement machine = PlacementOf(picture.machine);
         AddMachine(scene.items, models, race.MachineOf(car) + 1, machine,
-                   ShadowOf(picture), FULL_PUSH, ticks, haze);
+                   ShadowOf(picture), FULL_PUSH, ticks, haze,
+                   render::SkyOver(course, race.SegmentOf(car),
+                                   picture.machine.position));
         if (const auto shadow = ShadowOf(picture)) {
           around.AddFlameSpot(scene, machine, *shadow,
                               race.RoomBeside(course, car));
@@ -360,10 +363,11 @@ namespace ace::app {
     const game::CarPicture car = race.PictureOfCar(part);
     render::Scene scene =
         around.MakeScene(camera.position, camera.orientation, ticks);
+    const game::Course& road = game.CurrentCourse();
     AddMachine(scene.items, Models(), game.Setup().machine + 1,
                PlacementOf(car.machine), ShadowOf(car), car.push, ticks,
-               around.Haze());
-    const game::Course& road = game.CurrentCourse();
+               around.Haze(),
+               render::SkyOver(road, race.SegmentOf(0), car.machine.position));
     AddZone(scene, Models(), race.ZoneOn(road, 0, part),
             PlacementOf(car.machine), ticks, around.Haze());
     if (const auto ring = race.RingAround(part)) {

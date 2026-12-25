@@ -51,6 +51,23 @@ namespace ace::render {
     bool operator==(const Gloss&) const = default;
   };
 
+  // How a lit mesh mirrors what is around it (Scene::surroundings). It only
+  // gets lighter by it: what is dark leaves its own colors as they are.
+  struct Mirror {
+    // How much of it, looked at from straight before a surface, and from
+    // along it, where more is seen.
+    float before = 0.0f;
+    float along = 0.0f;
+    // A flat panel would mirror a single spot. So for the mirror its normal
+    // leans outwards, by this many times the place in the mesh.
+    float bend = 0.0f;
+    // The light that shines one way is mirrored too, instead of the gloss's
+    // highlight and in its color: the higher, the smaller the spot.
+    float power = 1.0f;
+
+    bool operator==(const Mirror&) const = default;
+  };
+
   struct Fog {
     Color color;
     // How far ahead of the viewer it starts, and where it hides everything.
@@ -74,6 +91,9 @@ namespace ace::render {
     bool catchesLight = false;
     // Whether the sky's light falls on it (Scene::skyLight), if it is unlit.
     bool isUnderSky = false;
+    // Only in a scene that has surroundings, for a mesh that is lit and covers
+    // what is behind it.
+    std::optional<Mirror> mirror;
     // How bright a glow there is around it, 0 for none, in a scene that has
     // any.
     float glow = 0.0f;
@@ -213,6 +233,9 @@ namespace ace::render {
     // For what is unlit, but under the sky (Look::isUnderSky).
     Light skyLight = FULL_LIGHT;
     std::optional<PointLight> pointLight;
+    // What there is all around, for what mirrors it (Look::mirror): a round
+    // picture as MirroredSky makes it, or none.
+    const Texture* surroundings = nullptr;
     // Whether there is a glow around what shines (Look::glow).
     bool hasGlow = false;
     Color background;

@@ -392,6 +392,25 @@ TEST_CASE("the enlarged textures are found inside an app too") {
   CHECK(without.Read("sky.bmp").value_or(Picture{}).width == 8);
 }
 
+TEST_CASE("a picture of our own is made once for each name") {
+  const TestGpu gpu;
+  const TemporaryFolder folder("textures");
+  TextureCache textures(gpu.Get(), folder.Path());
+  int made = 0;
+  const auto make = [&made] {
+    ++made;
+    return Picture{.width = 1, .height = 1, .pixels = {1, 2, 3, 255}};
+  };
+  const auto* const one = textures.FindMade("one", make);
+  REQUIRE(one != nullptr);
+  CHECK(textures.FindMade("one", make) == one);
+  CHECK(made == 1);
+  CHECK(textures.FindMade("other", make) != one);
+  CHECK(made == 2);
+  // None of the game's.
+  CHECK(textures.Find("one") == nullptr);
+}
+
 TEST_CASE("an added picture comes out even far away, as the others do") {
   const TestGpu gpu;
   const TemporaryFolder folder("textures");

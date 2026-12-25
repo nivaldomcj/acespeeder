@@ -23,6 +23,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - You see the whole course, with a light haze far away, where the original lets towers and pieces of road pop up in front of you.
 - Flames, boost pads and the tunnels' lamps have a soft glow, and the flames light the road.
 - The road, the buildings and the machines stand in the light of their sky, warm at sunset and cold at night, with a bright and a shaded side; in the original they look the same under every sky.
+- The machines' paint mirrors the sky and its clouds, and the light glides over it as a bright spot, where in the original whole panels turn white.
 - Every machine has a shadow, not only yours.
 - The searchlights no longer shine through the road, and their beams have soft edges.
 - A small map in the corner shows the course and where every machine is on it.
@@ -42,7 +43,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - The music sounds the same on every system, played with one free sound bank.
 - A counter shows how many pictures a second you get, if you like.
 
-The glow, the smooth edges, the wide picture, the map, the enlarged textures (together with the sky's light) and the vibration can each be turned off in the settings.
+The glow, the smooth edges, the wide picture, the map, the enlarged textures (together with the sky's light and its reflection) and the vibration can each be turned off in the settings.
 
 ## No game files here
 

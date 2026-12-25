@@ -47,6 +47,10 @@ namespace ace::render {
       Float4 fogAndShading;
       Float4 lightPlace;
       Float4 lightColor;
+      // Only what mirrors reads these.
+      Float4 mirror;
+      Float4 towardsLight;
+      Float4 shine;
     };
 
     // The scene's point light, if there is one that falls on the item.
@@ -58,6 +62,12 @@ namespace ace::render {
       const Ball ball = BallAround(item);
       const float away = Length(light.position - ball.middle);
       return away < ball.radius + light.reach ? &light : nullptr;
+    }
+
+    bool Mirrors(const Look& look, const Scene& scene) {
+      return scene.surroundings != nullptr && look.mirror &&
+             look.shading != Shading::UNLIT && look.blend == Blend::COVER &&
+             !look.wireframe;
     }
 
     // A race without the glow is better than none.
@@ -394,10 +404,11 @@ namespace ace::render {
     Pipelines made;
     const auto pipeline = [&](const ShaderCode& vertex,
                               const ShaderCode& fragment, Blend blend,
-                              bool wireframe = false) {
+                              bool wireframe = false,
+                              std::uint32_t textures = 1) {
       return MakeMeshPipeline(
           device, MakeShader(device, vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 2),
-          MakeShader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, 1),
+          MakeShader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, textures),
           {
               .format = colorFormat,
               .samples = samples,
@@ -417,6 +428,18 @@ namespace ace::render {
     };
     made.covering = pipeline(vertex, fragment, Blend::COVER);
     made.adding = pipeline(vertex, fragment, Blend::ADD);
+    made.mirroring = pipeline(
+        {
+            .metal = MIRROR_VERT_MSL,
+            .vulkan = MIRROR_VERT_SPIRV,
+            .direct3d = MIRROR_VERT_DXIL,
+        },
+        {
+            .metal = MIRROR_FRAG_MSL,
+            .vulkan = MIRROR_FRAG_SPIRV,
+            .direct3d = MIRROR_FRAG_DXIL,
+        },
+        Blend::COVER, false, 2);
     const ShaderCode plainVertex{
         .metal = PLAIN_VERT_MSL,
         .vulkan = PLAIN_VERT_SPIRV,
@@ -605,9 +628,13 @@ namespace ace::render {
     SDL_EndGPURenderPass(pass);
   }
 
-  SDL_GPUGraphicsPipeline* Renderer::PipelineFor(const Look& look) const {
+  SDL_GPUGraphicsPipeline* Renderer::PipelineFor(const Look& look,
+                                                 bool isMirror) const {
     if (look.wireframe) {
       return pipelines.wires.get();
+    }
+    if (isMirror) {
+      return pipelines.mirroring.get();
     }
     const bool isAdded = look.blend == Blend::ADD;
     if (look.shading == Shading::UNLIT) {
@@ -634,17 +661,38 @@ namespace ace::render {
           With(position - scene.camera.position, 1.0f / (reach * reach));
       lookUniforms.lightColor = With(color);
     }
+    const bool isMirror = Mirrors(look, scene);
+    if (isMirror) {
+      const Color& light = scene.light.color;
+      const Color& specular = look.gloss.specular;
+      const Mirror mirror = look.mirror.value_or(Mirror{});
+      lookUniforms.mirror = {mirror.before, mirror.along};
+      lookUniforms.towardsLight =
+          With(-1.0f * scene.light.direction, mirror.power);
+      lookUniforms.shine = {
+          specular.red * light.red,
+          specular.green * light.green,
+          specular.blue * light.blue,
+      };
+    }
     SDL_PushGPUVertexUniformData(commands, 0, &object, sizeof object);
     SDL_PushGPUFragmentUniformData(commands, 0, &lookUniforms,
                                    sizeof lookUniforms);
 
-    state.Use(PipelineFor(look));
+    state.Use(PipelineFor(look, isMirror));
     const SDL_GPUBufferBinding buffer{.buffer = item.mesh->buffer.get()};
     SDL_BindGPUVertexBuffers(state.Pass(), 0, &buffer, 1);
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
     state.Read(texture.texture.get(), smoothing.isSmoothFarAway
                                           ? smoothSampler.get()
                                           : plainSampler.get());
+    if (isMirror) {
+      const SDL_GPUTextureSamplerBinding surroundings{
+          .texture = scene.surroundings->texture.get(),
+          .sampler = smoothSampler.get(),
+      };
+      SDL_BindGPUFragmentSamplers(state.Pass(), 1, &surroundings, 1);
+    }
     SDL_DrawGPUPrimitives(state.Pass(), item.mesh->cornerCount, 1, 0, 0);
   }
 

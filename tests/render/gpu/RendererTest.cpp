@@ -21,6 +21,7 @@ using ace::render::Fog;
 using ace::render::Light;
 using ace::render::Look;
 using ace::render::Mesh;
+using ace::render::Mirror;
 using ace::render::PictureRenderer;
 using ace::render::Scene;
 using ace::render::SceneItem;
@@ -405,6 +406,213 @@ TEST_CASE("a glossy mesh mirrors the light over its texture") {
   CHECK(std::abs(highlight({.z = 1.0f}) - 186) <= 2);
   // Off to the side nothing is mirrored: 0.2 x 0.75.
   CHECK(std::abs(highlight({.x = 0.8660254f, .z = 0.5f}) - 38) <= 2);
+}
+
+namespace {
+
+  // What is around, as MirroredSky makes it: red where x is, blue on the other
+  // side.
+  Picture RedAndBlue() {
+    Picture picture{.width = SIZE, .height = SIZE};
+    for (std::size_t i = 0; i < std::size_t{SIZE} * SIZE; ++i) {
+      const bool isRed = i % SIZE >= SIZE / 2;
+      const std::uint8_t red = isRed ? 200 : 0;
+      const std::uint8_t blue = isRed ? 0 : 200;
+      picture.pixels.insert(picture.pixels.end(), {red, 0, blue, 255});
+    }
+    return picture;
+  }
+
+  Picture EvenPicture(std::uint8_t value) {
+    return {.width = 1, .height = 1, .pixels = {value, value, value, 255}};
+  }
+
+  // Mirrors everything, but no light.
+  Look MirrorLook(const Mirror& mirror = {.before = 1.0f, .along = 1.0f}) {
+    return {.shading = Shading::SMOOTH, .mirror = mirror};
+  }
+
+  // The middle of the picture, with the square turned about an axis that goes
+  // through its middle.
+  std::array<int, 3> Mirrored(PictureRenderer& renderer, const Mesh& mesh,
+                              const Texture* surroundings, const Look& look,
+                              const ace::math::Orientation& turn = {}) {
+    Scene scene = SceneOf({At(mesh, 10.0f, look)});
+    scene.items.front().placement.orientation = turn;
+    scene.surroundings = surroundings;
+    return PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 32);
+  }
+
+}  // namespace
+
+TEST_CASE("a mesh mirrors what is on the side it looks to") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh black(gpu.Get(), Square({}));
+  const Texture around(gpu.Get(), RedAndBlue(), Sizes::ALL);
+  const auto turned = [&](float angle) {
+    return Mirrored(renderer, black, &around, MirrorLook(),
+                    ace::math::AroundY(angle));
+  };
+  // It looks at the camera, along -z. Turned a little it mirrors one side,
+  // and turned the other way the other.
+  CHECK(Near(turned(-0.5f), {.red = 200.0f / 255.0f}));
+  CHECK(Near(turned(0.5f), {.blue = 200.0f / 255.0f}));
+}
+
+TEST_CASE("only a mesh that mirrors does, and only where something is around") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  const Texture around(gpu.Get(), RedAndBlue());
+  const auto draw = [&](const Look& look, const Texture* surroundings) {
+    Scene scene = SceneOf({At(mesh, 10.0f, look)});
+    scene.surroundings = surroundings;
+    return renderer.Draw(scene, SIZE, SIZE).pixels;
+  };
+  for (const Shading shading :
+       {Shading::UNLIT, Shading::FLAT, Shading::SMOOTH}) {
+    const Look usual{
+        .shading = shading,
+        .gloss = {.power = 7.5f, .specular = {.red = 0.5f}},
+    };
+    Look mirrors = usual;
+    mirrors.mirror = {.before = 0.5f, .along = 1.0f, .power = 20.0f};
+    const auto pixels = draw(usual, nullptr);
+    CHECK(draw(usual, &around) == pixels);
+    CHECK(draw(mirrors, nullptr) == pixels);
+    CHECK((draw(mirrors, &around) != pixels) == (shading != Shading::UNLIT));
+  }
+}
+
+TEST_CASE("a mirror only makes lighter, and more along it than before it") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  const Mesh black(gpu.Get(), Square({}));
+  const Texture night(gpu.Get(), EvenPicture(0));
+  const Texture day(gpu.Get(), EvenPicture(255));
+  constexpr Mirror PAINT{.before = 0.25f, .along = 0.75f};
+  Look usual = MirrorLook(PAINT);
+  usual.mirror.reset();
+  // Under a black sky the paint stays as it is.
+  CHECK(Mirrored(renderer, mesh, &night, MirrorLook(PAINT)) ==
+        Mirrored(renderer, mesh, nullptr, usual));
+  // From straight before it.
+  const auto at = [&](float angle) {
+    return Mirrored(renderer, black, &day, MirrorLook(PAINT),
+                    ace::math::AroundY(angle))
+        .at(0);
+  };
+  CHECK(std::abs(at(0.0f) - 64) <= 2);
+  // At 60 degrees an eighth of the way to what it is from along it.
+  CHECK(std::abs(at(std::numbers::pi_v<float> / 3.0f) - 80) <= 3);
+  CHECK(at(1.4f) > 130);
+}
+
+TEST_CASE("a mirror that looks at the ground doesn't show the sky") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh black(gpu.Get(), Square({}));
+  // White above and red below, to the rim.
+  Picture round{.width = SIZE, .height = SIZE};
+  for (std::size_t i = 0; i < std::size_t{SIZE} * SIZE; ++i) {
+    // From -1 to 1, in the middle of a pixel.
+    const auto from = [](std::size_t pixel) {
+      return (static_cast<float>(pixel) + 0.5f) / (0.5f * SIZE) - 1.0f;
+    };
+    const float x = from(i % SIZE);
+    const float z = from(i / SIZE);
+    const std::uint8_t sky = x * x + z * z < 0.5f ? 255 : 0;
+    round.pixels.insert(round.pixels.end(), {255, sky, sky, 255});
+  }
+  const Texture around(gpu.Get(), round, Sizes::ALL);
+  // Leans so that one sees straight down in its middle, and straight up.
+  constexpr float LEANING = std::numbers::pi_v<float> / 4.0f;
+  const auto draw = [&](float angle) {
+    Scene scene = SceneOf({At(black, 10.0f, MirrorLook())});
+    scene.items.front().placement.orientation = ace::math::AroundX(angle);
+    scene.surroundings = &around;
+    return renderer.Draw(scene, SIZE, SIZE);
+  };
+  const Picture one = draw(LEANING);
+  const Picture other = draw(-LEANING);
+  const bool isDown = PixelAt(one, 20, 32).at(1) == 0;
+  const Picture& down = isDown ? one : other;
+  const Picture& up = isDown ? other : one;
+  for (std::size_t y = 24; y < 40; ++y) {
+    for (std::size_t x = 18; x < 46; ++x) {
+      CAPTURE(x, y);
+      CHECK(PixelAt(down, x, y) == std::array{255, 0, 0});
+      CHECK(PixelAt(up, x, y) == std::array{255, 255, 255});
+    }
+  }
+}
+
+TEST_CASE("the light's spot on a mirror is a spot, also on a flat panel") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh black(gpu.Get(), Square({}));
+  const Texture night(gpu.Get(), EvenPicture(0));
+  Look look = MirrorLook({.bend = 0.8f, .power = 20.0f});
+  look.gloss.specular = {.red = 1.0f, .green = 1.0f, .blue = 1.0f};
+  look.gloss.power = 7.5f;
+  const auto row = [&](const Texture* surroundings, float x) {
+    Scene scene = SceneOf({At(black, 10.0f, look)});
+    scene.surroundings = surroundings;
+    // Down the road and a little to one side.
+    scene.light.direction = ace::math::Normalized({.x = x, .z = 1.0f});
+    const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+    return std::array{
+        PixelAt(picture, 18, 32).at(0),
+        PixelAt(picture, 32, 32).at(0),
+        PixelAt(picture, 45, 32).at(0),
+    };
+  };
+  const auto [left, middle, right] = row(&night, 0.0f);
+  CHECK(middle > 120);
+  CHECK(left < middle / 3);
+  CHECK(right < middle / 3);
+  // It moves with the light.
+  const auto [leftNow, middleNow, rightNow] = row(&night, -1.0f);
+  CHECK(rightNow > right + 30);
+  CHECK(leftNow < 10);
+  CHECK(middleNow < middle);
+  // The original's, from the corners, is as bright all over the panel.
+  const auto [leftOld, middleOld, rightOld] = row(nullptr, 0.0f);
+  CHECK(std::abs(leftOld - middleOld) <= 6);
+  CHECK(std::abs(rightOld - middleOld) <= 6);
+}
+
+TEST_CASE("the light's spot has no hard edge, also towards a low light") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh black(gpu.Get(), Square({}));
+  const Texture night(gpu.Get(), EvenPicture(0));
+  // Large enough for a panel seen almost from its edge.
+  constexpr std::uint32_t LARGE = 1024;
+  Look look = MirrorLook({.bend = 0.8f, .power = 20.0f});
+  look.gloss.specular = {.red = 1.8f};
+  // Lies almost flat before the viewer, as a machine's deck, and the light
+  // comes from ahead, 12 degrees high.
+  Scene scene = SceneOf({At(black, 10.0f, look)});
+  scene.items.front().placement.orientation = ace::math::AroundX(
+      GENERATE(1.2f, 1.3f, 1.4f, 1.5f, -1.2f, -1.3f, -1.4f, -1.5f));
+  scene.surroundings = &night;
+  scene.light.direction = ace::math::Normalized({.y = -0.21f, .z = -1.0f});
+  scene.camera.halfHeight = 0.11f;
+  scene.background = {.blue = 1.0f};
+  const Picture picture = renderer.Draw(scene, LARGE, LARGE);
+  // Down through the middle, on the panel, which has no blue.
+  int steepest = 0;
+  for (std::size_t y = 1; y < LARGE; ++y) {
+    const auto here = PixelAt(picture, LARGE / 2, y);
+    const auto before = PixelAt(picture, LARGE / 2, y - 1);
+    if (here.at(2) == 0 && before.at(2) == 0) {
+      steepest = std::max(steepest, std::abs(here.at(0) - before.at(0)));
+    }
+  }
+  CHECK(steepest < 40);
 }
 
 TEST_CASE("a point light falls on what is near it and catches light") {
