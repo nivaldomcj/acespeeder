@@ -565,7 +565,7 @@ namespace ace::render {
           across, SCREEN_HEIGHT, commands, state);
     }
     const float aspect = viewport.w / viewport.h;
-    const ViewUniforms view = ViewUniformsOf(scene, aspect);
+    const ViewUniforms view = ViewUniformsOf(scene, aspect, scene.light);
     SDL_PushGPUVertexUniformData(commands, VIEW_SLOT, &view, sizeof view);
     for (const SceneItem& item : scene.items) {
       if (IsInSight(BallAround(item), scene.camera, aspect)) {
@@ -577,6 +577,11 @@ namespace ace::render {
     }
     for (const FlatItem& item : scene.flats) {
       DrawFlat(item, across, SCREEN_HEIGHT, commands, state);
+    }
+    if (scene.frontLight && !scene.front.empty()) {
+      const ViewUniforms front =
+          ViewUniformsOf(scene, aspect, *scene.frontLight);
+      SDL_PushGPUVertexUniformData(commands, VIEW_SLOT, &front, sizeof front);
     }
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, commands, state);

@@ -1,6 +1,7 @@
 #include "game/MadeCourse.hpp"
 #include "render/MadeData.hpp"
 #include "render/TestGpu.hpp"
+#include "render/course/CourseMesh.hpp"
 #include "render/course/DrawnCourse.hpp"
 #include "render/course/Effects.hpp"
 
@@ -353,6 +354,68 @@ TEST_CASE("the flames, the pads and the road's lamps glow, if anything does") {
 
   const DrawnCourse plain(gpu.Get(), ring, models, {}, {}, {.glow = false});
   CHECK_FALSE(plain.MakeScene({}, {}, 0.0f).hasGlow);
+}
+
+TEST_CASE("the course and the ground stand in the light of their sky") {
+  const TestGpu gpu;
+  std::vector<std::string> names = CourseModels();
+  names.insert(names.end(), {"gate1.x", "machine1.x", "backfire.x"});
+  const MadeData data(names);
+  // 16 pixels a row, so nothing fills them up: blue, green, red.
+  std::vector<std::uint8_t> red = ace::tests::PlainBitmap(16, 16, 60);
+  for (std::size_t at = 54 + 2; at < red.size(); at += 3) {
+    red.at(at) = 200;
+  }
+  ace::assets::WriteFile(data.Path() / "textures" / "sky1.bmp", red);
+  ace::assets::WriteFile(data.Path() / "textures" / "ground1.bmp",
+                         ace::tests::PlainBitmap(16, 16, 80));
+  ModelCache models(gpu.Get(), data.Path());
+  Course ring = PavedRing();
+  ring.buildings = {{.position = 1.0f}};
+  ring.gates = {{.position = 2.0f, .scale = {.x = 1.0f, .y = 1.0f, .z = 1.0f}}};
+  ring.zones.push_back({.segment = 1, .end = 0.1f, .right = 1.0f});
+  // It has lamps of its own, and no sky.
+  ring.segments.at(2).kind = ace::game::RoadKind::TUNNEL;
+  const std::vector<ace::game::Searchlight> beams{{.position = 1.0f}};
+  const auto draw = [&](const ace::game::Detail& detail) {
+    const DrawnCourse course(gpu.Get(), ring, models, beams, {}, detail);
+    Scene scene = course.MakeScene({}, {}, 0.0f);
+    AddMachine(scene.items, models, 1, {}, std::nullopt, 1.0f, 0.0f);
+    course.AddSearchlights(scene, 0.0f);
+    return scene;
+  };
+  const auto underSky = [](const Scene& scene) {
+    return std::ranges::count_if(scene.items, [](const SceneItem& item) {
+      return item.look.isUnderSky;
+    });
+  };
+  const Scene lit = draw({});
+  // Three pieces of road, the gate, the building and the ground: not the
+  // tunnel, the sky, the pad, the flame or the searchlight.
+  CHECK(std::ranges::count_if(lit.items, [](const SceneItem& item) {
+          return item.look.isUnderSky &&
+                 item.look.shading == ace::render::Shading::UNLIT;
+        }) == 3 + 1 + 1 + 1);
+  CHECK(lit.skyLight.above.red > 1.2f * lit.skyLight.above.blue);
+  // The machine and the sign too, as bright as they were.
+  CHECK(lit.light.above.red > 1.2f * lit.light.above.blue);
+  CHECK(lit.light.direction == lit.skyLight.direction);
+  // What stands before all that, the doors, isn't under the sky: they are
+  // the same on every screen.
+  const Vector3 original = ace::render::CourseLight(ring).forward;
+  CHECK(lit.frontLight == ace::render::Light{.direction = original});
+
+  // The original has none of it, and there is none without a sky.
+  constexpr ace::game::Detail OLD_LOOK{.skyLight = false};
+  constexpr ace::game::Detail NO_SKY{.sky = false};
+  for (const ace::game::Detail& detail : {OLD_LOOK, NO_SKY}) {
+    const Scene plain = draw(detail);
+    CHECK(underSky(plain) == 0);
+    // Down from the right.
+    CHECK(plain.light == ace::render::Light{.direction = original});
+  }
+  const DrawnCourse course(gpu.Get(), ring, models);
+  CHECK(underSky(course.MakeOpenGround({}, {})) == 1);
 }
 
 TEST_CASE("the player's flame lights the course around it") {

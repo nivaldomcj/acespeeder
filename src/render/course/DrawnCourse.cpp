@@ -6,6 +6,7 @@
 #include "render/course/RoadSheet.hpp"
 #include "render/course/Scenery.hpp"
 #include "render/course/Searchlights.hpp"
+#include "render/course/SkyLight.hpp"
 #include "render/course/SkyTop.hpp"
 
 #include <algorithm>
@@ -140,15 +141,27 @@ namespace ace::render {
     haze = RaceHaze(detail.sky && picture ? HorizonOf(*picture) : NO_SKY);
     roadTexture =
         models.Textures().Find(std::format("course{}.bmp", set), RoadSheet);
-    light.direction = CourseLight(course).forward;
+    original.direction = CourseLight(course).forward;
+    light = original;
+    const auto groundPicture =
+        detail.skyLight && detail.sky && picture
+            ? models.Textures().Read(std::format("ground{}.bmp", set))
+            : std::nullopt;
+    if (groundPicture) {
+      const auto [ofCourse, ofMachines] =
+          LightsOf(*picture, *groundPicture, original.direction);
+      skyLight = ofCourse;
+      light = ofMachines;
+    }
 
     for (RoadPiece& piece : BuildRoad(course, tinted)) {
       std::ranges::for_each(piece.textured, MoveToRoadSheet);
-      const auto& surfaces = course.segments.at(road.size()).surfaces;
+      const game::CourseSegment& segment = course.segments.at(road.size());
       road.push_back({
           .textured = MeshOf(gpu, piece.textured),
           .plain = MeshOf(gpu, piece.plain),
-          .hasLamps = std::ranges::count(surfaces, LAMP_SURFACE) > 0,
+          .hasLamps = std::ranges::count(segment.surfaces, LAMP_SURFACE) > 0,
+          .isTunnel = segment.kind == game::RoadKind::TUNNEL,
       });
     }
     for (const game::Gate& gate : course.gates) {
@@ -195,6 +208,8 @@ namespace ace::render {
       standing.model->AddTo(scene.items, placement, haze);
     }
     for (const Piece& piece : road) {
+      // A tunnel has its own lamps.
+      const bool isUnderSky = skyLight && !piece.isTunnel;
       if (piece.textured) {
         scene.items.push_back({
             .mesh = &*piece.textured,
@@ -202,20 +217,28 @@ namespace ace::render {
             .look =
                 {
                     .fog = haze,
+                    .isUnderSky = isUnderSky,
                     .glow = piece.hasLamps ? LAMP_GLOW : 0.0f,
                     .glowsInPlaces = piece.hasLamps,
                 },
         });
       }
       if (piece.plain) {
-        scene.items.push_back({.mesh = &*piece.plain, .look = {.fog = haze}});
+        scene.items.push_back({
+            .mesh = &*piece.plain,
+            .look = {.fog = haze, .isUnderSky = isUnderSky},
+        });
       }
     }
+    const std::size_t standing = scene.items.size();
     for (const StandingGate& gate : gates) {
       gate.model->AddTo(scene.items, PlaceGate(course, gate.gate, ticks), haze);
     }
     for (const Standing& building : buildings) {
       building.model->AddTo(scene.items, building.placement, haze);
+    }
+    for (std::size_t i = standing; i < scene.items.size(); ++i) {
+      scene.items.at(i).look.isUnderSky = skyLight.has_value();
     }
     for (SceneItem& item : scene.items) {
       item.look.catchesLight = true;
@@ -250,8 +273,11 @@ namespace ace::render {
                 .far = FARTHEST,
             },
         .light = light,
+        .skyLight = skyLight.value_or(FULL_LIGHT),
         .hasGlow = detail.glow,
         .background = detail.sky ? Color{} : NO_SKY,
+        // The doors, which every other screen has too.
+        .frontLight = original,
     };
   }
 
@@ -264,6 +290,7 @@ namespace ace::render {
       Look& look = scene.items.at(i).look;
       look.scaleU = LARGER;
       look.scaleV = LARGER;
+      look.isUnderSky = skyLight.has_value();
     }
     if (!detail.sky) {
       return;

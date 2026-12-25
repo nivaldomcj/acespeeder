@@ -11,6 +11,21 @@ namespace ace::render {
 
   namespace {
 
+    // The way a triangle faces, or its first corner's where it has no area.
+    math::Vector3 FrontOf(const assets::ModelTriangle& triangle) {
+      const auto& [a, b, c] = triangle.corners;
+      const math::Vector3 front =
+          Cross(b.position - a.position, c.position - a.position);
+      const float length = Length(front);
+      return length > 0.0f ? 1.0f / length * front : a.normal;
+    }
+
+    // At a round edge a corner's normal leans away from its triangle's front,
+    // but never by more than 60 degrees. Four faces of the game's build5.x
+    // have normals that point along them or the other way, which doesn't show
+    // in the original: it never lights the models of the course.
+    constexpr float MOST_LEANING = 0.5f;
+
     // Direct3D's Retained Mode counts v from the bottom row of a texture
     // that a model names. For the game's own textures it is the top one, as
     // for us.
@@ -25,10 +40,13 @@ namespace ace::render {
         if (triangle.material != material) {
           continue;
         }
+        const math::Vector3 front = FrontOf(triangle);
         for (const assets::ModelCorner& corner : triangle.corners) {
+          const bool isRight = look.shading != Shading::UNLIT ||
+                               Dot(corner.normal, front) > MOST_LEANING;
           Vertex& added = corners.emplace_back(Vertex{
               .position = corner.position,
-              .normal = corner.normal,
+              .normal = isRight ? corner.normal : front,
               .u = corner.u,
               .v = ownTexture ? corner.v : 1.0f - corner.v,
               .color = color,

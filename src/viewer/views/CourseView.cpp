@@ -75,8 +75,11 @@ namespace ace::viewer {
     const std::string name =
         assets::CourseFileName(number.stage, number.course);
     course = assets::ReadCourse(assets::ReadTextFile(data / name), name);
-    drawn = std::make_unique<render::DrawnCourse>(*gpu, course, models,
-                                                  SomeSearchlights(course));
+    // With the original's look, to compare it with that.
+    drawn = std::make_unique<render::DrawnCourse>(
+        *gpu, course, models, SomeSearchlights(course),
+        std::span<const render::TintedStretch>{},
+        game::Detail{.skyLight = false});
     along = std::fmod(start, static_cast<float>(DrawnSegments(course)));
     following = true;
     FollowRoad();

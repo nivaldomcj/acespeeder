@@ -7,16 +7,20 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <ranges>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using ace::assets::ByteReader;
 using ace::game::Course;
+using ace::game::RoadKind;
 using ace::math::Vector3;
 using ace::render::BuildRoad;
 using ace::render::Color;
@@ -49,6 +53,77 @@ namespace {
 
   float Largest(const Vector3& a) {
     return Worst({std::abs(a.x), std::abs(a.y), std::abs(a.z)});
+  }
+
+  // Whether every corner's normal is one unit long and points out of the
+  // side that its triangle shows, or nearly, where the road twists.
+  void CheckNormals(const Course& course) {
+    float length = 0.0f;
+    float least = 1.0f;
+    for (const RoadPiece& piece : BuildRoad(course)) {
+      for (const auto* corners : {&piece.textured, &piece.plain}) {
+        for (std::size_t i = 0; i < corners->size(); ++i) {
+          const Vector3& normal = corners->at(i).normal;
+          length = Worst({length, std::abs(Length(normal) - 1.0f)});
+          const Vector3 front = Front(*corners, i / 3);
+          // A lane can be so narrow that it doesn't show.
+          if (!std::isnan(front.x)) {
+            least = std::min(least, Dot(normal, front));
+          }
+        }
+      }
+    }
+    CHECK(length < 1.0e-5f);
+    CHECK(least > 0.9f);
+  }
+
+  // The made tunnel has no ceiling. This one goes on from its right wall over
+  // to the left one.
+  void AddCeiling(Course& course) {
+    for (auto& segment : course.segments) {
+      for (auto* section : {&segment.startSection, &segment.endSection}) {
+        section->x.at(6) = section->x.at(7) = section->x.at(2);
+      }
+    }
+  }
+
+  // How far the normals of two segments are apart, at worst, where the road
+  // goes on from one to the next without an open end.
+  float WorstJoint(const Course& course) {
+    constexpr std::size_t CORNERS_OF_ROW = 6;
+    const std::vector<RoadPiece> pieces = BuildRoad(course);
+    float worst = 0.0f;
+    for (std::size_t i = 0; i + 1 < pieces.size(); ++i) {
+      const auto& segment = course.segments.at(i);
+      if (segment.endsDifferent) {
+        continue;
+      }
+      const auto cornersOf = [&](std::size_t piece) {
+        return CORNERS_OF_ROW *
+               static_cast<std::size_t>(course.segments.at(piece).length);
+      };
+      const std::vector<Vertex>& before = pieces.at(i).textured;
+      const std::vector<Vertex>& after = pieces.at(i + 1).textured;
+      // The lanes one after the other, up to the end of the one and from the
+      // start of the other.
+      const auto lanes = static_cast<std::size_t>(std::ranges::count_if(
+          segment.surfaces | std::views::take(segment.surfaces.size() - 1),
+          [](int surface) { return surface != 0; }));
+      for (std::size_t lane = 0; lane < lanes; ++lane) {
+        const std::size_t end =
+            before.size() - (lanes - lane - 1) * cornersOf(i) - CORNERS_OF_ROW;
+        const std::size_t start = lane * cornersOf(i + 1);
+        // The left corners, then the right ones.
+        for (const auto& [far, near] : {std::pair{1, 0}, std::pair{3, 2}}) {
+          const Vertex& last = before.at(end + static_cast<std::size_t>(far));
+          const Vertex& first =
+              after.at(start + static_cast<std::size_t>(near));
+          REQUIRE(Length(last.position - first.position) < 1.0f);
+          worst = Worst({worst, Length(last.normal - first.normal)});
+        }
+      }
+    }
+    return worst;
   }
 
   // How far a road is from the original's, at worst.
@@ -190,6 +265,65 @@ TEST_CASE("a tinted stretch colors the road the most in its middle") {
   CHECK(std::abs(change(1, 1) - 0.15f) < 1.0e-6f);
   CHECK(std::abs(change(1, 2) - 0.15f) < 1.0e-6f);
   CHECK(change(2, 0) == 0.0f);
+}
+
+TEST_CASE("a road's corners say which way each lane faces") {
+  const auto normalOf = [](RoadKind kind, std::size_t lane) {
+    Course course = ace::tests::StraightCourse(kind);
+    if (kind == RoadKind::TUNNEL) {
+      AddCeiling(course);
+    }
+    const std::vector<RoadPiece> pieces = BuildRoad(course);
+    // 50 rows a lane, on a level road that runs along z.
+    return pieces.at(1).textured.at(lane * 50 * 2 * 3).normal;
+  };
+  const auto isNear = [](const Vector3& a, const Vector3& b) {
+    return Length(a - b) < 0.001f;
+  };
+  CHECK(isNear(normalOf(RoadKind::HIGH_WALLS, 3), {.y = 1.0f}));
+  // Its walls are 50 wide and 100 high, and look at the road from above.
+  CHECK(
+      isNear(normalOf(RoadKind::HIGH_WALLS, 2), {.x = 0.8944f, .y = 0.4472f}));
+  CHECK(
+      isNear(normalOf(RoadKind::HIGH_WALLS, 4), {.x = -0.8944f, .y = 0.4472f}));
+  // From inside a tunnel.
+  CHECK(isNear(normalOf(RoadKind::TUNNEL, 2), {.x = 1.0f}));
+  CHECK(isNear(normalOf(RoadKind::TUNNEL, 4), {.x = -1.0f}));
+  CHECK(isNear(normalOf(RoadKind::TUNNEL, 5), {.y = -1.0f}));
+}
+
+TEST_CASE("every kind of road points out of the side that shows") {
+  for (const RoadKind kind : {
+           RoadKind::LOW_WALLS,
+           RoadKind::SLAB,
+           RoadKind::RAILS,
+           RoadKind::TUNNEL,
+           RoadKind::KERBS,
+           RoadKind::HIGH_WALLS,
+       }) {
+    // It climbs, leans and has all its ends open.
+    Course course = ace::tests::RingCourse();
+    for (auto& segment : course.segments) {
+      ace::tests::SetKind(segment, kind);
+      segment.startsDifferent = true;
+      segment.endsDifferent = true;
+    }
+    if (kind == RoadKind::TUNNEL) {
+      AddCeiling(course);
+    }
+    INFO("kind " << static_cast<int>(kind));
+    CheckNormals(course);
+  }
+}
+
+TEST_CASE("the game's 36 roads point out of the side that shows") {
+  float step = 0.0f;
+  for (const Course& course : ace::tests::PlayerCourses()) {
+    CheckNormals(course);
+    step = Worst({step, WorstJoint(course)});
+  }
+  // From one segment to the next too: no edge shows in the light there.
+  CHECK(step < 0.01f);
 }
 
 TEST_CASE("the game's 36 roads are the ones the original builds") {

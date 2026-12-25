@@ -72,6 +72,8 @@ namespace ace::render {
     Color tint = WHITE;
     // Whether the scene's point light falls on it.
     bool catchesLight = false;
+    // Whether the sky's light falls on it (Scene::skyLight), if it is unlit.
+    bool isUnderSky = false;
     // How bright a glow there is around it, 0 for none, in a scene that has
     // any.
     float glow = 0.0f;
@@ -125,11 +127,30 @@ namespace ace::render {
   // times wider than high.
   bool IsInSight(const Ball& ball, const Camera& camera, float aspect);
 
+  constexpr Color GREY{.red = 0.5f, .green = 0.5f, .blue = 0.5f};
+
+  // The original's light, as long as nothing else is said.
   struct Light {
-    Color ambient{.red = 0.5f, .green = 0.5f, .blue = 0.5f};
-    Color color{.red = 0.5f, .green = 0.5f, .blue = 0.5f};
-    // The way it shines, one unit long.
+    // What there is without a direction: from above, from all around and from
+    // below. A surface gets more of the first or the last the more it looks
+    // up or down. The original's is the same everywhere.
+    Color above = GREY;
+    Color around = GREY;
+    Color below = GREY;
+    // What shines one way.
+    Color color = GREY;
+    // That way, one unit long.
     math::Vector3 direction{.z = 1.0f};
+
+    bool operator==(const Light&) const = default;
+  };
+
+  // Under this one everything shows its own colors.
+  constexpr Light FULL_LIGHT{
+      .above = WHITE,
+      .around = WHITE,
+      .below = WHITE,
+      .color = {},
   };
 
   // A small light, such as a flame's, that shines to all sides. What it
@@ -187,7 +208,10 @@ namespace ace::render {
   // One picture's worth: what there is, drawn in this order.
   struct Scene {
     Camera camera;
+    // For what is lit.
     Light light;
+    // For what is unlit, but under the sky (Look::isUnderSky).
+    Light skyLight = FULL_LIGHT;
     std::optional<PointLight> pointLight;
     // Whether there is a glow around what shines (Look::glow).
     bool hasGlow = false;
@@ -196,6 +220,8 @@ namespace ace::render {
     // Over all of those, and then what stands in front of these again.
     std::vector<FlatItem> flats;
     std::vector<SceneItem> front;
+    // For what is lit there, if not the same.
+    std::optional<Light> frontLight;
     // How many times wider than high the picture is. It is as large as it
     // can be and in the middle, with black around it, and has the more units
     // across the wider it is, counted from its left edge. None: it fills

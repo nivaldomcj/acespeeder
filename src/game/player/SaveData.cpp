@@ -27,6 +27,7 @@ namespace ace::game {
         .lights =
             graphics == 0 || graphics == 2 || graphics == 3 || graphics == 6,
         .glow = options.glow,
+        .skyLight = options.newLook,
     };
   }
 

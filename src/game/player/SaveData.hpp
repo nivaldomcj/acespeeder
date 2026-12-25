@@ -85,6 +85,9 @@ namespace ace::game {
     bool lights = true;
     // Ours: what shines glows and lights the road.
     bool glow = true;
+    // Ours: the course and the machines have their sky's light. A part of the
+    // new look (Options::newLook), not of this option.
+    bool skyLight = true;
 
     bool operator==(const Detail&) const = default;
   };

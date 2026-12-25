@@ -45,13 +45,21 @@ namespace ace::render {
     Float4 lit;
   };
 
+  // What it calls Light.
+  struct LightUniforms {
+    Float4 above;
+    Float4 around;
+    Float4 below;
+    Float4 color;
+    Float4 direction;
+  };
+
   // What it calls View: pushed once for each pass, to a slot of its own.
   struct ViewUniforms {
     Matrix4 toClip;
     Float4 viewer;
-    Float4 lightDirection;
-    Float4 lightColor;
-    Float4 ambient;
+    LightUniforms light;
+    LightUniforms skyLight;
   };
   constexpr std::uint32_t VIEW_SLOT = 1;
 
@@ -72,8 +80,10 @@ namespace ace::render {
   Float4 With(const Color& color, float fourth = 0.0f);
 
   ObjectUniforms ObjectUniformsOf(const SceneItem& item);
-  // aspect: how many times wider than high the picture is.
-  ViewUniforms ViewUniformsOf(const Scene& scene, float aspect);
+  // aspect: how many times wider than high the picture is. light: the one for
+  // what is lit.
+  ViewUniforms ViewUniformsOf(const Scene& scene, float aspect,
+                              const Light& light);
 
   // Around an item's mesh, where it stands.
   Ball BallAround(const SceneItem& item);

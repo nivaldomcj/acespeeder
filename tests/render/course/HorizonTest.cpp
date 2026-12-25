@@ -108,6 +108,15 @@ TEST_CASE("a sky that ends in a color, or is black up there, stays so") {
   }
 }
 
+TEST_CASE("a large picture has a mean color too") {
+  // So many pixels that a float can't count their sum in ones.
+  constexpr std::size_t SIDE = 4096;
+  Picture picture{.width = SIDE, .height = SIDE};
+  picture.pixels.assign(SIDE * SIDE * Picture::BYTES_PER_PIXEL, 3);
+  const Color mean = ace::render::ColorOfRows(picture, 0.0f, 1.0f);
+  CHECK(std::abs(255.0f * mean.red - 3.0f) < 0.01f);
+}
+
 TEST_CASE("any picture can be a sky") {
   const Picture pixel{.width = 1, .height = 1, .pixels = {10, 20, 30, 255}};
   CHECK(HazySky(pixel) == pixel);

@@ -209,6 +209,8 @@ TEST_CASE(
   CHECK(detail(7) == Detail{.sky = false, .objects = false, .lights = false});
   // The glow goes by itself.
   CHECK(DetailOf(ace::game::Options{.glow = false}) == Detail{.glow = false});
+  CHECK(DetailOf(ace::game::Options{.newLook = false}) ==
+        Detail{.skyLight = false});
 }
 
 TEST_CASE("the original is finished once each of its stages has a rank") {

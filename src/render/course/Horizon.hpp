@@ -9,8 +9,15 @@ namespace ace::render {
   // lowest row first, and their lowest rows are black, which showed as a
   // strip between the two.
 
+  // The mean color of a picture's rows between two parts of its height, at
+  // least of the first of them.
+  Color ColorOfRows(const assets::Picture& picture, float from, float to);
+
   // The color of the sky just over that.
   Color HorizonOf(const assets::Picture& sky);
+
+  // The color of its highest clouds.
+  Color CloudsOf(const assets::Picture& sky);
 
   // The sky with its lowest part going over into that color. Straight above,
   // the game's sky is closed with one of its picture's last rows; where those

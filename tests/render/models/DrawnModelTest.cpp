@@ -186,6 +186,51 @@ TEST_CASE("a model's texture is the right way up, an effect's is as stored") {
   CHECK(ColorsOf(gpu, textures, "other.bmp", {}) == "WWWW");
 }
 
+TEST_CASE("a face whose normal is wrong is lit as it lies") {
+  // As four faces of the game's build5.x, which the original never lights.
+  const TestGpu gpu;
+  const TemporaryFolder folder("normals");
+  TextureCache textures(gpu.Get(), folder.Path());
+  // How red the middle of a square is that looks at the camera, in a light
+  // that shines on it from there.
+  const auto litWith = [&](const ace::math::Vector3& normal,
+                           const ModelLook& look) {
+    Model square = Square("");
+    for (ace::assets::ModelTriangle& triangle : square.triangles) {
+      for (ModelCorner& corner : triangle.corners) {
+        corner.normal = normal;
+      }
+    }
+    const DrawnModel model(gpu.Get(), square, look, textures);
+    Scene scene;
+    scene.camera.halfHeight = 0.1f;
+    model.AddTo(scene.items, {});
+    for (ace::render::SceneItem& item : scene.items) {
+      item.look.isUnderSky = true;
+    }
+    scene.light = {
+        .above = {},
+        .around = {},
+        .below = {},
+        .color = {.red = 1.0f},
+    };
+    scene.skyLight = scene.light;
+    const Picture picture = PictureRenderer(gpu.Get()).Draw(scene, 64, 64);
+    return static_cast<int>(
+        picture.pixels.at((32 * 64 + 40) * Picture::BYTES_PER_PIXEL));
+  };
+  const ModelLook unlit;
+  const ModelLook lit{.shading = ace::render::Shading::SMOOTH};
+  CHECK(litWith({.z = -1.0f}, unlit) == 255);
+  CHECK(litWith({.z = 1.0f}, unlit) == 255);
+  // Along the face is wrong too.
+  CHECK(litWith({.x = 1.0f}, unlit) == 255);
+  // One that leans only a little, as at a round edge, is right.
+  CHECK(std::abs(litWith({.x = 0.6f, .z = -0.8f}, unlit) - 204) <= 1);
+  // What the original lights is lit as there, whatever its normals say.
+  CHECK(litWith({.z = 1.0f}, lit) == 0);
+}
+
 TEST_CASE("a model knows its middle and how far it reaches") {
   const TestGpu gpu;
   const TemporaryFolder folder("textures");

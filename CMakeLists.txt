@@ -141,6 +141,7 @@ add_library(ace_render STATIC
   src/render/course/RoadSheet.cpp
   src/render/course/Scenery.cpp
   src/render/course/Searchlights.cpp
+  src/render/course/SkyLight.cpp
   src/render/course/SkyTop.cpp
   src/render/gpu/Glow.cpp
   src/render/gpu/Gpu.cpp
@@ -513,6 +514,7 @@ if(ACE_TESTS)
       tests/render/course/RoadSheetTest.cpp
       tests/render/course/SceneryTest.cpp
       tests/render/course/SearchlightsTest.cpp
+      tests/render/course/SkyLightTest.cpp
       tests/render/course/SkyTopTest.cpp
       tests/render/gpu/RendererTest.cpp
       tests/render/gpu/SceneTest.cpp

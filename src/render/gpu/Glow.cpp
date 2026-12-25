@@ -311,7 +311,7 @@ namespace ace::render {
     };
     SDL_GPURenderPass* const pass =
         SDL_BeginGPURenderPass(commands, &colorTarget, 1, &depthTarget);
-    const ViewUniforms view = ViewUniformsOf(scene, aspect);
+    const ViewUniforms view = ViewUniformsOf(scene, aspect, scene.light);
     SDL_PushGPUVertexUniformData(commands, VIEW_SLOT, &view, sizeof view);
     PassState state(pass);
     const auto draw = [&](const SceneItem& item, const Texture& texture) {

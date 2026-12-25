@@ -18,6 +18,7 @@ using ace::math::Vector3;
 using ace::render::Blend;
 using ace::render::Color;
 using ace::render::Fog;
+using ace::render::Light;
 using ace::render::Look;
 using ace::render::Mesh;
 using ace::render::PictureRenderer;
@@ -275,6 +276,99 @@ TEST_CASE("light falls on a mesh in the way it asks for") {
   };
   CHECK(Near(LitColor(renderer, mesh, glowing, fromBehind),
              {.red = 0.65f, .green = 0.45f, .blue = 0.35f}));
+}
+
+TEST_CASE("a light can differ from above, from around and from below") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  // Red from above, green from around, blue from below; nothing one way.
+  constexpr Light SIDES{
+      .above = {.red = 0.8f},
+      .around = {.green = 0.6f},
+      .below = {.blue = 0.4f},
+      .color = {},
+  };
+  // The square faces the camera whichever way its normals point.
+  const auto colorOf = [&](const Vector3& normal, const Look& look) {
+    const Mesh mesh(gpu.Get(), Square(ace::render::WHITE, normal, normal));
+    Scene scene = SceneOf({At(mesh, 10.0f, look)});
+    (look.isUnderSky ? scene.skyLight : scene.light) = SIDES;
+    return PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 40);
+  };
+  const Look look =
+      GENERATE(Look{.shading = Shading::SMOOTH}, Look{.shading = Shading::FLAT},
+               Look{.isUnderSky = true});
+  CHECK(Near(colorOf({.y = 1.0f}, look), SIDES.above));
+  CHECK(Near(colorOf({.z = -1.0f}, look), SIDES.around));
+  CHECK(Near(colorOf({.y = -1.0f}, look), SIDES.below));
+  // As much of the one as it looks up, and the rest of the other.
+  CHECK(Near(colorOf({.x = 0.8f, .y = 0.6f}, look),
+             {.red = 0.48f, .green = 0.24f}));
+}
+
+TEST_CASE("the sky's light falls on what is unlit, but under the sky") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ORANGE));
+  constexpr Look UNDER{.isUnderSky = true};
+  const auto draw = [&](const Look& look, const Light& skyLight) {
+    Scene scene = SceneOf({At(mesh, 10.0f, look)});
+    scene.skyLight = skyLight;
+    return renderer.Draw(scene, SIZE, SIZE);
+  };
+  constexpr Color DIM{.red = 0.25f, .green = 0.5f, .blue = 1.0f};
+  constexpr Light FROM_VIEWER{.around = DIM, .color = {.red = 0.5f}};
+  // 0.25 + 0.5 of the red, 0.5 of the green, all of the blue.
+  CHECK(Near(PixelAt(draw(UNDER, FROM_VIEWER), 32, 40),
+             {.red = 0.6f, .green = 0.2f, .blue = 0.2f}));
+  constexpr Light FROM_BEHIND{
+      .around = DIM,
+      .color = {.red = 0.5f},
+      .direction = {.z = -1.0f},
+  };
+  CHECK(Near(PixelAt(draw(UNDER, FROM_BEHIND), 32, 40),
+             {.red = 0.2f, .green = 0.2f, .blue = 0.2f}));
+  // Not on anything else, and as long as there is none all is as it was.
+  const Picture plain = renderer.Draw(SceneOf({At(mesh, 10.0f)}), SIZE, SIZE);
+  CHECK(draw({}, FROM_VIEWER).pixels == plain.pixels);
+  CHECK(draw(UNDER, Scene{}.skyLight).pixels == plain.pixels);
+}
+
+TEST_CASE("what stands in front can have a light of its own") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh mesh(gpu.Get(), Square(ace::render::WHITE));
+  constexpr Look LIT{.shading = Shading::FLAT};
+  // The one in front only covers the left half.
+  Scene scene = SceneOf({At(mesh, 10.0f, LIT)});
+  scene.front = {At(mesh, 5.0f, LIT)};
+  scene.front.front().placement.position.x = -1.0f;
+  scene.light = {.around = {.red = 0.8f}, .color = {}};
+  const auto draw = [&] {
+    const Picture picture = renderer.Draw(scene, SIZE, SIZE);
+    return std::pair(PixelAt(picture, 20, 32), PixelAt(picture, 40, 32));
+  };
+  // As long as it has none, it is lit as the rest.
+  CHECK(Near(draw().first, {.red = 0.8f}));
+  CHECK(Near(draw().second, {.red = 0.8f}));
+  scene.frontLight = Light{.around = {.blue = 0.6f}, .color = {}};
+  CHECK(Near(draw().first, {.blue = 0.6f}));
+  CHECK(Near(draw().second, {.red = 0.8f}));
+}
+
+TEST_CASE("a stretched mesh is lit as it stands, not as it was made") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  // A roof that rises 45 degrees; four times as high it is almost a wall.
+  constexpr float HALF = 0.70710678f;
+  const Vector3 roof{.x = HALF, .y = HALF};
+  const Mesh mesh(gpu.Get(), Square(ace::render::WHITE, roof, roof));
+  Scene scene = SceneOf({At(mesh, 10.0f, {.isUnderSky = true})});
+  scene.items.front().placement.scale.y = 4.0f;
+  scene.skyLight = {.above = {.red = 1.0f}, .around = {}, .color = {}};
+  // It looks up by 1 for 4 to the side: 1 / sqrt(17).
+  CHECK(Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 40),
+             {.red = 0.2425f}));
 }
 
 TEST_CASE("flat triangles have one color, smooth ones blend") {

@@ -158,6 +158,27 @@ namespace ace::render {
         return PositionInWorld(*course, place);
       }
 
+      // Which way the road runs and leans.
+      [[nodiscard]] Orientation RoadAt(std::size_t index, float along) const {
+        game::RoadPlace place = PlaceOnRoad(0.0f, ROAD_MIDDLE, 0.0f);
+        place.segment = static_cast<int>(index);
+        place.along = along;
+        return RoadOrientation(*course, place);
+      }
+
+      // Out of a lane, on the side that shows: square to the way the road
+      // runs and to the lane's own slope. The road runs on without a bend
+      // from one segment to the next, and so does this.
+      [[nodiscard]] Vector3 FrontOf(std::size_t index, float along,
+                                    float lane) const {
+        const Vector3 across =
+            At(index, along, lane + 1.0f, 0.0f) - At(index, along, lane, 0.0f);
+        const Vector3 front = Cross(RoadAt(index, along).forward, across);
+        const float length = Length(front);
+        // A lane without any width shows nothing.
+        return length > 0.0f ? 1.0f / length * front : Vector3{.y = 1.0f};
+      }
+
       // The color of the road at a place: 1 where it leans 45 degrees to the
       // left, as seen at the start, 0.8 where it faces the other way, and
       // tinted where a stretch says so. The tint is the one half a row after
@@ -165,11 +186,7 @@ namespace ace::render {
       [[nodiscard]] Color ColorAt(std::size_t index, float begin, float along,
                                   float brightness) const {
         constexpr float MOST_TINT = 0.2f;
-        game::RoadPlace place = PlaceOnRoad(0.0f, ROAD_MIDDLE, 0.0f);
-        place.segment = static_cast<int>(index);
-        place.along = along;
-        const float shade =
-            0.9f + 0.1f * Dot(RoadOrientation(*course, place).up, lightUp);
+        const float shade = 0.9f + 0.1f * Dot(RoadAt(index, along).up, lightUp);
         Color color{.red = shade, .green = shade, .blue = shade};
 
         const float halfRow =
@@ -207,10 +224,13 @@ namespace ace::render {
           const float end = (number + 1.0f) / rows;
           const Color color =
               ColorAt(index, begin, (number + 0.5f) / rows, 1.0f);
+          const Vector3 nearFront = FrontOf(index, begin, left);
+          const Vector3 farFront = FrontOf(index, end, left);
           const auto corner = [&](bool far, bool right) {
             return Vertex{
                 .position = At(index, far ? end : begin,
                                right ? left + 1.0f : left, 0.0f),
+                .normal = far ? farFront : nearFront,
                 .u = right ? cell.u1 : cell.u0,
                 .v = far ? cell.v1 : cell.v0,
                 .color = color,
@@ -237,6 +257,8 @@ namespace ace::render {
           return;
         }
         const Color color = ColorAt(index, along, along, DARK);
+        const Vector3 forward = RoadAt(index, along).forward;
+        const Vector3 front = along == 0.0f ? -1.0f * forward : forward;
         for (const EndTriangle& triangle : EndOf(kind)) {
           for (std::size_t i = 0; i < triangle.size(); ++i) {
             // The far end shows its other side.
@@ -244,6 +266,7 @@ namespace ace::render {
                 triangle.at(along == 0.0f ? i : triangle.size() - 1 - i);
             piece.plain.push_back({
                 .position = At(index, along, corner.across, corner.height),
+                .normal = front,
                 .color = color,
             });
           }
@@ -261,10 +284,7 @@ namespace ace::render {
         const bool atStart = along == 0.0f;
         const TextureCell cell = CellOf(3.0f, 1.0f, 0.25f);
         const Color color = ColorAt(index, along, along, 1.0f);
-        game::RoadPlace place = PlaceOnRoad(0.0f, ROAD_MIDDLE, 0.0f);
-        place.segment = static_cast<int>(index);
-        place.along = along;
-        const Orientation road = RoadOrientation(*course, place);
+        const Orientation road = RoadAt(index, along);
 
         const auto inner = [&](std::size_t i) {
           return At(index, along, CORNERS.at(i), 0.0f);
@@ -286,9 +306,13 @@ namespace ace::render {
               atStart
                   ? std::array{inner(i), inner(next), outer(next), outer(i)}
                   : std::array{outer(i), outer(next), inner(next), inner(i)};
+          // From its diagonals.
+          const Vector3 front = Normalized(
+              Cross(wall.at(2) - wall.at(0), wall.at(3) - wall.at(1)));
           const auto corner = [&](std::size_t at) {
             return Vertex{
                 .position = wall.at(at),
+                .normal = front,
                 .u = at == 1 || at == 2 ? cell.u1 : cell.u0,
                 .v = at >= 2 ? cell.v1 : cell.v0,
                 .color = color,

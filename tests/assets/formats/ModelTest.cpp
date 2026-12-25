@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -321,17 +322,25 @@ TEST_CASE("all 57 models of the game are read") {
   std::size_t models = 0;
   std::size_t triangles = 0;
   std::size_t materials = 0;
+  float shortest = 1.0f;
   for (const auto& [name, content] : GameFiles(".x")) {
     const std::string text(content.begin(), content.end());
     const Model model = ReadModel(text, name);
     all.Add(model);
     ++models;
+    // A corner without a normal would be black where light falls on it.
+    for (const ModelTriangle& triangle : model.triangles) {
+      for (const ModelCorner& corner : triangle.corners) {
+        shortest = std::min(shortest, Length(corner.normal));
+      }
+    }
     triangles += model.triangles.size();
     materials += model.materials.size();
   }
   CHECK(models == 57);
   CHECK(triangles == 3502);
   CHECK(materials == 78);
+  CHECK(shortest > 0.99f);
   // The same values a separate reader, written in Python, finds.
   CHECK(Sha256(all.Bytes()) ==
         "dfd04b06dc02eb94b6b4821ee14065033e4c5dd7f81163a30ad70167fc56cdcb");

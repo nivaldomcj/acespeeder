@@ -139,7 +139,7 @@ namespace ace::render {
       GpuPipeline covering;
       GpuPipeline adding;
       GpuPipeline wires;
-      // For meshes on which the scene's light doesn't fall.
+      // For unlit meshes.
       GpuPipeline plainCovering;
       GpuPipeline plainAdding;
       GpuPipeline flatCovering;

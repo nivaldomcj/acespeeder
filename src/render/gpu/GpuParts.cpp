@@ -44,6 +44,16 @@ namespace ace::render {
       };
     }
 
+    LightUniforms LightUniformsOf(const Light& light) {
+      return {
+          .above = With(light.above),
+          .around = With(light.around),
+          .below = With(light.below),
+          .color = With(light.color),
+          .direction = With(light.direction),
+      };
+    }
+
     // The one a device takes.
     struct ShaderVersion {
       SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
@@ -85,23 +95,24 @@ namespace ace::render {
 
   ObjectUniforms ObjectUniformsOf(const SceneItem& item) {
     const Look& look = item.look;
+    const bool isLit = look.shading != Shading::UNLIT || look.isUnderSky;
     return {
         .toWorld = ToWorldMatrix(item.placement),
         .specular = With(look.gloss.specular, look.gloss.power),
         .emissive = With(look.gloss.emissive),
         .tint = With(look.tint),
         .texturePlace = {look.scaleU, look.scaleV, look.moveU, look.moveV},
-        .lit = {look.shading == Shading::UNLIT ? 0.0f : 1.0f},
+        .lit = {isLit ? 1.0f : 0.0f},
     };
   }
 
-  ViewUniforms ViewUniformsOf(const Scene& scene, float aspect) {
+  ViewUniforms ViewUniformsOf(const Scene& scene, float aspect,
+                              const Light& light) {
     return {
         .toClip = ToClipMatrix(scene.camera, aspect),
         .viewer = With(scene.camera.position),
-        .lightDirection = With(scene.light.direction),
-        .lightColor = With(scene.light.color),
-        .ambient = With(scene.light.ambient),
+        .light = LightUniformsOf(light),
+        .skyLight = LightUniformsOf(scene.skyLight),
     };
   }
 

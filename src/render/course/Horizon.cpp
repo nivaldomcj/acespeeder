@@ -30,29 +30,6 @@ namespace ace::render {
                       sky.height - 1);
     }
 
-    // The mean color of the rows between two parts of the height, at least of
-    // the first.
-    Color ColorOf(const Picture& sky, float from, float to) {
-      const std::size_t rowSize = sky.width * Picture::BYTES_PER_PIXEL;
-      const std::size_t first = RowAt(sky, from);
-      const std::size_t end = std::max(RowAt(sky, to), first + 1);
-      std::array<float, 3> sums{};
-      float pixels = 0.0f;
-      for (std::size_t at = first * rowSize; at < end * rowSize;
-           at += Picture::BYTES_PER_PIXEL) {
-        for (std::size_t part = 0; part < sums.size(); ++part) {
-          sums.at(part) += static_cast<float>(sky.pixels.at(at + part));
-        }
-        pixels += 1.0f;
-      }
-      const float whole = 255.0f * pixels;
-      return {
-          .red = sums.at(0) / whole,
-          .green = sums.at(1) / whole,
-          .blue = sums.at(2) / whole,
-      };
-    }
-
     bool IsBlack(const Color& color) {
       constexpr float DARKEST = 8.0f / 255.0f;
       return std::max({color.red, color.green, color.blue}) < DARKEST;
@@ -86,15 +63,39 @@ namespace ace::render {
 
   }  // namespace
 
+  Color ColorOfRows(const Picture& picture, float from, float to) {
+    const std::size_t rowSize = picture.width * Picture::BYTES_PER_PIXEL;
+    const std::size_t first = RowAt(picture, from);
+    const std::size_t end = std::max(RowAt(picture, to), first + 1);
+    // Whole numbers: a float stops counting where the sum gets large.
+    std::array<std::uint64_t, 3> sums{};
+    for (std::size_t at = first * rowSize; at < end * rowSize;
+         at += Picture::BYTES_PER_PIXEL) {
+      for (std::size_t part = 0; part < sums.size(); ++part) {
+        sums.at(part) += picture.pixels.at(at + part);
+      }
+    }
+    const auto whole = static_cast<float>(255 * (end - first) * picture.width);
+    return {
+        .red = static_cast<float>(sums.at(0)) / whole,
+        .green = static_cast<float>(sums.at(1)) / whole,
+        .blue = static_cast<float>(sums.at(2)) / whole,
+    };
+  }
+
   Color HorizonOf(const Picture& sky) {
-    return ColorOf(sky, BLACK_EDGE, HORIZON_END);
+    return ColorOfRows(sky, BLACK_EDGE, HORIZON_END);
+  }
+
+  Color CloudsOf(const Picture& sky) {
+    return ColorOfRows(sky, CLOUDS_BEGIN, CLOUDS_END);
   }
 
   Picture HazySky(const Picture& sky) {
     Picture hazy = sky;
     GoOver(hazy, HorizonOf(sky), HAZE_END, BLACK_EDGE);
-    const Color clouds = ColorOf(sky, CLOUDS_BEGIN, CLOUDS_END);
-    if (IsBlack(ColorOf(sky, 1.0f, 1.0f)) && !IsBlack(clouds)) {
+    const Color clouds = CloudsOf(sky);
+    if (IsBlack(ColorOfRows(sky, 1.0f, 1.0f)) && !IsBlack(clouds)) {
       GoOver(hazy, clouds, LID_BEGIN, LID_END);
     }
     return hazy;

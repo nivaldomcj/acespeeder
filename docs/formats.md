@@ -73,6 +73,7 @@ Static, from the 57 `.x` files (a tokenizer that parses each one and checks ever
 - Materials name their textures by file name: 69 references to 63 names, all BMP; every one that ships is a power-of-two size. The program gives Retained Mode no texture callback, so it loads them from the game folder by name. Five models name a texture that doesn't ship. Three are effect models whose faces the game reads and textures itself; one is loaded through Retained Mode without it (how it looks then is not checked yet); the fifth is the unused model below.
 - Retained Mode takes the bottom row of a texture that a model file names as its top (v = 0), so those pictures are stored upside down: lettering in them reads right only once flipped. The textures the game loads itself, the road's, the effects' and the 2D pictures, are stored upright (seen in the files, on the title screen and on the courses, 2026-12-17).
 - One model is never named by the program and seems unused.
+- Four faces of `build5.x` have normals that point along them or into the building. The original doesn't show it, as it draws the course's models unlit.
 - A loader needs the mesh, normals, texture coordinates, material list, materials, texture names and material references; it can skip the template declarations, the header and the face wraps.
 
 ## Pictures

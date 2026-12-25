@@ -12,18 +12,36 @@ cbuffer Object : register(b0, space1) {
   float4 tint;
   // Where the texture goes: scale, then offset.
   float4 texturePlace;
-  // x: 1 if light falls on the mesh, 0 if it keeps its own colors.
+  // x: 1 if light falls on the mesh, the scene's on a lit one and the sky's on
+  // an unlit one, 0 if it keeps its own colors.
   float4 lit;
+};
+
+struct Light {
+  // From these sides, without a direction.
+  float4 above;
+  float4 around;
+  float4 below;
+  // What shines one way, and that way.
+  float4 color;
+  float4 direction;
 };
 
 cbuffer View : register(b1, space1) {
   row_major float4x4 toClip;
   float4 viewer;
-  // The way the light shines.
-  float4 lightDirection;
-  float4 lightColor;
-  float4 ambient;
+  // For lit meshes, and for unlit ones under the sky.
+  Light light;
+  Light skyLight;
 };
+
+// What a surface gets of a light, square to the normal. Exactly the same from
+// all sides if the light is.
+float3 Falling(Light on, float3 normal, float towardsLight) {
+  float3 far = normal.y > 0.0 ? on.above.rgb : on.below.rgb;
+  return on.around.rgb + (far - on.around.rgb) * abs(normal.y) +
+         on.color.rgb * towardsLight;
+}
 
 struct Input {
   float3 position : TEXCOORD0;
@@ -59,18 +77,31 @@ Output main(Input input) {
 #endif
   float4 world = mul(float4(input.position, 1.0), toWorld);
   float3 color = input.color * tint.rgb;
-#ifndef PLAIN
+#ifdef PLAIN
+  if (lit.x > 0.5) {
+    // Buildings are stretched, each to its own height: what leans on them
+    // gets steeper as they get higher, and the other way round.
+    float3 square = float3(dot(toWorld[0].xyz, toWorld[0].xyz),
+                           dot(toWorld[1].xyz, toWorld[1].xyz),
+                           dot(toWorld[2].xyz, toWorld[2].xyz));
+    float3 normal =
+        normalize(mul(input.normal / square, (float3x3)toWorld));
+    float towardsLight = max(0.0, dot(normal, -skyLight.direction.xyz));
+    // Can be more than 1: a texture is darker than that.
+    color *= Falling(skyLight, normal, towardsLight);
+  }
+#else
   float3 highlight = float3(0.0, 0.0, 0.0);
   if (lit.x > 0.5) {
     float3 normal = normalize(mul(input.normal, (float3x3)toWorld));
-    float towardsLight = max(0.0, dot(normal, -lightDirection.xyz));
-    color = saturate(color * (ambient.rgb + lightColor.rgb * towardsLight) +
+    float towardsLight = max(0.0, dot(normal, -light.direction.xyz));
+    color = saturate(color * Falling(light, normal, towardsLight) +
                      emissive.rgb);
     if (towardsLight > 0.0) {
       float3 halfway =
-          normalize(normalize(viewer.xyz - world.xyz) - lightDirection.xyz);
+          normalize(normalize(viewer.xyz - world.xyz) - light.direction.xyz);
       float shine = pow(max(0.0, dot(normal, halfway)), specular.w);
-      highlight = saturate(specular.rgb * lightColor.rgb * shine);
+      highlight = saturate(specular.rgb * light.color.rgb * shine);
     }
   }
 #endif

@@ -69,6 +69,7 @@ namespace ace::render {
       std::optional<Mesh> textured;
       std::optional<Mesh> plain;
       bool hasLamps = false;
+      bool isTunnel = false;
     };
     struct StandingGate {
       const DrawnModel* model = nullptr;
@@ -85,7 +86,11 @@ namespace ace::render {
     Mesh beam;
     Mesh spot;
     const Texture* beamTexture = nullptr;
+    // The original's, and the one that falls on what is lit.
+    Light original;
     Light light;
+    // None with the original's look, or without a sky.
+    std::optional<Light> skyLight;
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;
     const Texture* skyTexture = nullptr;
