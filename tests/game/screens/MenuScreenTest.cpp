@@ -734,6 +734,7 @@ TEST_CASE("the sky, the scenery and the searchlights each go by themselves") {
 
 TEST_CASE("the smooth edges and the shadows go through their kinds") {
   using ace::game::Shadows;
+  using ace::game::SpeedEffects;
   OpenMenu open;
   open.OpenSettings(SettingsPage::GRAPHICS);
   open.GoTo(Row::SMOOTHING);
@@ -758,6 +759,15 @@ TEST_CASE("the smooth edges and the shadows go through their kinds") {
     open.Press(Control::LEFT);
     CHECK(open.Settings().graphics.shadows == left);
   }
+  open.GoTo(Row::SPEED_EFFECTS);
+  REQUIRE(open.Settings().graphics.speedEffects == SpeedEffects::SOFT);
+  for (const SpeedEffects right :
+       {SpeedEffects::STRONG, SpeedEffects::OFF, SpeedEffects::SOFT}) {
+    open.Press(Control::RIGHT);
+    CHECK(open.Settings().graphics.speedEffects == right);
+  }
+  open.Press(Control::LEFT);
+  CHECK(open.Settings().graphics.speedEffects == SpeedEffects::OFF);
 }
 
 TEST_CASE("the quality goes through the presets") {

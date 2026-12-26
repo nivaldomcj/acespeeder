@@ -1,6 +1,7 @@
 #include "PlayerFiles.hpp"
 #include "assets/files/DataError.hpp"
 #include "assets/player/SettingsFile.hpp"
+#include "game/player/Quality.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -24,6 +25,7 @@ using ace::game::RaceMode;
 using ace::game::RaceSetup;
 using ace::game::SaveData;
 using ace::game::Shadows;
+using ace::game::SpeedEffects;
 
 namespace {
 
@@ -41,6 +43,7 @@ namespace {
                         .skyLight = false,
                         .reflections = false,
                         .shadows = Shadows::SOFT,
+                        .speedEffects = SpeedEffects::STRONG,
                     },
                 .music = false,
                 .soundEffects = false,
@@ -77,6 +80,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "skylight = off\n"
                                          "reflections = off\n"
                                          "shadows = soft\n"
+                                         "speed = strong\n"
                                          "wide = off\n"
                                          "size = 800x600\n"
                                          "window =\n"
@@ -96,11 +100,12 @@ TEST_CASE("the settings are written in sections, a line each") {
   const std::string first = WriteSettings({});
   CHECK(first.starts_with('#'));
   CHECK(first.find("music = on\neffects = on\n") != std::string::npos);
-  CHECK(first.find("graphics = 0\nsmooth = 2x\nglow = on\n"
-                   "textures = enlarged\nskylight = on\nreflections = on\n"
-                   "shadows = machines\nwide = on\nsize = 640x480\nwindow =\n"
-                   "picked =\nfullscreen = off\nmaximized = off\nmap = on\n") !=
-        std::string::npos);
+  CHECK(
+      first.find("graphics = 0\nsmooth = 2x\nglow = on\n"
+                 "textures = enlarged\nskylight = on\nreflections = on\n"
+                 "shadows = machines\nspeed = soft\nwide = on\nsize = 640x480\n"
+                 "window =\npicked =\nfullscreen = off\nmaximized = off\n"
+                 "map = on\n") != std::string::npos);
   // Only who has some while a preset is on has a section for them.
   CHECK(first.find("[custom]") == std::string::npos);
   CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
@@ -167,6 +172,7 @@ TEST_CASE("who had the original's look in an older file keeps all of it") {
   CHECK_FALSE(old.skyLight);
   CHECK_FALSE(old.reflections);
   CHECK(old.shadows == Shadows::LEGACY);
+  CHECK(old.speedEffects == SpeedEffects::OFF);
   CHECK(old.smoothing == 2);
   CHECK(read("look = new\n") == Graphics{});
   // A line of its own counts, wherever it stands.
@@ -179,6 +185,55 @@ TEST_CASE("who had the original's look in an older file keeps all of it") {
     CHECK(graphics.skyLight);
     CHECK_FALSE(graphics.reflections);
   }
+}
+
+TEST_CASE("each step of the speed effects has its name in the file") {
+  const auto [step, name] = GENERATE(table<SpeedEffects, std::string_view>({
+      {SpeedEffects::OFF, "off"},
+      {SpeedEffects::SOFT, "soft"},
+      {SpeedEffects::STRONG, "strong"},
+  }));
+  Settings settings;
+  settings.options.graphics.speedEffects = step;
+  const std::string text = WriteSettings(settings);
+  CHECK(text.find(std::format("speed = {}\n", name)) != std::string::npos);
+  CHECK(ReadSettings(text) == settings);
+}
+
+TEST_CASE("a preset from before the speed effects stays that preset") {
+  using ace::game::PresetOf;
+  using ace::game::Quality;
+  const auto withoutSpeed = [](std::string text) {
+    for (std::size_t line = text.find("speed = "); line != std::string::npos;
+         line = text.find("speed = ")) {
+      text.erase(line, text.find('\n', line) + 1 - line);
+    }
+    return text;
+  };
+  for (const Quality preset : {
+           Quality::ORIGINAL,
+           Quality::LOW,
+           Quality::MEDIUM,
+           Quality::HIGH,
+           Quality::ULTRA,
+       }) {
+    CAPTURE(static_cast<int>(preset));
+    Settings settings;
+    settings.options.graphics = PresetOf(preset);
+    // The player's own had the original's look, with smooth edges.
+    settings.options.ownGraphics = PresetOf(Quality::ORIGINAL);
+    settings.options.ownGraphics->smoothing = 2;
+    CHECK(ReadSettings(withoutSpeed(WriteSettings(settings))) == settings);
+  }
+  // Any other graphics of the player's own get them, as a new player does,
+  // also with some of the original's look.
+  Settings own;
+  own.options.graphics.glow = false;
+  CHECK(ReadSettings(withoutSpeed(WriteSettings(own))) == own);
+  own.options.graphics.enlargedTextures = false;
+  own.options.graphics.skyLight = false;
+  own.options.graphics.reflections = false;
+  CHECK(ReadSettings(withoutSpeed(WriteSettings(own))) == own);
 }
 
 TEST_CASE("the size chosen is the size at the next start") {

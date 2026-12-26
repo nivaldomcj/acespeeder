@@ -506,6 +506,27 @@ TEST_CASE("a machine has its flame behind it") {
   CHECK(items.at(1).look.blend == Blend::ADD);
 }
 
+TEST_CASE("a flame that reaches farther keeps its place and its texture") {
+  const TestGpu gpu;
+  const MadeData data({"machine3.x", "backfire.x"});
+  ModelCache models(gpu.Get(), data.Path());
+  const auto flameWith = [&](float reach) {
+    std::vector<SceneItem> items;
+    AddMachine(items, models, 3, {}, 1.0f, 0.0f, std::nullopt, 1.0f, reach);
+    REQUIRE(items.size() == 2);
+    return items.at(1);
+  };
+  const SceneItem usual = flameWith(1.0f);
+  const SceneItem longer = flameWith(1.5f);
+  CHECK(longer.placement.scale.z == 1.5f * usual.placement.scale.z);
+  CHECK(longer.placement.scale.x == usual.placement.scale.x);
+  CHECK(longer.placement.position == usual.placement.position);
+  // As much light as a longer one can add without turning white.
+  CHECK(usual.look.tint == ace::render::WHITE);
+  CHECK(longer.look.tint.red > 0.8f);
+  CHECK(longer.look.tint.red < 0.83f);
+}
+
 namespace {
 
   // What a course adds for the shadow of machine 3, which is so high above

@@ -13,6 +13,7 @@ using ace::game::PRESETS;
 using ace::game::Quality;
 using ace::game::QualityOf;
 using ace::game::Shadows;
+using ace::game::SpeedEffects;
 
 TEST_CASE("the game starts with a preset") {
   CHECK(QualityOf(Graphics{}) == Quality::HIGH);
@@ -33,6 +34,7 @@ TEST_CASE("the first preset is the look of 2005, and each other one ours") {
                                            .skyLight = false,
                                            .reflections = false,
                                            .shadows = Shadows::LEGACY,
+                                           .speedEffects = SpeedEffects::OFF,
                                        });
   int smoothing = 0;
   Shadows shadows = Shadows::SOFT;
@@ -44,6 +46,8 @@ TEST_CASE("the first preset is the look of 2005, and each other one ours") {
     CHECK(graphics.skyLight);
     CHECK(graphics.reflections);
     CHECK(graphics.glow == (preset != Quality::LOW));
+    CHECK(graphics.speedEffects ==
+          (preset == Quality::LOW ? SpeedEffects::OFF : SpeedEffects::SOFT));
     // Each asks for as much as the one before, or more.
     CHECK(graphics.smoothing >= smoothing);
     CHECK(graphics.shadows >= shadows);
@@ -66,6 +70,7 @@ TEST_CASE("any graphics option changed by hand makes them the player's own") {
       [](Graphics& graphics) { graphics.skyLight = !graphics.skyLight; },
       [](Graphics& graphics) { graphics.reflections = !graphics.reflections; },
       [](Graphics& graphics) { graphics.shadows = Shadows::OFF; },
+      [](Graphics& graphics) { graphics.speedEffects = SpeedEffects::STRONG; },
   };
   for (const auto& change : changes) {
     Graphics graphics = PresetOf(preset);

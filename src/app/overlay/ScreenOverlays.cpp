@@ -209,6 +209,18 @@ namespace ace::app {
       }
     }
 
+    std::string SpeedEffectsText(game::SpeedEffects effects,
+                                 const GameText& texts) {
+      switch (effects) {
+        case game::SpeedEffects::OFF:
+          return texts.Get(Text::OPTION_OFF);
+        case game::SpeedEffects::SOFT:
+          return "SOFT";
+        case game::SpeedEffects::STRONG:
+          return "STRONG";
+      }
+    }
+
     // What a row of the settings is called: in the original's word where that
     // still says what it is.
     std::string LabelOf(MenuScreen::SettingRow row, const GameText& texts) {
@@ -232,6 +244,8 @@ namespace ace::app {
           return "Reflections";
         case SettingRow::SHADOWS:
           return "Shadows";
+        case SettingRow::SPEED_EFFECTS:
+          return "Speed Effects";
         case SettingRow::SMOOTHING:
           return "Smooth Edges";
         case SettingRow::GLOW:
@@ -296,6 +310,8 @@ namespace ace::app {
           return OnOrOff(graphics.reflections, texts);
         case SettingRow::SHADOWS:
           return ShadowsText(graphics.shadows, texts);
+        case SettingRow::SPEED_EFFECTS:
+          return SpeedEffectsText(graphics.speedEffects, texts);
         case SettingRow::SMOOTHING:
           return graphics.smoothing == 0
                      ? texts.Get(Text::OPTION_OFF)

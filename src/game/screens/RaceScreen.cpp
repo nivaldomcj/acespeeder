@@ -556,6 +556,7 @@ namespace ace::game {
         ThrowSparks(events);
       }
       looks.at(car).Advance(course, cars.at(car), clockTicks);
+      rushes.at(car).Follow(Length(cars.at(car).State().velocity));
     }
   }
 
@@ -619,8 +620,11 @@ namespace ace::game {
     }
     looks.front().Fall(player);
     KeepZoneAges();
+    // Nothing goes past the player any more, and the others stand still.
+    rushes.front().Follow(0.0f);
     for (std::size_t car = 1; car < looks.size(); ++car) {
       looks.at(car).Stay();
+      rushes.at(car).Stay();
     }
   }
 
@@ -649,6 +653,9 @@ namespace ace::game {
 
   void RaceScreen::StandStill() {
     KeepZoneAges();
+    for (Rush& rush : rushes) {
+      rush.Stay();
+    }
     for (CarLook& look : looks) {
       look.Stay();
     }
@@ -688,6 +695,10 @@ namespace ace::game {
 
   int RaceScreen::PickedView() const {
     return camera.PickedView();
+  }
+
+  bool RaceScreen::IsPlayersCamera() const {
+    return camera.IsPlayers();
   }
 
   bool RaceScreen::IsFlyingBy() const {
@@ -830,6 +841,10 @@ namespace ace::game {
 
   const TickSounds& RaceScreen::Sounds() const {
     return sounds;
+  }
+
+  float RaceScreen::RushOf(int car, float part) const {
+    return rushes.at(static_cast<std::size_t>(car)).At(part);
   }
 
   const Sparks& RaceScreen::SparksOff() const {

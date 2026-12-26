@@ -47,6 +47,10 @@ namespace ace::game {
     void Cut();
 
     [[nodiscard]] const Motion& Place() const;
+    // Whether it follows the player's machine as in a race: in the fly-by, the
+    // race itself, and while it stays behind and looks after a falling car.
+    // None of these cuts to the next.
+    [[nodiscard]] bool IsPlayers() const;
     // The player's, as PlayersCamera's.
     [[nodiscard]] int PickedView() const;
     void AddTo(Fingerprint& fingerprint) const;

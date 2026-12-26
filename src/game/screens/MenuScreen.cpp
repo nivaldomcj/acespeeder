@@ -576,6 +576,11 @@ namespace ace::game {
         graphics.shadows = static_cast<Shadows>(
             Around(static_cast<int>(graphics.shadows), step, SHADOW_KINDS));
         break;
+      case SettingRow::SPEED_EFFECTS:
+        graphics.speedEffects = static_cast<SpeedEffects>(
+            Around(static_cast<int>(graphics.speedEffects), step,
+                   game::SPEED_EFFECTS));
+        break;
       case SettingRow::SMOOTHING:
         graphics.smoothing =
             Around(graphics.smoothing, step, Graphics::SMOOTHINGS);
@@ -807,11 +812,12 @@ namespace ace::game {
         };
       case SettingsPage::GRAPHICS:
         return {
-            SettingRow::QUALITY,   SettingRow::TEXTURES,
-            SettingRow::SKY_LIGHT, SettingRow::REFLECTIONS,
-            SettingRow::SHADOWS,   SettingRow::SMOOTHING,
-            SettingRow::GLOW,      SettingRow::SKY,
-            SettingRow::SCENERY,   SettingRow::SEARCHLIGHTS,
+            SettingRow::QUALITY,      SettingRow::TEXTURES,
+            SettingRow::SKY_LIGHT,    SettingRow::REFLECTIONS,
+            SettingRow::SHADOWS,      SettingRow::SPEED_EFFECTS,
+            SettingRow::SMOOTHING,    SettingRow::GLOW,
+            SettingRow::SKY,          SettingRow::SCENERY,
+            SettingRow::SEARCHLIGHTS,
         };
       case SettingsPage::SCREEN: {
         std::vector<SettingRow> rows;

@@ -84,6 +84,10 @@ namespace ace::game {
     return players.PickedView();
   }
 
+  bool RaceCamera::IsPlayers() const {
+    return kind == Kind::DRIVEN || kind == Kind::LOOKING_AFTER;
+  }
+
   const Motion& RaceCamera::Place() const {
     return place;
   }

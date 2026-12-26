@@ -25,9 +25,15 @@ namespace ace::game {
             .skyLight = false,
             .reflections = false,
             .shadows = Shadows::LEGACY,
+            .speedEffects = SpeedEffects::OFF,
         };
       case Quality::LOW:
-        return {.smoothing = 0, .glow = false, .shadows = Shadows::SOFT};
+        return {
+            .smoothing = 0,
+            .glow = false,
+            .shadows = Shadows::SOFT,
+            .speedEffects = SpeedEffects::OFF,
+        };
       case Quality::MEDIUM:
         return {.shadows = Shadows::SOFT};
       case Quality::ULTRA:

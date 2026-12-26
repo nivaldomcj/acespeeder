@@ -101,6 +101,9 @@ namespace ace::render {
     // How much the scene's thrown shadows darken it where it looks towards
     // their light, from 0 to 1, if it covers what is behind it.
     float shadowed = 0.0f;
+    // Whether it stands still while the viewer moves, so that a scene's rush
+    // smears it (Scene::rush), if it covers what is behind it.
+    bool rushesPast = false;
     // How bright a glow there is around it, 0 for none, in a scene that has
     // any.
     float glow = 0.0f;
@@ -269,6 +272,9 @@ namespace ace::render {
     // What there is all around, for what mirrors it (Look::mirror): a round
     // picture as MirroredSky makes it, or none.
     const Texture* surroundings = nullptr;
+    // How far the viewer goes while the picture is taken, in the world. What
+    // rushes past is smeared by it, the nearer the more. None: all is sharp.
+    std::optional<math::Vector3> rush;
     // Whether there is a glow around what shines (Look::glow).
     bool hasGlow = false;
     Color background;

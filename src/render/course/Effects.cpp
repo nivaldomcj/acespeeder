@@ -121,7 +121,8 @@ namespace ace::render {
 
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
                   const Placement& placement, float push, float ticks,
-                  const std::optional<Fog>& fog, float skyOver) {
+                  const std::optional<Fog>& fog, float skyOver,
+                  float flameReach) {
     constexpr float FULL_FLAME = 3.5f;
     const std::size_t machine = items.size();
     models.Get(std::format("machine{}.x", number))
@@ -132,8 +133,20 @@ namespace ace::render {
       constexpr float SHADOWED = 0.7f;
       items.at(i).look.shadowed = SHADOWED * skyOver;
     }
+    const std::size_t flame = items.size();
     AddEffect(items, models, Effect::BACKFIRE, placement, FULL_FLAME * push,
               ticks, fog);
+    // It keeps its texture: the longer it is, the more of it lies one behind
+    // the other.
+    const float thinner = 1.0f / std::sqrt(flameReach);
+    for (std::size_t i = flame; i < items.size(); ++i) {
+      items.at(i).placement.scale.z *= flameReach;
+      items.at(i).look.tint = {
+          .red = thinner,
+          .green = thinner,
+          .blue = thinner,
+      };
+    }
   }
 
 }  // namespace ace::render

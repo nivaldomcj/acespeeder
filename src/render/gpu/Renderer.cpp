@@ -183,6 +183,21 @@ namespace ace::render {
       return {.width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
     }
 
+    // What the shader writes into the picture's fourth number for the smear: 1
+    // how near it is, 0 that it stays sharp, -1 that it does where it shines.
+    float RushOf(const Look& look) {
+      if (look.rushesPast) {
+        return 1.0f;
+      }
+      return look.blend == Blend::ADD ? -1.0f : 0.0f;
+    }
+
+    // The doors before and after a race have edges to be smoothed: nothing is
+    // smeared behind them.
+    bool IsSmeared(const Scene& scene) {
+      return scene.rush && scene.front.empty();
+    }
+
   }  // namespace
 
   Mesh::Mesh(const Gpu& gpu, std::span<const Vertex> corners)
@@ -604,8 +619,10 @@ namespace ace::render {
     } else if (shadows) {
       shadows->Rest();
     }
+    const bool isRushing = IsSmeared(scene) && FitRush(width, height);
+    SDL_GPUTexture* const first = isRushing ? unsmeared.texture.get() : target;
     const SDL_GPUColorTargetInfo colorTarget{
-        .texture = isSampled ? sampled.texture.get() : target,
+        .texture = isSampled ? sampled.texture.get() : first,
         .clear_color =
             {
                 .r = around.red,
@@ -616,7 +633,7 @@ namespace ace::render {
         .load_op = SDL_GPU_LOADOP_CLEAR,
         // Averages the samples into the target.
         .store_op = isSampled ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE,
-        .resolve_texture = isSampled ? target : nullptr,
+        .resolve_texture = isSampled ? first : nullptr,
     };
     const SDL_GPUDepthStencilTargetInfo depthTarget{
         .texture = depth.texture.get(),
@@ -626,7 +643,7 @@ namespace ace::render {
         .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
         .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
     };
-    SDL_GPURenderPass* const pass =
+    SDL_GPURenderPass* pass =
         SDL_BeginGPURenderPass(commands, &colorTarget, 1, &depthTarget);
     PassState state(pass);
     const SDL_GPUViewport viewport{
@@ -658,14 +675,30 @@ namespace ace::render {
     SDL_PushGPUVertexUniformData(commands, VIEW_SLOT, &view, sizeof view);
     for (const SceneItem& item : scene.items) {
       if (IsInSight(BallAround(item), scene.camera, aspect)) {
-        DrawItem(item, scene, commands, state);
+        DrawItem(item, scene, commands, state, isRushing);
       }
     }
     if (hasGlow) {
       glow->AddTo(state, commands, pipelines.flatAdding.get());
     }
+    if (isRushing) {
+      // What follows stays sharp: it goes over the smeared picture. Nothing
+      // of that has edges to smooth, which would cost as much again.
+      SDL_EndGPURenderPass(pass);
+      const SDL_GPUColorTargetInfo smearedTarget{
+          .texture = target,
+          .clear_color = colorTarget.clear_color,
+          .load_op = isWhole ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR,
+          .store_op = SDL_GPU_STOREOP_STORE,
+      };
+      pass = SDL_BeginGPURenderPass(commands, &smearedTarget, 1, nullptr);
+      state = PassState(pass);
+      SDL_SetGPUViewport(pass, &viewport);
+      SDL_SetGPUScissor(pass, &inside);
+      Smear(scene, area, commands, state);
+    }
     for (const FlatItem& item : scene.flats) {
-      DrawFlat(item, across, SCREEN_HEIGHT, commands, state);
+      DrawFlat(item, across, SCREEN_HEIGHT, commands, state, isRushing);
     }
     if (scene.frontLight && !scene.front.empty()) {
       const ViewUniforms front =
@@ -675,23 +708,30 @@ namespace ace::render {
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, commands, state);
     }
-    if (!scene.top.empty()) {
-      const SDL_GPUViewport everything{
-          .w = static_cast<float>(width),
-          .h = static_cast<float>(height),
-          .max_depth = 1.0f,
-      };
-      const SDL_Rect whole{
-          .w = static_cast<int>(width),
-          .h = static_cast<int>(height),
-      };
-      SDL_SetGPUViewport(pass, &everything);
-      SDL_SetGPUScissor(pass, &whole);
-      for (const FlatItem& item : scene.top) {
-        DrawFlat(item, everything.w, everything.h, commands, state);
-      }
-    }
+    DrawTop(scene, width, height, commands, state, isRushing);
     SDL_EndGPURenderPass(pass);
+  }
+
+  void Renderer::DrawTop(const Scene& scene, std::uint32_t width,
+                         std::uint32_t height, SDL_GPUCommandBuffer* commands,
+                         PassState& state, bool isOver) {
+    if (scene.top.empty()) {
+      return;
+    }
+    const SDL_GPUViewport everything{
+        .w = static_cast<float>(width),
+        .h = static_cast<float>(height),
+        .max_depth = 1.0f,
+    };
+    const SDL_Rect whole{
+        .w = static_cast<int>(width),
+        .h = static_cast<int>(height),
+    };
+    SDL_SetGPUViewport(state.Pass(), &everything);
+    SDL_SetGPUScissor(state.Pass(), &whole);
+    for (const FlatItem& item : scene.top) {
+      DrawFlat(item, everything.w, everything.h, commands, state, isOver);
+    }
   }
 
   SDL_GPUGraphicsPipeline* Renderer::PipelineFor(const Look& look,
@@ -718,15 +758,144 @@ namespace ace::render {
     return isAdded ? pipelines.adding.get() : pipelines.covering.get();
   }
 
+  bool Renderer::FitRush(std::uint32_t width, std::uint32_t height) {
+    if (!ReadyRush()) {
+      return false;
+    }
+    try {
+      Fit(device, unsmeared,
+          {
+              .format = colorFormat,
+              .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
+                       SDL_GPU_TEXTUREUSAGE_SAMPLER,
+              .width = width,
+              .height = height,
+          });
+    } catch (const RenderError& error) {
+      SDL_Log("%s: nothing is smeared", error.what());
+      isWithoutRush = true;
+    }
+    return !isWithoutRush;
+  }
+
+  bool Renderer::ReadyRush() {
+    if (isWithoutRush) {
+      return false;
+    }
+    // A race without it is better than none.
+    try {
+      if (!smearing) {
+        const GpuShader vertex = MakeShader(device,
+                                            {
+                                                .metal = FLAT_VERT_MSL,
+                                                .vulkan = FLAT_VERT_SPIRV,
+                                                .direct3d = FLAT_VERT_DXIL,
+                                            },
+                                            SDL_GPU_SHADERSTAGE_VERTEX, 0);
+        const GpuShader fragment = MakeShader(device,
+                                              {
+                                                  .metal = RUSH_FRAG_MSL,
+                                                  .vulkan = RUSH_FRAG_SPIRV,
+                                                  .direct3d = RUSH_FRAG_DXIL,
+                                              },
+                                              SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+        smearing = MakeFlatPipeline(
+            device, vertex, fragment,
+            {.format = colorFormat, .hasDepth = false, .replaces = true});
+        const GpuShader flat = MakeShader(device,
+                                          {
+                                              .metal = FLAT_FRAG_MSL,
+                                              .vulkan = FLAT_FRAG_SPIRV,
+                                              .direct3d = FLAT_FRAG_DXIL,
+                                          },
+                                          SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+        flatCoveringOver = MakeFlatPipeline(
+            device, vertex, flat, {.format = colorFormat, .hasDepth = false});
+        flatAddingOver = MakeFlatPipeline(
+            device, vertex, flat,
+            {.format = colorFormat, .blend = Blend::ADD, .hasDepth = false});
+        const SDL_GPUSamplerCreateInfo info{
+            .min_filter = SDL_GPU_FILTER_LINEAR,
+            .mag_filter = SDL_GPU_FILTER_LINEAR,
+            .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+            .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+            .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+            .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+        };
+        edgeSampler =
+            Checked(GpuSampler(SDL_CreateGPUSampler(device, &info), {device}),
+                    "SDL_CreateGPUSampler");
+      }
+    } catch (const RenderError& error) {
+      SDL_Log("%s: nothing is smeared", error.what());
+      isWithoutRush = true;
+    }
+    return !isWithoutRush;
+  }
+
+  void Renderer::Smear(const Scene& scene, const Area& area,
+                       SDL_GPUCommandBuffer* commands, PassState& state) {
+    // The one of Scene.frag.hlsl, and the longest smear in picture heights.
+    constexpr float NEAR = 40.0f;
+    constexpr float LONGEST = 0.12f;
+    struct SmearUniforms {
+      Float4 way;
+      Float4 view;
+      Float4 part;
+    };
+    const Camera& camera = scene.camera;
+    const math::Vector3 way =
+        ToLocal(scene.rush.value_or(math::Vector3{}), camera.orientation);
+    const auto across = static_cast<float>(unsmeared.width);
+    const auto down = static_cast<float>(unsmeared.height);
+    const auto width = static_cast<float>(area.width);
+    const auto height = static_cast<float>(area.height);
+    const Float4 part{
+        static_cast<float>(area.left) / across,
+        static_cast<float>(area.top) / down,
+        static_cast<float>(area.left + area.width) / across,
+        static_cast<float>(area.top + area.height) / down,
+    };
+    const SmearUniforms look{
+        .way = {way.x / NEAR, way.y / NEAR, way.z / NEAR, LONGEST},
+        .view =
+            {
+                camera.halfHeight * width / height,
+                camera.halfHeight,
+                width,
+                height,
+            },
+        .part = part,
+    };
+    const FlatPlaceUniforms place{
+        .to = {-1.0f, 1.0f, 1.0f, -1.0f},
+        .from = part,
+        .lean = {},
+    };
+    state.Use(smearing.get());
+    state.Read(unsmeared.texture.get(), edgeSampler.get());
+    SDL_PushGPUVertexUniformData(commands, 0, &place, sizeof place);
+    SDL_PushGPUFragmentUniformData(commands, 0, &look, sizeof look);
+    SDL_DrawGPUPrimitives(state.Pass(), 6, 1, 0, 0);
+  }
+
   void Renderer::DrawItem(const SceneItem& item, const Scene& scene,
-                          SDL_GPUCommandBuffer* commands, PassState& state) {
+                          SDL_GPUCommandBuffer* commands, PassState& state,
+                          bool isRushing) {
     const Look& look = item.look;
     const ObjectUniforms object = ObjectUniformsOf(item);
     // Fog hides a light or a shade by taking it away, not by shining itself.
     const Color fogColor =
         look.blend == Blend::COVER ? look.fog.value_or(Fog{}).color : Color{};
+    const float rushes = isRushing ? RushOf(look) : 0.0f;
     LookUniforms lookUniforms{
-        .fogColor = With(fogColor),
+        .fogColor =
+            {
+                fogColor.red,
+                fogColor.green,
+                fogColor.blue,
+                rushes,
+            },
         .fogAndShading = FogUniformsOf(look),
     };
     if (const PointLight* const light = LightOn(item, scene)) {
@@ -782,7 +951,8 @@ namespace ace::render {
   }
 
   void Renderer::DrawFlat(const FlatItem& item, float width, float height,
-                          SDL_GPUCommandBuffer* commands, PassState& state) {
+                          SDL_GPUCommandBuffer* commands, PassState& state,
+                          bool isOver) {
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
     const Rectangle from =
         item.texture == nullptr
@@ -818,10 +988,11 @@ namespace ace::render {
     };
     SDL_PushGPUVertexUniformData(commands, 0, &place, sizeof place);
     SDL_PushGPUFragmentUniformData(commands, 0, &look, sizeof look);
-    const GpuPipeline& pipeline = item.blend == Blend::ADD
-                                      ? pipelines.flatAdding
-                                      : pipelines.flatCovering;
-    state.Use(pipeline.get());
+    const bool isAdded = item.blend == Blend::ADD;
+    const GpuPipeline& covering =
+        isOver ? flatCoveringOver : pipelines.flatCovering;
+    const GpuPipeline& adding = isOver ? flatAddingOver : pipelines.flatAdding;
+    state.Use(isAdded ? adding.get() : covering.get());
     state.Read(texture.texture.get(), plainSampler.get());
     SDL_DrawGPUPrimitives(state.Pass(), 6, 1, 0, 0);
   }

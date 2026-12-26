@@ -33,10 +33,11 @@ namespace ace::render {
   // machine pushes hard: 1 is its best. Its shadows are the course's
   // (DrawnCourse::AddShadow). The placement's scale is not used. The fog is
   // for all of it. skyOver: how much of the sky there is over it, from 0 to 1,
-  // for its paint to mirror where the scene has surroundings.
+  // for its paint to mirror where the scene has surroundings. flameReach: how
+  // many times as long as the original's its flame is.
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
                   const Placement& placement, float push, float ticks,
                   const std::optional<Fog>& fog = std::nullopt,
-                  float skyOver = 1.0f);
+                  float skyOver = 1.0f, float flameReach = 1.0f);
 
 }  // namespace ace::render

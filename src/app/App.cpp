@@ -532,12 +532,19 @@ namespace ace::app {
 
   void App::ReadyRenderer() {
     const game::Graphics& graphics = game.Saved().options.graphics;
-    if (!AreThrown(graphics.shadows)) {
+    const bool throwsShadows = AreThrown(graphics.shadows);
+    const bool showsSpeed = graphics.speedEffects != game::SpeedEffects::OFF;
+    if (!throwsShadows && !showsSpeed) {
       return;
     }
     try {
       renderer.Set(SmoothingOf(graphics));
-      renderer.ReadyShadows();
+      if (throwsShadows) {
+        renderer.ReadyShadows();
+      }
+      if (showsSpeed) {
+        renderer.ReadyRush();
+      }
     } catch (const render::RenderError& error) {
       // The next picture tries it again.
       SDL_Log("%s", error.what());

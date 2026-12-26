@@ -2,6 +2,7 @@
 
 #include "assets/files/Files.hpp"
 #include "assets/files/TextLines.hpp"
+#include "game/player/Quality.hpp"
 
 #include <algorithm>
 #include <array>
@@ -36,6 +37,13 @@ namespace ace::assets {
     // In Shadows' order.
     constexpr std::array<std::string_view, game::SHADOW_KINDS> SHADOWS{
         "off", "legacy", "soft", "machines", "everything",
+    };
+
+    // In SpeedEffects' order.
+    constexpr std::array<std::string_view, game::SPEED_EFFECTS> SPEEDS{
+        "off",
+        "soft",
+        "strong",
     };
 
     constexpr std::string_view HEADING =
@@ -161,7 +169,9 @@ namespace ace::assets {
              Line("skylight", OnOrOffText(graphics.skyLight)) +
              Line("reflections", OnOrOffText(graphics.reflections)) +
              Line("shadows",
-                  SHADOWS.at(static_cast<std::size_t>(graphics.shadows)));
+                  SHADOWS.at(static_cast<std::size_t>(graphics.shadows))) +
+             Line("speed",
+                  SPEEDS.at(static_cast<std::size_t>(graphics.speedEffects)));
     }
 
     // Each takes one line's value; a damaged one gives the first.
@@ -205,7 +215,23 @@ namespace ace::assets {
         const auto kind = PlaceIn(SHADOWS, value);
         graphics.shadows =
             kind ? static_cast<game::Shadows>(*kind) : first.shadows;
+      } else if (name == "speed") {
+        const auto kind = PlaceIn(SPEEDS, value);
+        graphics.speedEffects =
+            kind ? static_cast<game::SpeedEffects>(*kind) : first.speedEffects;
       }
+    }
+
+    // For graphics from before there were any speed effects: a preset stays the
+    // one it is, and who likes the original's look gets none of ours.
+    game::SpeedEffects SpeedEffectsFor(game::Graphics graphics) {
+      graphics.speedEffects = game::SpeedEffects::OFF;
+      const bool isOriginal = !graphics.enlargedTextures &&
+                              !graphics.skyLight && !graphics.reflections &&
+                              graphics.shadows == game::Shadows::LEGACY;
+      return isOriginal || QualityOf(graphics) != game::Quality::CUSTOM
+                 ? game::SpeedEffects::OFF
+                 : game::Graphics{}.speedEffects;
     }
 
     void TakeScreen(std::string_view name, std::string_view value,
@@ -279,8 +305,12 @@ namespace ace::assets {
         options.graphics.shadows = game::Shadows::LEGACY;
       }
     });
+    bool hasSpeed = false;
+    bool hasOwnSpeed = false;
     ForEachLine(text, [&](std::string_view section, std::string_view name,
                           std::string_view value) {
+      hasSpeed = hasSpeed || (section == "screen" && name == "speed");
+      hasOwnSpeed = hasOwnSpeed || (section == "custom" && name == "speed");
       if (section == "sound") {
         TakeSound(name, value, options);
       } else if (section == "screen") {
@@ -298,6 +328,12 @@ namespace ace::assets {
         TakeMenu(name, value, settings.lastRace);
       }
     });
+    if (!hasSpeed) {
+      options.graphics.speedEffects = SpeedEffectsFor(options.graphics);
+    }
+    if (options.ownGraphics && !hasOwnSpeed) {
+      options.ownGraphics->speedEffects = SpeedEffectsFor(*options.ownGraphics);
+    }
     if (sizes.size) {
       options.ownSize.reset();
     }

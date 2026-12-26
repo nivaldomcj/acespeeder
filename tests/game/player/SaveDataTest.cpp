@@ -217,6 +217,9 @@ TEST_CASE(
         Detail{.reflections = false});
   CHECK(DetailOf(ace::game::Graphics{.shadows = ace::game::Shadows::SOFT}) ==
         Detail{.shadows = ace::game::Shadows::SOFT});
+  using ace::game::SpeedEffects;
+  CHECK(DetailOf(ace::game::Graphics{.speedEffects = SpeedEffects::STRONG}) ==
+        Detail{.speedEffects = SpeedEffects::STRONG});
 }
 
 TEST_CASE("each way to draw the surroundings has the original's number") {

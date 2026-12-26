@@ -308,12 +308,16 @@ namespace ace::render {
     for (SceneItem& item : scene.items) {
       item.look.catchesLight = true;
     }
+    for (SceneItem& item : scene.items) {
+      item.look.rushesPast = true;
+    }
     // After all that stands before them: what is hidden of them, half of a
     // picture and more, costs nothing then.
     AddGroundAndSky(scene);
     Look padLook = PadLook(ticks);
     padLook.fog = haze;
     padLook.glow = PAD_GLOW;
+    padLook.rushesPast = true;
     for (const Mesh& pad : pads) {
       scene.items.push_back(
           {.mesh = &pad, .texture = padTexture, .look = padLook});
@@ -396,6 +400,7 @@ namespace ace::render {
       look.scaleV = LARGER;
       look.isUnderSky = skyLight.has_value();
       look.shadowed = Shadowed();
+      look.rushesPast = true;
     }
     if (!detail.sky) {
       return;

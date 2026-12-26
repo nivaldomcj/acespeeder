@@ -641,6 +641,68 @@ TEST_CASE(
   CHECK(ticks < 24);
 }
 
+TEST_CASE("a boost pad brings a rush, which waits in a pause") {
+  Course course = LongStraight();
+  course.zones = {{.segment = 1, .end = 0.5f, .right = 1.0f}};
+  Race race(course);
+  race.FlyBy();
+  const RaceScreen& screen = race.Screen();
+  for (int ticks = 0; screen.RushOf(0, 1.0f) == 0.0f; ++ticks) {
+    REQUIRE(ticks < 1000);
+    race.Tick({Control::BUTTON});
+  }
+  // None before the pad, however long it is driven.
+  CHECK(screen.ZoneOn(course, 0, 1.0f));
+  race.Hold({Control::BUTTON}, 5);
+  const float rush = screen.RushOf(0, 1.0f);
+  CHECK(rush > 0.3f);
+  race.Press(Control::BACK);
+  REQUIRE(screen.CurrentPhase() == Phase::PAUSE);
+  race.Hold({}, 20);
+  CHECK(screen.RushOf(0, 0.0f) == screen.RushOf(0, 1.0f));
+}
+
+TEST_CASE("a rush fades while the car falls, and the view with it") {
+  // A pad right before the road's end, over which the player's car falls.
+  Course course = ace::tests::StraightCourse();
+  ace::tests::SetKind(course.segments.at(1), RoadKind::GAP);
+  course.zones = {{.end = 1.0f, .right = 1.0f}};
+  Race race(course);
+  const RaceScreen& screen = race.Screen();
+  CHECK(screen.IsPlayersCamera());
+  race.FlyBy();
+  CHECK(screen.IsPlayersCamera());
+  race.Through(Phase::RACE, {Control::BUTTON});
+  REQUIRE(screen.CurrentPhase() == Phase::FAILURE);
+  REQUIRE(screen.FailureOf() == Failure::FELL_OFF);
+  float last = screen.RushOf(0, 1.0f);
+  CHECK(last > 0.5f);
+  bool isBehind = true;
+  for (int tick = 0; tick < 60; ++tick) {
+    race.Tick();
+    // It goes on from the last picture, and never back to an earlier one.
+    CHECK(screen.RushOf(0, 0.0f) == last);
+    CHECK(screen.RushOf(0, 1.0f) < last);
+    last = screen.RushOf(0, 1.0f);
+    for (int car = 1; car < ace::game::CARS; ++car) {
+      CHECK(screen.RushOf(car, 0.0f) == screen.RushOf(car, 1.0f));
+    }
+    // The camera looks after it first, and cuts to another place then.
+    CHECK((isBehind || !screen.IsPlayersCamera()));
+    isBehind = screen.IsPlayersCamera();
+  }
+  CHECK(last < 0.1f);
+}
+
+TEST_CASE("a replay's cameras are not the player's") {
+  const Course course = LongStraight();
+  Race race(course, {.mode = RaceMode::REPLAY}, 1,
+            ace::tests::DrivenOn(course, 1));
+  race.FlyBy();
+  race.Tick();
+  CHECK(!race.Screen().IsPlayersCamera());
+}
+
 TEST_CASE("what a zone does to a machine runs out in a failure too") {
   Course course = ace::tests::StraightCourse();
   course.baseTime = 2.0;

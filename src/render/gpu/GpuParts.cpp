@@ -211,9 +211,14 @@ namespace ace::render {
                     isShade ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR
                             : SDL_GPU_BLENDFACTOR_ONE,
                 .color_blend_op = SDL_GPU_BLENDOP_ADD,
-                .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
+                .src_alpha_blendfactor = isShade ? SDL_GPU_BLENDFACTOR_ZERO
+                                                 : SDL_GPU_BLENDFACTOR_ONE,
                 .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+                // How sharp it stays (Rush.frag.hlsl): added light can only
+                // make it more so.
+                .alpha_blend_op = kind.blend == Blend::ADD
+                                      ? SDL_GPU_BLENDOP_MAX
+                                      : SDL_GPU_BLENDOP_ADD,
                 .enable_blend = kind.blend != Blend::COVER,
             },
     };

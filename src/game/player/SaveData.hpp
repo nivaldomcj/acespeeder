@@ -52,6 +52,16 @@ namespace ace::game {
     return shadows >= Shadows::MACHINES;
   }
 
+  // How much of its speed a race shows: the view opens on a boost, the flames
+  // grow longer, and what rushes past is smeared.
+  enum class SpeedEffects : std::uint8_t {
+    // As in the original: none.
+    OFF,
+    SOFT,
+    STRONG,
+  };
+  constexpr int SPEED_EFFECTS = 3;
+
   // All that decides how the game looks, and what a preset sets (Quality.hpp).
   struct Graphics {
     // How many values the first two can take.
@@ -71,6 +81,7 @@ namespace ace::game {
     bool skyLight = true;
     bool reflections = true;
     Shadows shadows = Shadows::MACHINES;
+    SpeedEffects speedEffects = SpeedEffects::SOFT;
 
     void AddTo(Fingerprint& fingerprint) const;
 
@@ -123,6 +134,7 @@ namespace ace::game {
     bool skyLight = true;
     bool reflections = true;
     Shadows shadows = Shadows::MACHINES;
+    SpeedEffects speedEffects = SpeedEffects::SOFT;
 
     bool operator==(const Detail&) const = default;
   };

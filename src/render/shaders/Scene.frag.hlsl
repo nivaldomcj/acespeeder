@@ -24,6 +24,8 @@ SamplerComparisonState depthsSampler : register(s1, space2);
 #endif
 
 cbuffer Look : register(b0, space3) {
+  // The fourth number: 1 if it rushes past the viewer, -1 if it is light that
+  // is added to what does, or else 0.
   float4 fogColor;
   // x: where the fog starts, y: where it hides everything, z: 1 for fog that
   // counts how far ahead something is, 2 for how far away, w: 1 if each
@@ -254,5 +256,10 @@ float4 main(Input input) : SV_Target0 {
                             (fogAndShading.y - fogAndShading.x));
     color = lerp(color, fogColor.rgb, hidden);
   }
-  return float4(color, 1.0);
+  // How near it is, for the smear of what rushes past (Rush.frag.hlsl).
+  // Light that is added stays sharp, unless it is very weak.
+  float still = fogColor.a < 0.0
+                    ? saturate(2.5 * max(color.r, max(color.g, color.b)))
+                    : 1.0 - fogColor.a * saturate(40.0 / input.smoothColor.w);
+  return float4(color, still);
 }

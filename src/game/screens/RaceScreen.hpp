@@ -16,6 +16,7 @@
 #include "game/race/Particles.hpp"
 #include "game/race/RaceClock.hpp"
 #include "game/race/Replay.hpp"
+#include "game/race/Rush.hpp"
 #include "game/race/Sounds.hpp"
 #include "game/screens/Doors.hpp"
 
@@ -195,6 +196,8 @@ namespace ace::game {
     // The player's, from 1. Original: 0x407280.
     [[nodiscard]] int PlaceInRace(const Course& course) const;
     [[nodiscard]] const Motion& Camera() const;
+    // As RaceCamera's.
+    [[nodiscard]] bool IsPlayersCamera() const;
     // They open in the fly-by and close in the end, whichever it is.
     [[nodiscard]] const Doors& DoorsAhead() const;
     // The player's car part of the way (0 to 1) to the last tick.
@@ -213,6 +216,8 @@ namespace ace::game {
     [[nodiscard]] std::optional<ZoneShown> ZoneOn(const Course& course, int car,
                                                   float part) const;
     [[nodiscard]] std::optional<RingShown> RingAround(float part) const;
+    // How much faster than usual a car goes, from 0 to 1.
+    [[nodiscard]] float RushOf(int car, float part) const;
     // The player's machine's.
     [[nodiscard]] const Sparks& SparksOff() const;
     [[nodiscard]] const Smoke& SmokeOver() const;
@@ -320,6 +325,7 @@ namespace ace::game {
     int failureTicks = 0;
     Sparks sparks;
     Smoke smoke;
+    std::array<Rush, CARS> rushes;
     Random chance;
     CourseDressing dressing;
   };

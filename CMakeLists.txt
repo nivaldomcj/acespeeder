@@ -60,6 +60,7 @@ add_library(ace_game STATIC
   src/game/player/SaveData.cpp
   src/game/race/Particles.cpp
   src/game/race/RaceClock.cpp
+  src/game/race/Rush.cpp
   src/game/race/Sounds.cpp
   src/game/race/Vibration.cpp
   src/game/screens/AttractMode.cpp
@@ -432,6 +433,7 @@ if(ACE_TESTS)
     tests/game/player/SaveDataTest.cpp
     tests/game/race/ParticlesTest.cpp
     tests/game/race/ReplayTest.cpp
+    tests/game/race/RushTest.cpp
     tests/game/race/SoundsTest.cpp
     tests/game/race/VibrationTest.cpp
     tests/game/screens/AttractModeTest.cpp
@@ -527,6 +529,7 @@ if(ACE_TESTS)
       tests/render/gpu/RendererTest.cpp
       tests/render/gpu/SceneTest.cpp
       tests/render/gpu/ShadowMapTest.cpp
+    tests/render/gpu/SmearTest.cpp
       tests/render/gpu/ScreenCellsTest.cpp
       tests/render/models/DrawnModelTest.cpp
       tests/render/models/ModelLookTest.cpp

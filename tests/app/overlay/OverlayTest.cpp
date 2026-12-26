@@ -798,6 +798,7 @@ TEST_CASE("the graphics' page shows how each of them is set") {
                              {"Sky Light", "ON"},
                              {"Reflections", "ON"},
                              {"Shadows", "MACHINES"},
+                             {"Speed Effects", "SOFT"},
                              {"Smooth Edges", "2X"},
                              {"Glow", "ON"},
                              {"Sky", "ON"},
@@ -811,7 +812,7 @@ TEST_CASE("the graphics' page shows how each of them is set") {
     CHECK(quality() == preset);
   }
   // All of them changed by hand, from the second on.
-  for (int row = 1; row < 10; ++row) {
+  for (int row = 1; row < 11; ++row) {
     menu.Press(Control::DOWN);
     menu.Press(Control::RIGHT);
   }
@@ -821,6 +822,7 @@ TEST_CASE("the graphics' page shows how each of them is set") {
                              {"Sky Light", off},
                              {"Reflections", off},
                              {"Shadows", "EVERYTHING"},
+                             {"Speed Effects", "STRONG"},
                              {"Smooth Edges", "4X"},
                              {"Glow", off},
                              {"Sky", off},
@@ -829,7 +831,10 @@ TEST_CASE("the graphics' page shows how each of them is set") {
 }
 
 TEST_CASE("each kind of shadows has its name") {
-  Menu menu;
+  // The only row that can be SOFT or OFF.
+  SaveData save;
+  save.options.graphics.speedEffects = ace::game::SpeedEffects::STRONG;
+  Menu menu(save);
   menu.OpenSettings(GRAPHICS);
   for (int row = 0; row < 4; ++row) {
     menu.Press(Control::DOWN);
@@ -839,6 +844,19 @@ TEST_CASE("each kind of shadows has its name") {
     menu.Press(Control::RIGHT);
     CHECK(LineOf(menu.Now(),
                  kind == "OFF" ? Texts().Get(Text::OPTION_OFF) : kind));
+  }
+}
+
+TEST_CASE("each step of the speed effects has its name") {
+  Menu menu;
+  menu.OpenSettings(GRAPHICS);
+  for (int row = 0; row < 5; ++row) {
+    menu.Press(Control::DOWN);
+  }
+  for (const std::string step : {"STRONG", "OFF", "SOFT"}) {
+    menu.Press(Control::RIGHT);
+    CHECK(LineOf(menu.Now(),
+                 step == "OFF" ? Texts().Get(Text::OPTION_OFF) : step));
   }
 }
 

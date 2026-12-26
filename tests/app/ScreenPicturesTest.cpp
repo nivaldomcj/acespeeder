@@ -438,6 +438,109 @@ TEST_CASE("all that belongs to a machine is drawn as much lower as it is") {
   }
 }
 
+TEST_CASE("a race shows its speed as much as the player wants") {
+  using ace::game::SpeedEffects;
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  const auto effects =
+      GENERATE(SpeedEffects::OFF, SpeedEffects::SOFT, SpeedEffects::STRONG);
+  CAPTURE(static_cast<int>(effects));
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  ace::game::SaveData save;
+  save.options.graphics.speedEffects = effects;
+  Game game(1, {}, save);
+  GoToPractice(game);
+  ace::game::Course course = ace::tests::StraightCourse();
+  course.zones = {{.segment = 1, .end = 0.5f, .right = 1.0f}};
+  pictures.Prepare(course);
+  game.GiveCourse(course);
+  const auto race = [&]() -> const RaceScreen& {
+    return std::get<RaceScreen>(game.CurrentScreen());
+  };
+  // How far the viewer goes while a picture is taken, in ticks.
+  const auto taken = [&](const Scene& scene) {
+    const float tick = Length(race().Camera().At(1.0f).position -
+                              race().Camera().At(0.0f).position);
+    return Length(scene.rush.value_or(ace::math::Vector3{})) / tick;
+  };
+  // How long the player's flame is: the light that is added right behind it.
+  const auto flame = [&](const Scene& scene) {
+    float longest = 0.0f;
+    const auto car = race().PictureOfCar(1.0f).machine;
+    for (const auto& item : scene.items) {
+      if (item.look.blend == ace::render::Blend::ADD &&
+          item.placement.scale.x == 24.0f &&
+          Length(item.placement.position - car.position) < 40.0f) {
+        longest = std::max(longest, item.placement.scale.z);
+      }
+    }
+    return longest;
+  };
+  constexpr int LONGEST = 3000;
+  const auto runUntil = [&](const auto& isThere) {
+    for (int tick = 0; !isThere(); ++tick) {
+      REQUIRE(tick < LONGEST);
+      Run(game, 1, {Control::BUTTON});
+    }
+  };
+  // Behind the doors nothing is smeared yet.
+  CHECK(!pictures.Draw(game, 1.0f).rush);
+  runUntil([&] {
+    return race().CurrentPhase() == RaceScreen::Phase::RACE &&
+           race().RaceTicks() > 20;
+  });
+  REQUIRE(race().RushOf(0, 1.0f) == 0.0f);
+  const bool isOff = effects == SpeedEffects::OFF;
+  const bool isStrong = effects == SpeedEffects::STRONG;
+  const Scene usual = pictures.Draw(game, 1.0f);
+  CHECK(usual.camera.halfHeight == 0.75f);
+  CHECK(flame(usual) == 32.0f);
+  CHECK(usual.rush.has_value() == !isOff);
+  if (!isOff) {
+    CHECK(std::abs(taken(usual) - (isStrong ? 0.15f : 0.08f)) < 0.001f);
+  }
+  runUntil([&] { return race().RushOf(0, 1.0f) > 0.95f; });
+  const Scene rushing = pictures.Draw(game, 1.0f);
+  if (isOff) {
+    CHECK(rushing.camera.halfHeight == 0.75f);
+    CHECK(flame(rushing) == 32.0f);
+    CHECK(!rushing.rush);
+  } else {
+    CHECK(rushing.camera.halfHeight > 0.75f * 1.09f);
+    CHECK(flame(rushing) > 32.0f * 1.45f);
+    CHECK(taken(rushing) > (isStrong ? 0.29f : 0.145f));
+  }
+  // The course rushes past. The machine, as low as it is drawn, doesn't, nor
+  // does the sky, which goes along with the viewer.
+  const auto car = race().PictureOfCar(1.0f).machine;
+  int rushingPast = 0;
+  int machines = 0;
+  int skies = 0;
+  for (const auto& item : rushing.items) {
+    rushingPast += item.look.rushesPast ? 1 : 0;
+    const auto place = item.placement.position;
+    const bool isMachine =
+        item.placement.scale.x == 18.0f && Length(place - car.position) < 20.0f;
+    const bool isSky = item.placement.scale.x > 1000.0f &&
+                       place.x == rushing.camera.position.x &&
+                       place.z == rushing.camera.position.z;
+    if (isMachine || isSky) {
+      CHECK(!item.look.rushesPast);
+    }
+    machines += isMachine ? 1 : 0;
+    skies += isSky ? 1 : 0;
+  }
+  CHECK(rushingPast > 3);
+  CHECK(machines > 0);
+  CHECK(skies > 0);
+  // In a pause the picture stands, and is sharp.
+  Run(game, 1);
+  Run(game, 2, {Control::BACK});
+  REQUIRE(race().CurrentPhase() == RaceScreen::Phase::PAUSE);
+  CHECK(!pictures.Draw(game, 1.0f).rush);
+}
+
 TEST_CASE("another graphics setting dresses the same course anew") {
   const TestGpu gpu;
   const MadeData data = AllModels();

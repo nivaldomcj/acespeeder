@@ -113,12 +113,74 @@ namespace ace::app {
                         : std::nullopt;
     }
 
+    // How a race shows its speed: picked from pictures and by
+    // playing.
+    struct SpeedLook {
+      // How much more the picture shows at full rush (RaceScreen::RushOf).
+      float wider = 0.0f;
+      // How many times as long a flame is then.
+      float flame = 1.0f;
+      // For how much of a tick a picture is taken, at the usual speed and at
+      // full rush: what rushes past is smeared for so long.
+      float taken = 0.0f;
+      float takenAtRush = 0.0f;
+    };
+
+    SpeedLook SpeedLookOf(game::SpeedEffects effects) {
+      constexpr float WIDER = 0.1f;
+      constexpr float FLAME = 1.5f;
+      switch (effects) {
+        case game::SpeedEffects::OFF:
+          return {};
+        case game::SpeedEffects::SOFT:
+          return {
+              .wider = WIDER,
+              .flame = FLAME,
+              .taken = 0.08f,
+              .takenAtRush = 0.15f,
+          };
+        case game::SpeedEffects::STRONG:
+          return {
+              .wider = WIDER,
+              .flame = FLAME,
+              .taken = 0.15f,
+              .takenAtRush = 0.3f,
+          };
+      }
+    }
+
+    void ShowSpeed(render::Scene& scene, const RaceScreen& race,
+                   const SpeedLook& look, float part) {
+      const float rush = race.RushOf(0, part);
+      // The other cameras, a replay's and an ending's, stand somewhere else.
+      if (race.IsPlayersCamera()) {
+        scene.camera.halfHeight *= 1.0f + look.wider * rush;
+      }
+      // Nothing is smeared behind the doors: once they have opened, it comes
+      // bit by bit.
+      constexpr double DOORS_OPEN = 105.0;
+      constexpr double COMING = 50.0;
+      const auto shown =
+          race.IsFlyingBy()
+              ? static_cast<float>(std::clamp(
+                    (race.ScreenTime() - DOORS_OPEN) / COMING, 0.0, 1.0))
+              : 1.0f;
+      const math::Vector3 way =
+          shown * std::lerp(look.taken, look.takenAtRush, rush) *
+          (race.Camera().At(1.0f).position - race.Camera().At(0.0f).position);
+      if (Length(way) > 0.0f) {
+        scene.rush = way;
+      }
+    }
+
     // The others, after the player's machine, as the original draws them:
-    // their flames at full size. The original gives them no shadow and
-    // leaves out those 4,000 units away. Original: 0x413aeb, in Race_Draw.
+    // their flames at full size, and longer in a rush, up to so many times
+    // (flame). The original gives them no shadow and leaves out those 4,000
+    // units away. Original: 0x413aeb, in Race_Draw.
     void AddRivals(render::Scene& scene, render::ModelCache& models,
                    const RaceScreen& race, const game::Course& course,
-                   const render::DrawnCourse& around, float part, float ticks) {
+                   const render::DrawnCourse& around, float part, float ticks,
+                   float flame) {
       const render::Fog& haze = around.Haze();
       constexpr float FULL_PUSH = 1.0f;
       for (int car = 1; car < game::CARS; ++car) {
@@ -131,7 +193,7 @@ namespace ace::app {
         around.AddShadow(scene, models, number, machine, ShadowOf(picture),
                          skyOver);
         AddMachine(scene.items, models, number, machine, FULL_PUSH, ticks, haze,
-                   skyOver);
+                   skyOver, std::lerp(1.0f, flame, race.RushOf(car, part)));
         if (const auto shadow = ShadowOf(picture)) {
           around.AddFlameSpot(scene, machine, *shadow,
                               race.RoomBeside(course, car));
@@ -378,6 +440,7 @@ namespace ace::app {
     const game::CarPicture car = race.PictureOfCar(part);
     render::Scene scene =
         around.MakeScene(camera.position, camera.orientation, ticks);
+    const SpeedLook speed = SpeedLookOf(detail.speedEffects);
     const game::Course& road = game.CurrentCourse();
     const int number = game.Setup().machine + 1;
     const render::Placement machine = around.Lowered(PlacementOf(car.machine));
@@ -385,7 +448,8 @@ namespace ace::app {
         render::SkyOver(road, race.SegmentOf(0), car.machine.position);
     around.AddShadow(scene, Models(), number, machine, ShadowOf(car), skyOver);
     AddMachine(scene.items, Models(), number, machine, car.push, ticks,
-               around.Haze(), skyOver);
+               around.Haze(), skyOver,
+               std::lerp(1.0f, speed.flame, race.RushOf(0, part)));
     AddZone(scene, Models(), race.ZoneOn(road, 0, part), machine, ticks,
             around.Haze());
     // Without power it burns where it is drawn. One that has fallen off does so
@@ -401,8 +465,9 @@ namespace ace::app {
                 ring->progress, ticks, around.Haze());
     }
     around.AddFlameLight(scene, machine, car.push);
-    AddRivals(scene, Models(), race, road, around, part, ticks);
+    AddRivals(scene, Models(), race, road, around, part, ticks, speed.flame);
     around.AddSearchlights(scene, ticks);
+    ShowSpeed(scene, race, speed, part);
     particles.Add(scene.items, Models().Textures(), race.SparksOff(),
                   {
                       .position = machine.position,

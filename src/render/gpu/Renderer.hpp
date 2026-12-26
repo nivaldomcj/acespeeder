@@ -131,6 +131,8 @@ namespace ace::render {
     // a computer: its system has to translate the shaders. Who wants none pays
     // nothing for them. Returns whether there can be any.
     bool ReadyShadows();
+    // The same for the smear of what rushes past.
+    bool ReadyRush();
 
     // Draws the scene over the whole target, whose format is colorFormat.
     void Draw(const Scene& scene, SDL_GPUCommandBuffer* commands,
@@ -174,16 +176,27 @@ namespace ace::render {
                                            std::uint32_t uniforms = 1) const;
     [[nodiscard]] Pipelines MakePipelines() const;
     [[nodiscard]] ShadowedPipelines MakeShadowedPipelines() const;
+    bool FitRush(std::uint32_t width, std::uint32_t height);
+    // Where a scene has a rush, over the area of the picture.
+    void Smear(const Scene& scene, const Area& area,
+               SDL_GPUCommandBuffer* commands, PassState& state);
     // All that a picture of this size needs.
     void FitLayers(std::uint32_t width, std::uint32_t height);
     [[nodiscard]] SDL_GPUGraphicsPipeline* PipelineFor(const Look& look,
                                                        bool isMirror,
                                                        bool isShadowed) const;
+    // isRushing: whether what rushes past is smeared afterwards.
     void DrawItem(const SceneItem& item, const Scene& scene,
-                  SDL_GPUCommandBuffer* commands, PassState& state);
+                  SDL_GPUCommandBuffer* commands, PassState& state,
+                  bool isRushing = false);
     // width and height: of the screen the item is placed on, in its units.
+    void DrawTop(const Scene& scene, std::uint32_t width, std::uint32_t height,
+                 SDL_GPUCommandBuffer* commands, PassState& state, bool isOver);
+    // isOver: whether it goes over a smeared picture, which has a pass of its
+    // own.
     void DrawFlat(const FlatItem& item, float width, float height,
-                  SDL_GPUCommandBuffer* commands, PassState& state);
+                  SDL_GPUCommandBuffer* commands, PassState& state,
+                  bool isOver = false);
 
     const Gpu* gpu;
     SDL_GPUDevice* device;
@@ -197,6 +210,14 @@ namespace ace::render {
     std::unique_ptr<ShadowMap> shadows;
     ShadowedPipelines shadowed;
     bool isWithoutShadows = false;
+    // The picture before it is smeared (Scene::rush), and what does it.
+    Layer unsmeared;
+    GpuPipeline smearing;
+    // For flat pictures over it, whose edges are smooth by themselves.
+    GpuPipeline flatCoveringOver;
+    GpuPipeline flatAddingOver;
+    GpuSampler edgeSampler;
+    bool isWithoutRush = false;
     // Reads only a texture's largest size.
     GpuSampler plainSampler;
     GpuSampler smoothSampler;
