@@ -1,6 +1,7 @@
 #include "render/course/CourseMesh.hpp"
 
 #include "game/course/Road.hpp"
+#include "render/course/CurveParts.hpp"
 
 #include <algorithm>
 #include <array>
@@ -128,8 +129,12 @@ namespace ace::render {
 
     class RoadBuilder {
     public:
-      RoadBuilder(const Course& course, std::span<const TintedStretch> tinted)
-          : course(&course), tinted(tinted), lightUp(CourseLight(course).up) {}
+      RoadBuilder(const Course& course, std::span<const TintedStretch> tinted,
+                  float farthest)
+          : course(&course),
+            tinted(tinted),
+            farthest(farthest),
+            lightUp(CourseLight(course).up) {}
 
       RoadPiece Build(std::size_t index) {
         const CourseSegment& segment = course->segments.at(index);
@@ -137,10 +142,11 @@ namespace ace::render {
         if (segment.startsDifferent) {
           AddEnd(index, 0.0f);
         }
+        const std::vector<int> parts = PartsOf(index);
         for (std::size_t lane = 0; lane + 1 < game::CrossSection::CORNERS;
              ++lane) {
           if (segment.surfaces.at(lane) != 0) {
-            AddLane(index, lane);
+            AddLane(index, lane, parts);
           }
         }
         if (segment.endsDifferent) {
@@ -211,41 +217,72 @@ namespace ace::render {
         };
       }
 
+      // Into how many parts each row of a segment is divided. All lanes are
+      // divided as the floor needs it, or there would be gaps between them.
+      [[nodiscard]] std::vector<int> PartsOf(std::size_t index) const {
+        const int rows = course->segments.at(index).length;
+        std::vector<int> parts;
+        parts.reserve(static_cast<std::size_t>(rows));
+        for (int row = 0; row < rows; ++row) {
+          parts.push_back(PartsWithin(farthest, [&](float along, float across) {
+            return At(
+                index,
+                (static_cast<float>(row) + along) / static_cast<float>(rows),
+                static_cast<float>(game::ROAD_LANE) + across, 0.0f);
+          }));
+        }
+        return parts;
+      }
+
       // One strip of the road, between two corners of its outline: as many
-      // rows as the segment is long, each of two triangles.
-      void AddLane(std::size_t index, std::size_t lane) {
+      // rows as the segment is long, each of two triangles for each of its
+      // parts.
+      void AddLane(std::size_t index, std::size_t lane,
+                   const std::vector<int>& parts) {
         const CourseSegment& segment = course->segments.at(index);
         const TextureCell cell = SurfaceCell(segment.surfaces.at(lane), lane);
         const auto left = static_cast<float>(lane);
         const auto rows = static_cast<float>(segment.length);
         for (int row = 0; row < segment.length; ++row) {
           const auto number = static_cast<float>(row);
-          const float begin = number / rows;
-          const float end = (number + 1.0f) / rows;
           const Color color =
-              ColorAt(index, begin, (number + 0.5f) / rows, 1.0f);
-          const Vector3 nearFront = FrontOf(index, begin, left);
-          const Vector3 farFront = FrontOf(index, end, left);
-          const auto corner = [&](bool far, bool right) {
-            return Vertex{
-                .position = At(index, far ? end : begin,
-                               right ? left + 1.0f : left, 0.0f),
-                .normal = far ? farFront : nearFront,
-                .u = right ? cell.u1 : cell.u0,
-                .v = far ? cell.v1 : cell.v0,
-                .color = color,
+              ColorAt(index, number / rows, (number + 0.5f) / rows, 1.0f);
+          const int count = parts.at(static_cast<std::size_t>(row));
+          for (int part = 0; part < count; ++part) {
+            const auto line = [&](int which) {
+              // How far through the row.
+              const float in =
+                  static_cast<float>(which) / static_cast<float>(count);
+              const float along = (number + in) / rows;
+              const Vector3 front = FrontOf(index, along, left);
+              return std::pair{
+                  Vertex{
+                      .position = At(index, along, left, 0.0f),
+                      .normal = front,
+                      .u = cell.u0,
+                      .v = in * cell.v1 + (1.0f - in) * cell.v0,
+                      .color = color,
+                  },
+                  Vertex{
+                      .position = At(index, along, left + 1.0f, 0.0f),
+                      .normal = front,
+                      .u = cell.u1,
+                      .v = in * cell.v1 + (1.0f - in) * cell.v0,
+                      .color = color,
+                  },
+              };
             };
-          };
-          const Vertex nearRight = corner(false, true);
-          const Vertex farLeft = corner(true, false);
-          piece.textured.insert(piece.textured.end(), {
-                                                          corner(false, false),
-                                                          farLeft,
-                                                          nearRight,  //
-                                                          corner(true, true),
-                                                          nearRight,
-                                                          farLeft,
-                                                      });
+            const auto [nearLeft, nearRight] = line(part);
+            const auto [farLeft, farRight] = line(part + 1);
+            piece.textured.insert(piece.textured.end(), {
+                                                            nearLeft,
+                                                            farLeft,
+                                                            nearRight,  //
+                                                            farRight,
+                                                            nearRight,
+                                                            farLeft,
+                                                        });
+          }
         }
       }
 
@@ -331,6 +368,7 @@ namespace ace::render {
 
       const Course* course;
       std::span<const TintedStretch> tinted;
+      float farthest;
       Vector3 lightUp;
       RoadPiece piece;
     };
@@ -343,8 +381,9 @@ namespace ace::render {
   }
 
   std::vector<RoadPiece> BuildRoad(const game::Course& course,
-                                   std::span<const TintedStretch> tinted) {
-    RoadBuilder builder(course, tinted);
+                                   std::span<const TintedStretch> tinted,
+                                   float farthest) {
+    RoadBuilder builder(course, tinted, farthest);
     std::vector<RoadPiece> pieces;
     // The last segment only closes the loop.
     for (std::size_t i = 0; i + 1 < course.segments.size(); ++i) {

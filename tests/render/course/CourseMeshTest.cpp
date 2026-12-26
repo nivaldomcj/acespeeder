@@ -4,6 +4,7 @@
 #include "assets/files/ByteReader.hpp"
 #include "game/MadeCourse.hpp"
 #include "render/course/CourseMesh.hpp"
+#include "render/course/HeightsOver.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -353,4 +354,132 @@ TEST_CASE("the game's 36 roads are the ones the original builds") {
   // Not the closing faces: the original tints the one at a segment's start
   // as if it stood at the segment's end.
   CHECK(tinted.color < 1.0e-5f);
+}
+
+namespace {
+
+  // How far the drawn floor is from the one the game drives on, at worst.
+  float WorstHeight(Course course, float farthest) {
+    // Without the walls and the tunnels' mouths, which are not on it.
+    for (auto& segment : course.segments) {
+      segment.kind = RoadKind::LOW_WALLS;
+      for (std::size_t lane = 0; lane < segment.surfaces.size(); ++lane) {
+        if (lane != std::size_t{ace::game::ROAD_LANE}) {
+          segment.surfaces.at(lane) = 0;
+        }
+      }
+    }
+    const std::vector<RoadPiece> pieces = BuildRoad(course, {}, farthest);
+    float worst = 0.0f;
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+      if (course.segments.at(i).surfaces.at(ace::game::ROAD_LANE) == 0) {
+        continue;
+      }
+      for (const float height : ace::tests::HeightsOver(
+               course,
+               {.segment = static_cast<int>(i), .end = 1.0f, .right = 1.0f},
+               pieces.at(i).textured)) {
+        worst = Worst({worst, std::abs(height)});
+      }
+    }
+    return worst;
+  }
+
+}  // namespace
+
+TEST_CASE("a road can keep close to the curve the game drives on") {
+  const Course bend = ace::tests::BankedBend();
+  // A machine that is drawn 6 over the road would be in it.
+  CHECK(WorstHeight(bend, ace::render::ANY_DISTANCE) > 8.0f);
+  CHECK(WorstHeight(bend, 1.0f) < 1.3f);
+}
+
+TEST_CASE("a road that keeps close has the original's rows, only divided") {
+  constexpr std::size_t LANES = 5;
+  constexpr std::size_t QUAD = 6;
+  const Course bend = ace::tests::BankedBend();
+  const std::vector<RoadPiece> rough = BuildRoad(bend);
+  const std::vector<RoadPiece> close = BuildRoad(bend, {}, 1.0f);
+  REQUIRE(close.size() == rough.size());
+  for (std::size_t i = 0; i < rough.size(); ++i) {
+    const std::vector<Vertex>& all = close.at(i).textured;
+    CHECK(close.at(i).plain == rough.at(i).plain);
+    // Every corner is still there, with its texture and its color.
+    CHECK(std::ranges::all_of(rough.at(i).textured, [&](const Vertex& corner) {
+      return std::ranges::find(all, corner) != all.end();
+    }));
+    REQUIRE(all.size() % (LANES * QUAD) == 0);
+    const std::size_t lane = all.size() / LANES;
+    const std::size_t roughLane = rough.at(i).textured.size() / LANES;
+    float unevenness = 0.0f;
+    for (std::size_t quad = 0; quad < all.size(); quad += QUAD) {
+      const Vertex& nearLeft = all.at(quad);
+      const Vertex& farLeft = all.at(quad + 1);
+      const Vertex& nearRight = all.at(quad + 2);
+      const Vertex& farRight = all.at(quad + 3);
+      // No gap to the next lane.
+      if (quad + lane < all.size()) {
+        CHECK(nearRight.position == all.at(quad + lane).position);
+        CHECK(farRight.position == all.at(quad + lane + 1).position);
+      }
+      // Nor to the next part, of this row or the next one. The texture goes on
+      // too, but from row to row, where it starts again.
+      if ((quad + QUAD) % lane != 0) {
+        const Vertex& next = all.at(quad + QUAD);
+        CHECK(farLeft.position == next.position);
+        CHECK(farLeft.normal == next.normal);
+        const bool isNewRow =
+            farLeft.v == rough.at(i).textured.at(quad / lane * roughLane + 1).v;
+        if (!isNewRow) {
+          CHECK(farLeft.v == next.v);
+          CHECK(farLeft.color == next.color);
+          // As much of the texture on each part.
+          const float now = farLeft.v - nearLeft.v;
+          const float then = all.at(quad + QUAD + 1).v - next.v;
+          unevenness = Worst({unevenness, std::abs(now - then)});
+        }
+      }
+      CHECK(farLeft.v == farRight.v);
+      CHECK(nearLeft.v == nearRight.v);
+    }
+    CHECK(unevenness < 1.0e-6f);
+  }
+  CHECK(close.front().textured.size() > 2 * rough.front().textured.size());
+
+  // A road without a bend has nothing to divide.
+  Course straight = ace::tests::StraightCourse();
+  for (auto& segment : straight.segments) {
+    segment.surfaces.at(ace::game::ROAD_LANE) = 9;
+  }
+  const std::vector<RoadPiece> plain = BuildRoad(straight);
+  const std::vector<RoadPiece> same = BuildRoad(straight, {}, 1.0f);
+  for (std::size_t i = 0; i < plain.size(); ++i) {
+    CHECK(same.at(i).textured == plain.at(i).textured);
+  }
+}
+
+namespace {
+
+  void CheckRoadsKeepClose(const std::vector<Course>& courses) {
+    float rough = 0.0f;
+    float close = 0.0f;
+    for (const Course& course : courses) {
+      rough = Worst({rough, WorstHeight(course, ace::render::ANY_DISTANCE)});
+      close = Worst({close, WorstHeight(course, 1.0f)});
+    }
+    CAPTURE(rough, close);
+    // The original's machines float 20 over the road.
+    CHECK(rough > 20.0f);
+    CHECK(rough < 32.0f);
+    CHECK(close < 1.5f);
+  }
+
+}  // namespace
+
+TEST_CASE("the game's 36 roads can keep close to the curves it drives on") {
+  CheckRoadsKeepClose(ace::tests::PlayerCourses());
+}
+
+TEST_CASE("the remix's 12 roads can keep close to the curves it drives on") {
+  CheckRoadsKeepClose(ace::tests::RemixCourses());
 }

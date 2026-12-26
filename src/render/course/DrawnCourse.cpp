@@ -129,6 +129,20 @@ namespace ace::render {
     // as it lands: any lower and it would be in the road.
     constexpr float LOWER = 14.0f;
 
+    // Whether they are drawn lower at all.
+    bool AreLower(const game::Detail& detail) {
+      return detail.shadows >= game::Shadows::SOFT;
+    }
+
+    // How far the drawn road may be from the curve the game drives on. The
+    // original's rows are so far off in places (BuildRoad) that lower machines
+    // would sink into them. This much is accepted: a wing tip in a full turn
+    // can touch the road for a moment.
+    float FarthestOff(const game::Detail& detail) {
+      constexpr float CLOSE = 1.0f;
+      return AreLower(detail) ? CLOSE : ANY_DISTANCE;
+    }
+
     // How large the shadows' models are drawn, and with them the soft ones.
     constexpr float SHADOW_SIZE = 20.0f;
 
@@ -224,7 +238,8 @@ namespace ace::render {
           });
     }
 
-    std::vector<RoadPiece> pieces = BuildRoad(course, tinted);
+    std::vector<RoadPiece> pieces =
+        BuildRoad(course, tinted, FarthestOff(detail));
     if (hasCourseShadows) {
       casters = MeshOf(gpu, CastersOf(course, pieces, detail.objects, models));
     }
@@ -261,10 +276,9 @@ namespace ace::render {
         {.model = &models.Get("title.x"), .placement = PlaceStartSign(course)},
         {.model = &models.Get("titbar.x"), .placement = PlaceStartBar(course)},
     };
-    const std::vector<Vertex> corners = BuildPads(course);
-    constexpr std::size_t CORNERS_OF_ONE = 6;
-    for (std::size_t i = 0; i < corners.size(); i += CORNERS_OF_ONE) {
-      pads.emplace_back(gpu, std::span(corners).subspan(i, CORNERS_OF_ONE));
+    for (const std::vector<Vertex>& pad :
+         BuildPads(course, FarthestOff(detail))) {
+      pads.emplace_back(gpu, pad);
     }
   }
 
@@ -519,7 +533,7 @@ namespace ace::render {
   }
 
   Placement DrawnCourse::Lowered(Placement machine) const {
-    if (detail.shadows >= game::Shadows::SOFT) {
+    if (AreLower(detail)) {
       // Not into the ground, on which one lies that has fallen off.
       const float lower = std::clamp(machine.position.y, 0.0f, LOWER);
       machine.position = machine.position - lower * machine.orientation.up;

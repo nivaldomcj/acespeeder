@@ -27,6 +27,8 @@ namespace ace::render {
     float u = 0.0f;
     float v = 0.0f;
     Color color = WHITE;
+
+    bool operator==(const Vertex&) const = default;
   };
 
   // The ways the original lit its meshes, each mesh in its own.

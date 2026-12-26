@@ -94,6 +94,29 @@ namespace ace::tests {
     return course;
   }
 
+  // The ring with a floor as wide as the game's roads. Its first segment climbs
+  // and banks in its bend, and its rows are as long as the game's.
+  inline game::Course BankedBend() {
+    constexpr float HALF = 250.0f;
+    constexpr float MADE = 150.0f;
+    game::Course course = RingCourse(3000.0f);
+    // More than 10 units between its rows and the curve, as on half of the
+    // game's courses.
+    course.segments.front().control.y = 300.0f;
+    course.segments.front().controlBank = 0.8f;
+    for (game::CourseSegment& segment : course.segments) {
+      segment.length = 16;
+      segment.surfaces = {0, 1, 7, 9, 7, 1, 0, 0};
+      for (game::CrossSection* section :
+           {&segment.startSection, &segment.endSection}) {
+        for (float& x : section->x) {
+          x *= HALF / MADE;
+        }
+      }
+    }
+    return course;
+  }
+
   // A ring wide enough to be driven at full speed (GamePlayer.hpp says how),
   // in some 370 ticks, on the walls now and then.
   inline game::Course WideRing() {

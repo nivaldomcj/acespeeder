@@ -3,6 +3,7 @@
 #include "game/base/Ticks.hpp"
 #include "game/course/Road.hpp"
 #include "math/numbers/Trigonometry.hpp"
+#include "render/course/CurveParts.hpp"
 
 #include <array>
 
@@ -86,36 +87,48 @@ namespace ace::render {
     return placement;
   }
 
-  std::vector<Vertex> BuildPads(const game::Course& course) {
+  std::vector<std::vector<Vertex>> BuildPads(const game::Course& course,
+                                             float farthest) {
     constexpr float HEIGHT = 5.0f;
-    constexpr float FLOOR = 3.0f;
+    constexpr auto FLOOR = static_cast<float>(game::ROAD_LANE);
     constexpr float CELL = 0.25f;
-    std::vector<Vertex> corners;
+    std::vector<std::vector<Vertex>> pads;
     for (const game::TrackZone& zone : course.zones) {
-      const auto corner = [&](bool far, bool right) {
+      const auto at = [&](float along, float across) {
         // A zone can reach past either end of its segment.
-        const float position =
-            static_cast<float>(zone.segment) + (far ? zone.end : zone.begin);
-        const float across = FLOOR + (right ? zone.right : zone.left);
-        return Vertex{
-            .position =
-                PositionInWorld(course, PlaceOnRoad(position, across, HEIGHT)),
-            .u = right ? CELL : 0.0f,
-            .v = far ? 0.0f : CELL,
-        };
+        const float position = static_cast<float>(zone.segment) +
+                               (along * zone.end + (1.0f - along) * zone.begin);
+        return PositionInWorld(
+            course, PlaceOnRoad(position,
+                                FLOOR + (across * zone.right +
+                                         (1.0f - across) * zone.left),
+                                HEIGHT));
       };
-      const Vertex farLeft = corner(true, false);
-      const Vertex nearRight = corner(false, true);
-      corners.insert(corners.end(), {
-                                        farLeft,
-                                        corner(true, true),
-                                        nearRight,
-                                        farLeft,
-                                        nearRight,
-                                        corner(false, false),
-                                    });
+      const int parts = PartsWithin(farthest, at);
+      std::vector<Vertex>& pad = pads.emplace_back();
+      for (int part = 0; part < parts; ++part) {
+        const auto corner = [&](bool far, bool right) {
+          const float along = static_cast<float>(part + (far ? 1 : 0)) /
+                              static_cast<float>(parts);
+          return Vertex{
+              .position = at(along, right ? 1.0f : 0.0f),
+              .u = right ? CELL : 0.0f,
+              .v = (1.0f - along) * CELL,
+          };
+        };
+        const Vertex farLeft = corner(true, false);
+        const Vertex nearRight = corner(false, true);
+        pad.insert(pad.end(), {
+                                  farLeft,
+                                  corner(true, true),
+                                  nearRight,
+                                  farLeft,
+                                  nearRight,
+                                  corner(false, false),
+                              });
+      }
     }
-    return corners;
+    return pads;
   }
 
   Fog RaceHaze(const Color& horizon) {

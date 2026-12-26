@@ -2,6 +2,7 @@
 
 #include "game/course/Course.hpp"
 #include "game/course/CourseDressing.hpp"
+#include "render/course/CourseMesh.hpp"
 #include "render/gpu/Scene.hpp"
 
 #include <vector>
@@ -46,9 +47,11 @@ namespace ace::render {
   // It has the color of the sky where that meets the ground.
   Fog RaceHaze(const Color& horizon);
 
-  // The patches of light on the road where its zones are, two triangles for
-  // each zone; all kinds look the same. Original: 0x41a420.
-  std::vector<Vertex> BuildPads(const game::Course& course);
+  // The patches of light on the road, one for each of its zones; all kinds
+  // look the same. farthest: as BuildRoad's; the original's have two triangles
+  // each. Original: 0x41a420.
+  std::vector<std::vector<Vertex>> BuildPads(const game::Course& course,
+                                             float farthest = ANY_DISTANCE);
 
   // How the pads look now: their texture has 16 pictures that take turns.
   Look PadLook(float ticks);

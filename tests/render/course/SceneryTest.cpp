@@ -3,6 +3,7 @@
 #include "PlayerFiles.hpp"
 #include "game/MadeCourse.hpp"
 #include "render/course/CourseMesh.hpp"
+#include "render/course/HeightsOver.hpp"
 #include "render/course/Scenery.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -92,7 +93,9 @@ TEST_CASE("a pad lies on its zone and its picture changes") {
       .left = 0.5f,
       .right = 1.0f,
   });
-  const std::vector<Vertex> pad = BuildPads(course);
+  const std::vector<std::vector<Vertex>> pads = BuildPads(course);
+  REQUIRE(pads.size() == 1);
+  const std::vector<Vertex>& pad = pads.front();
   REQUIRE(pad.size() == 6);
   for (const std::size_t first : {std::size_t{0}, std::size_t{3}}) {
     const Vector3& a = pad.at(first).position;
@@ -116,13 +119,55 @@ TEST_CASE("a pad lies on its zone and its picture changes") {
   CHECK(later.moveV == 0.25f);
 }
 
-TEST_CASE("the game's courses have a pad for every zone") {
-  for (const Course& course : ace::tests::PlayerCourses()) {
-    CHECK(BuildPads(course).size() == 6 * course.zones.size());
+namespace {
+
+  // How high the pads lie over the road that the game drives on.
+  constexpr float PADS_HEIGHT = 5.0f;
+
+  void CheckPads(const std::vector<Course>& courses) {
+    float worst = 0.0f;
+    for (const Course& course : courses) {
+      const auto pads = BuildPads(course);
+      REQUIRE(pads.size() == course.zones.size());
+      // The original's: two triangles each.
+      CHECK(std::ranges::all_of(
+          pads, [](const auto& pad) { return pad.size() == 6; }));
+      const auto close = BuildPads(course, 1.0f);
+      REQUIRE(close.size() == course.zones.size());
+      for (std::size_t i = 0; i < close.size(); ++i) {
+        for (const float height :
+             ace::tests::HeightsOver(course, course.zones.at(i), close.at(i))) {
+          worst = Worst({worst, std::abs(height - PADS_HEIGHT)});
+        }
+      }
+    }
+    // The road is as far off at the most, so they can't meet.
+    CHECK(worst < 1.6f);
   }
-  for (const Course& course : ace::tests::RemixCourses()) {
-    CHECK(BuildPads(course).size() == 6 * course.zones.size());
-  }
+
+}  // namespace
+
+TEST_CASE("the game's courses have a pad for every zone, over the road") {
+  CheckPads(ace::tests::PlayerCourses());
+}
+
+TEST_CASE("the remix's courses have a pad for every zone, over the road") {
+  CheckPads(ace::tests::RemixCourses());
+}
+
+TEST_CASE("a pad lies over the road all along a bend, if asked to") {
+  // As wide as the road and 1,000 long, where it banks.
+  Course bend = ace::tests::BankedBend();
+  bend.zones = {{.segment = 0, .begin = 0.3f, .end = 0.5f, .right = 1.0f}};
+  const auto heights = [&](float farthest) {
+    return ace::tests::HeightsOver(bend, bend.zones.front(),
+                                   BuildPads(bend, farthest).at(0));
+  };
+  const auto [low, high] = std::ranges::minmax(heights(1.0f));
+  CHECK(low > PADS_HEIGHT - 1.3f);
+  CHECK(high < PADS_HEIGHT + 1.3f);
+  // The original's two triangles would lie in such a road.
+  CHECK(std::ranges::min(heights(ace::render::ANY_DISTANCE)) < 0.0f);
 }
 
 TEST_CASE("the game's gates and buildings stand where the original puts them") {

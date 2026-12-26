@@ -1,4 +1,5 @@
 #include "game/MadeCourse.hpp"
+#include "game/course/Road.hpp"
 #include "render/MadeData.hpp"
 #include "render/TestGpu.hpp"
 #include "render/course/CourseMesh.hpp"
@@ -6,6 +7,7 @@
 #include "render/course/Effects.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -16,6 +18,7 @@
 #include <filesystem>
 #include <format>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -583,6 +586,165 @@ TEST_CASE("a machine's shadow is the one the player picked") {
   // No road, no shadow on it.
   for (const Shadows kind : {Shadows::LEGACY, Shadows::SOFT}) {
     CHECK(ShadowItems(kind, std::nullopt).empty());
+  }
+}
+
+namespace {
+
+  // Looks straight down on places all along BankedBend's bend, as a course is
+  // drawn with one kind of shadows.
+  class BendFromAbove {
+  public:
+    static constexpr int PLACES = 40;
+    static constexpr std::uint32_t SIZE = 32;
+
+    explicit BendFromAbove(ace::game::Shadows shadows)
+        : course(gpu.Get(), bend, models, {}, {},
+                 {.sky = false, .shadows = shadows}) {}
+
+    // Where something is so high over the road the game drives on.
+    [[nodiscard]] Placement At(int number, float height) const {
+      ace::game::RoadPlace place =
+          ace::game::PlaceOnRoad((static_cast<float>(number) + 0.5f) / PLACES,
+                                 ace::game::ROAD_MIDDLE, height);
+      place.across = 0.2f + 0.15f * static_cast<float>(number % 5);
+      return {
+          .position = PositionInWorld(bend, place),
+          .orientation = RoadOrientation(bend, place),
+      };
+    }
+
+    // How many of the 144 pixels in the middle show a plate of 50 by 50 there,
+    // which covers more than those.
+    int Seen(const Placement& place) {
+      Scene scene =
+          course.MakeScene(place.position + 100.0f * place.orientation.up,
+                           {
+                               .right = place.orientation.right,
+                               .up = place.orientation.forward,
+                               .forward = -1.0f * place.orientation.up,
+                           },
+                           0.0f);
+      scene.hasGlow = false;
+      scene.shadows.reset();
+      scene.camera.halfHeight = 0.5f;
+      scene.items.push_back({
+          .mesh = &plate,
+          .placement = place,
+          .look = {.tint = {.red = 0.0f, .green = 1.0f, .blue = 0.0f}},
+      });
+      const ace::assets::Picture picture = renderer.Draw(scene, SIZE, SIZE);
+      int seen = 0;
+      for (std::size_t y = 10; y < 22; ++y) {
+        for (std::size_t x = 10; x < 22; ++x) {
+          const std::size_t at =
+              (y * SIZE + x) * ace::assets::Picture::BYTES_PER_PIXEL;
+          const bool isPlate = picture.pixels.at(at) == 0 &&
+                               picture.pixels.at(at + 1) == 255 &&
+                               picture.pixels.at(at + 2) == 0;
+          seen += isPlate ? 1 : 0;
+        }
+      }
+      return seen;
+    }
+
+    [[nodiscard]] const DrawnCourse& Drawn() const {
+      return course;
+    }
+
+  private:
+    static std::vector<ace::render::Vertex> Plate() {
+      constexpr float HALF = 25.0f;
+      std::vector<ace::render::Vertex> corners;
+      for (const auto& [x, z] : std::initializer_list<std::pair<float, float>>{
+               {-HALF, -HALF},
+               {-HALF, HALF},
+               {HALF, HALF},
+               {-HALF, -HALF},
+               {HALF, HALF},
+               {HALF, -HALF},
+           }) {
+        corners.push_back({
+            .position = {.x = x, .z = z},
+            .normal = {.y = 1.0f},
+        });
+      }
+      return corners;
+    }
+
+    TestGpu gpu;
+    MadeData data{CourseModels()};
+    ModelCache models{gpu.Get(), data.Path()};
+    Course bend = ace::tests::BankedBend();
+    DrawnCourse course;
+    ace::render::Mesh plate{gpu.Get(), Plate()};
+    ace::render::PictureRenderer renderer{gpu.Get()};
+  };
+
+  constexpr int ALL_SEEN = 144;
+
+}  // namespace
+
+TEST_CASE("a machine is drawn lower and still over the road in a bend") {
+  using ace::game::Shadows;
+  const Shadows kind = GENERATE(Shadows::OFF, Shadows::LEGACY, Shadows::SOFT,
+                                Shadows::MACHINES, Shadows::EVERYTHING);
+  CAPTURE(static_cast<int>(kind));
+  BendFromAbove bend(kind);
+  constexpr float MACHINES_HEIGHT = 20.0f;
+  for (int i = 0; i < BendFromAbove::PLACES; ++i) {
+    CAPTURE(i);
+    const Placement machine = bend.Drawn().Lowered(bend.At(i, MACHINES_HEIGHT));
+    CHECK(bend.Seen(machine) == ALL_SEEN);
+  }
+}
+
+TEST_CASE("only our shadows have the road drawn close to the game's curve") {
+  using ace::game::Shadows;
+  const auto [kind, isClose] = GENERATE(table<Shadows, bool>({
+      {Shadows::OFF, false},
+      {Shadows::LEGACY, false},
+      {Shadows::SOFT, true},
+      {Shadows::MACHINES, true},
+      {Shadows::EVERYTHING, true},
+  }));
+  CAPTURE(static_cast<int>(kind));
+  BendFromAbove bend(kind);
+  // What is so little over the curve is under the original's rows in places.
+  constexpr float LOW = 3.0f;
+  int hidden = 0;
+  for (int i = 0; i < BendFromAbove::PLACES; ++i) {
+    hidden += bend.Seen(bend.At(i, LOW)) < ALL_SEEN ? 1 : 0;
+  }
+  CHECK((hidden == 0) == isClose);
+}
+
+TEST_CASE("a pad lies close over the road wherever that is close") {
+  using ace::game::Shadows;
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  Course bend = ace::tests::BankedBend();
+  bend.zones = {{.segment = 0, .end = 1.0f, .right = 1.0f}};
+  const auto reachOfPad = [&](Shadows kind) {
+    const DrawnCourse course(gpu.Get(), bend, models, {}, {},
+                             {.shadows = kind});
+    const Scene scene = course.MakeScene({}, {}, 0.0f);
+    const auto pad = std::ranges::find_if(scene.items, [](const auto& item) {
+      return item.look.blend == Blend::ADD && item.look.rushesPast;
+    });
+    REQUIRE(pad != scene.items.end());
+    return pad->mesh->Around().radius;
+  };
+  // The original's goes straight from one end of the bend to the other. One
+  // that follows the bend has its corners elsewhere.
+  CHECK(reachOfPad(Shadows::LEGACY) == reachOfPad(Shadows::OFF));
+  for (const Shadows kind : {
+           Shadows::SOFT,
+           Shadows::MACHINES,
+           Shadows::EVERYTHING,
+       }) {
+    CHECK(reachOfPad(kind) > reachOfPad(Shadows::OFF) + 1.0f);
   }
 }
 
