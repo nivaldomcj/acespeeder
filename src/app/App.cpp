@@ -256,6 +256,11 @@ namespace ace::app {
       pausesRace = true;
     }
     if (IsHidden() || screenWatch.IsLeft()) {
+      if (game.IsLeaving()) {
+        // Nobody sees the doors shut, and a game that waits here would stay
+        // open unseen.
+        return SDL_APP_SUCCESS;
+      }
       // macOS gives a window that can't be seen about one picture a second,
       // so the game would crawl: it waits. The original runs on. Windows
       // would let it race on behind a locked screen.

@@ -80,6 +80,13 @@ namespace ace::game {
     return screen;
   }
 
+  bool Game::IsLeaving() const {
+    if (const auto* const menu = std::get_if<MenuScreen>(&screen)) {
+      return menu->CurrentPage() == MenuScreen::Page::TO_EXIT;
+    }
+    return std::holds_alternative<ExitScreen>(screen);
+  }
+
   const Course& Game::CurrentCourse() const {
     return course;
   }

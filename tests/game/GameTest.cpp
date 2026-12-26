@@ -202,11 +202,24 @@ TEST_CASE("the game starts with the opening, and the menu follows") {
 
 TEST_CASE("the menu leads out of the game") {
   Player player;
+  player.WaitFor<MenuScreen>();
+  CHECK_FALSE(player.Played().IsLeaving());
   player.Choose(Choice::EXIT);
+  // From the choice on, while the doors shut.
+  CHECK(player.IsOn<MenuScreen>());
+  CHECK(player.Played().IsLeaving());
   player.WaitFor<ExitScreen>();
+  CHECK(player.Played().IsLeaving());
   // There is nothing after it.
   player.Press(Control::BUTTON);
   CHECK(player.IsOn<ExitScreen>());
+}
+
+TEST_CASE("who goes to a race isn't leaving the game") {
+  Player player;
+  player.Choose(Choice::PRACTICE);
+  player.Tick();
+  CHECK_FALSE(player.Played().IsLeaving());
 }
 
 TEST_CASE("the settings are saved when their page is left") {

@@ -65,6 +65,10 @@ namespace ace::game {
 
     [[nodiscard]] const Screen& CurrentScreen() const;
 
+    // Whether the player has chosen to leave the game: its doors still shut,
+    // and then there is only the ExitScreen.
+    [[nodiscard]] bool IsLeaving() const;
+
     // The course of the race or course demo that is on, or of the last one.
     [[nodiscard]] const Course& CurrentCourse() const;
 
