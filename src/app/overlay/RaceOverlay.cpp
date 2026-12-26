@@ -111,6 +111,33 @@ namespace ace::app {
       return IsMarkedAt(race.ScreenTime());
     }
 
+    TextLine ViewLine(int view, float y) {
+      return {
+          .text = std::format("Camera: {}", CameraViewText(view)),
+          .x = 320.0f,
+          .y = y,
+          .size = 16.0f,
+          .align = Align::CENTER,
+      };
+    }
+
+    // In the middle of the picture, for a moment after the player picked one,
+    // or below the word Start while that is there.
+    void AddView(Overlay& overlay, const RaceScreen& race) {
+      constexpr float MIDDLE = 224.0f;
+      constexpr float APART = 8.0f;
+      const std::optional<int> view = race.ViewShown();
+      if (!view) {
+        return;
+      }
+      const float below =
+          BigWord({.word = RaceScreen::Word::START, .progress = 1.0f}, 0.0f)
+              .to.bottom +
+          APART;
+      overlay.lines.push_back(
+          ViewLine(*view, race.MessageShown() ? below : MIDDLE));
+    }
+
     // How far the display goes to the left or the right of its place in the
     // original between these two heights.
     float ToLeft(const Room& room, float top, float bottom) {
@@ -408,6 +435,16 @@ namespace ace::app {
 
   }  // namespace
 
+  std::string_view CameraViewText(int view) {
+    constexpr std::array<std::string_view, game::Options::CAMERA_VIEWS> NAMES{
+        "NEAR",
+        "NORMAL",
+        "FAR",
+        "VERY FAR",
+    };
+    return NAMES.at(static_cast<std::size_t>(view));
+  }
+
   std::string PowerText(float power) {
     const int percent = static_cast<int>(std::max(power, 0.0f));
     return std::format("{}%", power > 0.0f ? std::max(percent, 1) : 0);
@@ -430,6 +467,9 @@ namespace ace::app {
     TextLine digits = overlay.lines.back();
     digits.text = "0123456789";
     overlay.lines.push_back(digits);
+    for (int view = 0; view < game::Options::CAMERA_VIEWS; ++view) {
+      overlay.lines.push_back(ViewLine(view, 0.0f));
+    }
     // Both words of a replay's label.
     for (const double time : {0.0, 100.0}) {
       AddReplayLabel(overlay, time, texts, {});
@@ -451,10 +491,12 @@ namespace ace::app {
     switch (race.CurrentPhase()) {
       case Phase::FLY_BY:
         AddTitle(overlay, setup, record, texts, frame.room);
+        AddView(overlay, race);
         break;
       case Phase::RACE:
         AddRaceDisplay(overlay, race, course, setup, texts, frame.room,
                        save.options.showsMap);
+        AddView(overlay, race);
         break;
       case Phase::PAUSE:
         AddPause(overlay, race, setup, texts);

@@ -15,8 +15,9 @@ namespace ace::game {
   // jumps and ramps, and sways in the bends. Original: 0x4012d0.
   class PlayersCamera {
   public:
-    // At rest behind a car, as far as the second view is.
-    explicit PlayersCamera(const CarState& car);
+    // At rest behind a car, as far as this view is. The second is the one
+    // every race of the original starts with.
+    explicit PlayersCamera(const CarState& car, int view = 1);
 
     // One tick. The car has moved; ticks: on the screen's clock.
     void Advance(const Course& course, const CarState& car,
@@ -38,7 +39,7 @@ namespace ace::game {
     // From where it is now, at a point ahead of the car and above it.
     [[nodiscard]] math::Orientation LookAhead(const math::Pose& car) const;
 
-    int view = 1;
+    int view;
     // How far behind the car it is now.
     float distance = 0.0f;
     // Which way the car lies from it. At rest that is where the car points,

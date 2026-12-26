@@ -123,8 +123,10 @@ namespace ace::game {
 
   }  // namespace
 
-  PlayersCamera::PlayersCamera(const CarState& car)
-      : distance(ViewAt(view).distance), frame(Wanted(car.pose, ViewAt(view))) {
+  PlayersCamera::PlayersCamera(const CarState& car, int view)
+      : view(view),
+        distance(ViewAt(view).distance),
+        frame(Wanted(car.pose, ViewAt(view))) {
     place.position = car.pose.position - distance * frame.forward;
     place.orientation = LookAhead(car.pose);
   }

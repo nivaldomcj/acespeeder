@@ -90,6 +90,8 @@ namespace ace::game {
       START_MAXIMIZED,
       // Wide, or the original's 4:3.
       PICTURE,
+      // How far behind the machine a race's camera is.
+      CAMERA,
       // Whether a race shows its map.
       MAP,
       // The sound's and the controls'.

@@ -48,6 +48,10 @@ namespace ace::platform {
         Key{.scancode = SDL_SCANCODE_F4, .control = Control::VIEW_4},
     };
 
+    // Not a key of the original, whose F keys a laptop often gives only
+    // together with another one.
+    constexpr SDL_Scancode NEXT_VIEW = SDL_SCANCODE_C;
+
     // Whether a key does something in this use.
     bool Works(const Key& key, const Keyboard::Use& use) {
       switch (key.control) {
@@ -81,6 +85,12 @@ namespace ace::platform {
         IsCounterKey(event)) {
       return;
     }
+    if (event.key.scancode == NEXT_VIEW) {
+      if (isDown) {
+        tapped.set(static_cast<std::size_t>(NEXT_VIEW));
+      }
+      return;
+    }
     const auto* const key =
         std::ranges::find(KEYS, event.key.scancode, &Key::scancode);
     if (key == KEYS.end()) {
@@ -102,6 +112,10 @@ namespace ace::platform {
       } else if (held.test(place) || tapped.test(place)) {
         controls.Add(key.control);
       }
+    }
+    // Held down it does no more: each view is followed by the next.
+    if (use.nextView && tapped.test(static_cast<std::size_t>(NEXT_VIEW))) {
+      controls.Add(*use.nextView);
     }
     tapped.reset();
     return controls;

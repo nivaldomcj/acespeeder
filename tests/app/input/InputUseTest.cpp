@@ -209,11 +209,16 @@ TEST_CASE("the keyboard knows a race, and a replay while it runs") {
   KeyedGame played;
   CHECK(KeyboardUseOf(played.game) == Keyboard::Use{});
   played.GoTo(mode);
-  CHECK(KeyboardUseOf(played.game) == Keyboard::Use{.isRace = true});
+  // A replay picks its own views.
+  const bool isReplay = mode == MenuScreen::Choice::REPLAY;
+  const auto next = isReplay ? std::nullopt : std::optional(Control::VIEW_3);
+  CHECK(KeyboardUseOf(played.game) ==
+        Keyboard::Use{.isRace = true, .nextView = next});
   played.WaitFor(RaceScreen::Phase::RACE);
   const Keyboard::Use running{
       .isRace = true,
-      .isWatching = mode == MenuScreen::Choice::REPLAY,
+      .isWatching = isReplay,
+      .nextView = next,
   };
   CHECK(KeyboardUseOf(played.game) == running);
   // In its pause the button picks what to do.
@@ -242,6 +247,8 @@ TEST_CASE("in a race the player drives, the gamepad looks around too") {
   CHECK(use.isRacing);
   CHECK(use.canPause);
   CHECK(use.nextView == Control::VIEW_3);
+  // So does C on the keyboard.
+  CHECK(KeyboardUseOf(played.game).nextView == Control::VIEW_3);
 }
 
 TEST_CASE("Y goes back in the menu") {

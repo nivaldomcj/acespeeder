@@ -152,8 +152,9 @@ namespace ace::game {
 
     // seed: for what only shows, such as the machines the others show.
     // played: what to play back, in a replay; its machine is the setup's.
+    // view: which of the four the player's camera starts with.
     RaceScreen(const Course& course, const RaceSetup& setup, std::uint64_t seed,
-               Replay played = {});
+               Replay played = {}, int view = 1);
 
     std::optional<Event> Advance(const Course& course,
                                  const Controls& controls);
@@ -170,6 +171,9 @@ namespace ace::game {
     // Which of the four views the player's camera has, from 0 for the
     // nearest.
     [[nodiscard]] int PickedView() const;
+    // The same for a moment after the player has picked one, even if it was the
+    // one before too, to say so on the screen.
+    [[nodiscard]] std::optional<int> ViewShown() const;
     // Valid in a failure.
     [[nodiscard]] Failure FailureOf() const;
     [[nodiscard]] EndingStep CurrentEndingStep() const;
@@ -274,6 +278,8 @@ namespace ace::game {
     void GoTo(Phase next);
     // Starts the step of a phase anew.
     void Restart();
+    // Whether the player can pick a view now.
+    [[nodiscard]] bool TakesView() const;
 
     RaceMode mode = RaceMode::RACING;
     bool isAttract = false;
@@ -326,6 +332,8 @@ namespace ace::game {
     Sparks sparks;
     Smoke smoke;
     std::array<Rush, CARS> rushes;
+    // Since the player picked a view.
+    int viewTicks = LONG_AGO;
     Random chance;
     CourseDressing dressing;
   };

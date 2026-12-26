@@ -165,3 +165,19 @@ TEST_CASE("other keys do nothing") {
   Press(keyboard, SDL_SCANCODE_F5);
   CHECK(keyboard.TakeControls(MENU) == ControlSet{});
 }
+
+TEST_CASE("C goes on to the next view, once for each press") {
+  Keyboard keyboard;
+  const Keyboard::Use race{.isRace = true, .nextView = Control::VIEW_3};
+  Press(keyboard, SDL_SCANCODE_C);
+  CHECK(keyboard.TakeControls(race) == ControlSet{Control::VIEW_3});
+  // Held down it must not run through all of them.
+  CHECK(keyboard.TakeControls({.isRace = true, .nextView = Control::VIEW_4}) ==
+        ControlSet{});
+  LetGo(keyboard, SDL_SCANCODE_C);
+  CHECK(keyboard.TakeControls(race) == ControlSet{});
+  // Where there is none it does nothing, and doesn't count later.
+  Press(keyboard, SDL_SCANCODE_C);
+  CHECK(keyboard.TakeControls(MENU) == ControlSet{});
+  CHECK(keyboard.TakeControls(race) == ControlSet{});
+}

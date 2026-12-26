@@ -6,8 +6,10 @@
 namespace ace::game {
 
   RaceCamera::RaceCamera(const Course& course, const CarState& car,
-                         const Random& random)
-      : players(car), replay(random), place(FlyByCamera(course, car.pose, 0)) {}
+                         const Random& random, int view)
+      : players(car, view),
+        replay(random),
+        place(FlyByCamera(course, car.pose, 0)) {}
 
   void RaceCamera::FlyBy(const Course& course, const CarState& car,
                          const Controls& controls, int ticks) {

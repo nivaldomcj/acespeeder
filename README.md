@@ -136,7 +136,7 @@ Cross the finish line after the last lap before the time at the top left runs ou
 | Steer      | Left, Right     | left stick, directional pad         | left thumb   |
 | Push       | Enter, Space, X | A, X, right shoulder, right trigger | right thumb  |
 | Pause      | Esc             | Start, B, left shoulder             | upper corner |
-| Camera     | F1 to F4        | Y                                   | upper corner |
+| Camera     | C, F1 to F4     | Y                                   | upper corner |
 | Fullscreen | F11, Alt+Enter  |                                     |              |
 
 ### In the menu
@@ -145,7 +145,7 @@ In the menu, left and right turn to the next choice, also while held, Enter goes
 
 ### In a race
 
-A race starts with the fly-by, about 9 seconds in which the keys do nothing. Then Enter, Space or X pushes your machine (there is no brake) and left and right steer. Esc pauses, in a replay too. F1 to F4 pick how far behind your machine the camera is; a replay picks its own views.
+A race starts with the fly-by, about 9 seconds in which the keys do nothing. Then Enter, Space or X pushes your machine (there is no brake) and left and right steer. Esc pauses, in a replay too. C goes on to the next of four views from behind your machine, from near to very far, and F1 to F4 pick one of them; the picture says which it is, and the next race starts with it. A replay picks its own views.
 
 ### On a phone or tablet
 
@@ -165,7 +165,7 @@ Quality sets all of the graphics at once. ORIGINAL is the look of 2005. LOW has 
 
 Shadows has five kinds: OFF, LEGACY (the original's, black and hard), SOFT (a soft one on the road under each machine), MACHINES (they also throw one in the light of the sky) and EVERYTHING (so do buildings, gates, walls and bridges, and you drive through them). Speed Effects show how fast you are: the road smears as it goes past, more so on a boost, when your view also opens a little and the flames grow; SOFT smears a little, STRONG twice as much, and OFF is as in 2005. Smooth Edges is 2X or 4X, which is smoother still and asks more of the graphics chip; off, edges have steps. Glow is the soft light around flames, pads and lamps, with the flames' light on the road. Sky, Scenery (the gates and buildings) and Searchlights can be left out altogether.
 
-On the screen's page Resolution is the window's size; when you pull the window to another size or maximize it, the row shows that one, and picking a size again goes back to a window of it, also from fullscreen. Display goes into fullscreen and back, and Start Maximized is for the game's next start in a window; a phone or tablet has none of these three rows. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture brings back the original's 4:3. Map takes the small map of the course out of the race, or puts it back.
+On the screen's page Resolution is the window's size; when you pull the window to another size or maximize it, the row shows that one, and picking a size again goes back to a window of it, also from fullscreen. Display goes into fullscreen and back, and Start Maximized is for the game's next start in a window; a phone or tablet has none of these three rows. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture brings back the original's 4:3. Camera is how far behind your machine a race's camera is: the view you picked last, in a race or here. Map takes the small map of the course out of the race, or puts it back.
 
 Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
 

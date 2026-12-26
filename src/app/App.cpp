@@ -185,6 +185,7 @@ namespace ace::app {
                  SmoothingOf(game.Saved().options.graphics)),
         startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
+        keptView(game.Saved().options.cameraView),
         touches(platform::IS_PHONE),
         counterText(gpu) {
     SDL_Log("GPU driver: %s, on %s", SDL_GetGPUDeviceDriver(gpu.Device()),
@@ -295,6 +296,7 @@ namespace ace::app {
     KeepReplay();
     DeleteSave();
     KeepSave();
+    KeepView();
     // As the original's set-up of every race, the dressing restarts the
     // clock.
     const bool isDressed = pictures->Dress(game);
@@ -461,6 +463,13 @@ namespace ace::app {
     saveFiles.StartOver(game.Saved(), LayoutBeside(hasSettings), report);
     replays.DeletePlayers(report);
     game.NoteDeletion(isAll, replays.Find());
+  }
+
+  void App::KeepView() {
+    const int view = game.Saved().options.cameraView;
+    if (std::exchange(keptView, view) != view) {
+      KeepSettings();
+    }
   }
 
   void App::KeepSave() {

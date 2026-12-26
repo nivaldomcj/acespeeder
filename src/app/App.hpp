@@ -94,6 +94,9 @@ namespace ace::app {
     void DeleteSave();
     // Writes the save and the settings when the game has changed them.
     void KeepSave();
+    // Writes the settings alone when a race has changed the camera's view: the
+    // save stays as it is, and nothing more is written while the player drives.
+    void KeepView();
     [[nodiscard]] assets::Settings SettingsNow() const;
     // Writes the settings as they are now. Whether settings.ini has them.
     bool KeepSettings();
@@ -132,6 +135,8 @@ namespace ace::app {
     TouchButtons touchButtons;
 
     int savedCount = 0;
+    // The camera's that settings.ini has.
+    int keptView;
     int deletedCount = 0;
     int keptReplayCount = 0;
     platform::Keyboard keyboard;

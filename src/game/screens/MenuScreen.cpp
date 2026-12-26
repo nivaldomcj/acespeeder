@@ -616,6 +616,10 @@ namespace ace::game {
       case SettingRow::PICTURE:
         flip(options.widePicture);
         break;
+      case SettingRow::CAMERA:
+        options.cameraView =
+            Around(options.cameraView, step, Options::CAMERA_VIEWS);
+        break;
       case SettingRow::MAP:
         flip(options.showsMap);
         break;
@@ -827,7 +831,8 @@ namespace ace::game {
             rows.push_back(SettingRow::START_MAXIMIZED);
           }
         }
-        rows.insert(rows.end(), {SettingRow::PICTURE, SettingRow::MAP});
+        rows.insert(rows.end(),
+                    {SettingRow::PICTURE, SettingRow::CAMERA, SettingRow::MAP});
         return rows;
       }
       case SettingsPage::SOUND_AND_CONTROLS:

@@ -703,6 +703,44 @@ TEST_CASE("a replay's cameras are not the player's") {
   CHECK(!race.Screen().IsPlayersCamera());
 }
 
+TEST_CASE("a race starts with the view it is given, and says which is picked") {
+  const Course course = LongStraight();
+  RaceScreen screen(course, {}, 1, {}, 3);
+  CHECK(screen.PickedView() == 3);
+  CHECK(!screen.ViewShown());
+  ace::game::Controls controls;
+  const auto tick = [&](const ControlSet& held) {
+    controls.Advance(held);
+    screen.Advance(course, controls);
+  };
+  tick({Control::VIEW_1});
+  CHECK(screen.ViewShown() == 0);
+  // The one there is counts too: it says so again.
+  tick({});
+  tick({Control::VIEW_1});
+  int ticks = 0;
+  for (; screen.ViewShown(); ++ticks) {
+    REQUIRE(ticks < 100);
+    tick({});
+  }
+  // A second and a half.
+  CHECK(ticks == 45);
+  CHECK(screen.PickedView() == 0);
+}
+
+TEST_CASE("a replay picks its own views and says nothing of the player's") {
+  const Course course = LongStraight();
+  Replay replay;
+  replay.ticks.resize(200, {.button = true});
+  RaceScreen screen(course, {.mode = RaceMode::REPLAY}, 1, replay);
+  ace::game::Controls controls;
+  for (int i = 0; i < 400; ++i) {
+    controls.Advance(i % 50 == 0 ? ControlSet{Control::VIEW_4} : ControlSet{});
+    screen.Advance(course, controls);
+    REQUIRE(!screen.ViewShown());
+  }
+}
+
 TEST_CASE("what a zone does to a machine runs out in a failure too") {
   Course course = ace::tests::StraightCourse();
   course.baseTime = 2.0;

@@ -2,6 +2,7 @@
 
 #include "game/base/Fingerprint.hpp"
 
+#include <array>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -25,6 +26,13 @@ namespace ace::game {
     VIEW_3,
     VIEW_4,
     COUNT,
+  };
+
+  constexpr std::array VIEW_CONTROLS{
+      Control::VIEW_1,
+      Control::VIEW_2,
+      Control::VIEW_3,
+      Control::VIEW_4,
   };
 
   // The controls that are held down.

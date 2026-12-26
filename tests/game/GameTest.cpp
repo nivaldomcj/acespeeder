@@ -222,6 +222,31 @@ TEST_CASE("who goes to a race isn't leaving the game") {
   CHECK_FALSE(player.Played().IsLeaving());
 }
 
+TEST_CASE("the view picked in a race is the next one's too") {
+  Player player;
+  player.StartRace(Choice::PRACTICE);
+  CHECK(player.Race().PickedView() == 1);
+  player.FlyBy();
+  const int before = player.Played().SaveCount();
+  player.Press(Control::VIEW_4);
+  CHECK(player.Played().Saved().options.cameraView == 3);
+  // The save has nothing new: only the settings have it.
+  CHECK(player.Played().SaveCount() == before);
+  player.LeaveRace();
+  player.StartRace(Choice::PRACTICE, 1);
+  CHECK(player.Race().PickedView() == 3);
+}
+
+TEST_CASE("a replay leaves the player's view alone") {
+  Player player;
+  player.StartRace(Choice::REPLAY);
+  REQUIRE(player.Played().Setup().mode == ace::game::RaceMode::REPLAY);
+  // In its fly-by the keys still pick one, as in the original.
+  player.Press(Control::VIEW_4);
+  REQUIRE(player.Race().PickedView() == 3);
+  CHECK(player.Played().Saved().options.cameraView == 1);
+}
+
 TEST_CASE("the settings are saved when their page is left") {
   Player player;
   player.Choose(Choice::SETTINGS);

@@ -43,6 +43,12 @@ namespace ace::game {
       };
     }
 
+    bool IsViewPicked(const Controls& controls) {
+      return std::ranges::any_of(VIEW_CONTROLS, [&](Control control) {
+        return controls.IsPressed(control);
+      });
+    }
+
   }  // namespace
 
   RaceScreen::Word RaceScreen::WordOf(Failure failure) {
@@ -58,14 +64,14 @@ namespace ace::game {
   }
 
   RaceScreen::RaceScreen(const Course& course, const RaceSetup& setup,
-                         std::uint64_t seed, Replay played)
+                         std::uint64_t seed, Replay played, int view)
       : mode(setup.mode),
         isAttract(setup.isAttract),
         isLastCourse(setup.course.course == CoursesIn(setup.course.stage) - 1),
         retries(setup.retries),
         replay(std::move(played)),
         cars(LineUp(course, setup.power)),
-        camera(course, cars.front().State(), Random(~seed)),
+        camera(course, cars.front().State(), Random(~seed), view),
         chance(seed + 1) {
     lastZoneAges.fill(LONG_AGO);
     if (mode == RaceMode::REPLAY) {
@@ -91,6 +97,10 @@ namespace ace::game {
     bumps.clear();
     sounds = {};
     lastMessage = std::exchange(message, std::nullopt);
+    ++viewTicks;
+    if (TakesView() && IsViewPicked(controls)) {
+      viewTicks = 0;
+    }
     doors.Advance();
     if (isAttract && controls.IsPressed(Control::BUTTON) &&
         (phase == Phase::FLY_BY || phase == Phase::RACE ||
@@ -699,6 +709,17 @@ namespace ace::game {
 
   bool RaceScreen::IsPlayersCamera() const {
     return camera.IsPlayers();
+  }
+
+  bool RaceScreen::TakesView() const {
+    return mode != RaceMode::REPLAY &&
+           (phase == Phase::FLY_BY || phase == Phase::RACE);
+  }
+
+  std::optional<int> RaceScreen::ViewShown() const {
+    constexpr int SHOWN_FOR = 45;
+    return viewTicks < SHOWN_FOR && TakesView() ? std::optional(PickedView())
+                                                : std::nullopt;
   }
 
   bool RaceScreen::IsFlyingBy() const {

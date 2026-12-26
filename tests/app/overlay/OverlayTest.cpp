@@ -390,6 +390,54 @@ TEST_CASE("in a wide picture the race's display goes along with its sides") {
   CHECK(moves.size() == 18);
 }
 
+TEST_CASE("a picked view of the camera is named for a moment") {
+  Shown shown(ace::tests::StraightCourse());
+  const auto line = [&] {
+    std::optional<TextLine> found;
+    for (const TextLine& each : shown.Now().lines) {
+      if (each.text.starts_with("Camera: ")) {
+        CHECK(!found);
+        found = each;
+      }
+    }
+    return found;
+  };
+  CHECK(!line());
+  // In the fly-by, below the word Start.
+  while (!shown.race.Screen().MessageShown()) {
+    REQUIRE(shown.race.Screen().IsFlyingBy());
+    shown.race.Tick();
+  }
+  shown.race.Tick({Control::VIEW_1});
+  const TextLine flying = line().value_or(TextLine{});
+  CHECK(flying.text == "Camera: NEAR");
+  shown.race.FlyBy();
+  shown.race.Hold({Control::BUTTON}, 50);
+  REQUIRE(shown.race.Screen().CurrentPhase() ==
+          ace::game::RaceScreen::Phase::RACE);
+  CHECK(!line());
+  const std::vector<std::pair<Control, std::string>> views{
+      {Control::VIEW_2, "Camera: NORMAL"},
+      {Control::VIEW_3, "Camera: FAR"},
+      {Control::VIEW_4, "Camera: VERY FAR"},
+  };
+  const auto known = ace::app::RaceLetters(Texts()).lines;
+  for (const auto& [control, text] : views) {
+    shown.race.Tick({control});
+    const TextLine now = line().value_or(TextLine{});
+    CHECK(now.text == text);
+    CHECK(now.align == Align::CENTER);
+    CHECK(now.x == 320.0f);
+    CHECK(now.y < flying.y);
+    // Its letters are drawn before the race, not in it.
+    CHECK(std::ranges::count(known, text, &TextLine::text) == 1);
+    shown.race.Tick();
+  }
+  // Not over the pause's words.
+  shown.race.Press(Control::BACK);
+  CHECK(!line());
+}
+
 TEST_CASE("a replay's label is on the right of a wide picture") {
   const Course course = ace::tests::StraightCourse();
   RaceSetup setup{.mode = RaceMode::REPLAY};
@@ -860,6 +908,18 @@ TEST_CASE("each step of the speed effects has its name") {
   }
 }
 
+TEST_CASE("each view of the camera has its name") {
+  Menu menu;
+  menu.OpenSettings(SCREEN);
+  for (int row = 0; row < 4; ++row) {
+    menu.Press(Control::DOWN);
+  }
+  for (const std::string view : {"FAR", "VERY FAR", "NEAR", "NORMAL"}) {
+    menu.Press(Control::RIGHT);
+    CHECK(LineOf(menu.Now(), view));
+  }
+}
+
 TEST_CASE("the screen's page shows how it is set, and less on a phone") {
   const std::string off = Texts().Get(Text::OPTION_OFF);
   SaveData save;
@@ -872,15 +932,18 @@ TEST_CASE("the screen's page shows how it is set, and less on a phone") {
                              {resolution, Texts().Get(Text::OPTION_SCREEN_640)},
                              {"Start Maximized", off},
                              {"Picture", "4:3"},
+                             {"Camera", "NORMAL"},
                              {"Map", "ON"}});
   menu.Press(Control::RIGHT);
   CHECK(RowsOf(menu) == Rows{{"Display", "FULLSCREEN"},
                              {resolution, Texts().Get(Text::OPTION_SCREEN_640)},
                              {"Picture", "4:3"},
+                             {"Camera", "NORMAL"},
                              {"Map", "ON"}});
   Menu phone({}, false);
   phone.OpenSettings(SCREEN);
-  CHECK(RowsOf(phone) == Rows{{"Picture", "WIDE"}, {"Map", "ON"}});
+  CHECK(RowsOf(phone) ==
+        Rows{{"Picture", "WIDE"}, {"Camera", "NORMAL"}, {"Map", "ON"}});
 }
 
 TEST_CASE("the sound's page shows how it is set") {

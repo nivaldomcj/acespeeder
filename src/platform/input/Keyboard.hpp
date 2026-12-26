@@ -5,13 +5,14 @@
 #include <SDL3/SDL.h>
 
 #include <bitset>
+#include <optional>
 
 namespace ace::platform {
 
   // Ctrl and D pressed down, which are for the counter of pictures.
   bool IsCounterKey(const SDL_Event& event);
 
-  // The keys that work the game: the original's but for Ctrl, and Esc.
+  // The keys that work the game: the original's but for Ctrl, and Esc and C.
   class Keyboard {
   public:
     // What the keys do on the screen the game is on.
@@ -20,6 +21,8 @@ namespace ace::platform {
       bool isRace = false;
       // While a replay the player picked runs, the button's keys do nothing.
       bool isWatching = false;
+      // What C does in a race: it picks the view after the one there is.
+      std::optional<game::Control> nextView;
 
       bool operator==(const Use&) const = default;
     };

@@ -833,13 +833,30 @@ TEST_CASE("only a window has a row on how it starts") {
   OpenMenu open({}, save);
   open.OpenSettings(SettingsPage::SCREEN);
   CHECK(open.Menu().Rows(save.options) ==
-        std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::PICTURE, Row::MAP});
+        std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::PICTURE, Row::CAMERA,
+                    Row::MAP});
   // Back in a window, it is there again.
   open.Press(Control::RIGHT);
   CHECK(!open.Settings().fullscreen);
   CHECK(open.Menu().Rows(open.Settings()) ==
         std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::START_MAXIMIZED,
-                    Row::PICTURE, Row::MAP});
+                    Row::PICTURE, Row::CAMERA, Row::MAP});
+}
+
+TEST_CASE("the camera goes through its four views, either way") {
+  OpenMenu open;
+  open.OpenSettings(SettingsPage::SCREEN);
+  open.GoTo(Row::CAMERA);
+  // From the one that every race of the original starts with.
+  REQUIRE(open.Settings().cameraView == 1);
+  for (const int right : {2, 3, 0, 1}) {
+    open.Press(Control::RIGHT);
+    CHECK(open.Settings().cameraView == right);
+  }
+  for (const int left : {0, 3}) {
+    open.Press(Control::LEFT);
+    CHECK(open.Settings().cameraView == left);
+  }
 }
 
 TEST_CASE("the row chosen can go when the window turns fullscreen") {
@@ -874,7 +891,8 @@ TEST_CASE("a phone has no window to set") {
   press(Control::DOWN);
   press(Control::BUTTON);
   REQUIRE(menu.CurrentSettings() == SettingsPage::SCREEN);
-  CHECK(menu.Rows(save.options) == std::vector{Row::PICTURE, Row::MAP});
+  CHECK(menu.Rows(save.options) ==
+        std::vector{Row::PICTURE, Row::CAMERA, Row::MAP});
   CHECK(menu.ChosenRow() == Row::PICTURE);
 }
 

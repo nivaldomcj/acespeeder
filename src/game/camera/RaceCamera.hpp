@@ -21,8 +21,10 @@ namespace ace::game {
   // the race and decides nothing in it.
   class RaceCamera {
   public:
-    // random: for the shots of a replay.
-    RaceCamera(const Course& course, const CarState& car, const Random& random);
+    // random: for the shots of a replay. view: the player's, as
+    // PlayersCamera's.
+    RaceCamera(const Course& course, const CarState& car, const Random& random,
+               int view);
 
     // The player can pick a view already; it shows after the flying start.
     void FlyBy(const Course& course, const CarState& car,

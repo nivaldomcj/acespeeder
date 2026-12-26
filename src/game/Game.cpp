@@ -196,6 +196,12 @@ namespace ace::game {
     const std::optional<RaceScreen::Event> event =
         race.Advance(course, controls);
     sounds = race.Sounds();
+    // The next race starts with it. It is a setting only, so the save has
+    // nothing new.
+    if (race.PickedView() != save.options.cameraView &&
+        setup.mode != RaceMode::REPLAY) {
+      save.options.cameraView = race.PickedView();
+    }
     if (!event) {
       return;
     }
@@ -351,8 +357,9 @@ namespace ace::game {
     PlayTune(Tune::FIRST_COURSE + course.music);
     switch (destination) {
       case Destination::RACE:
-        screen = RaceScreen(course, setup, looks.Next(),
-                            std::exchange(nextReplay, {}));
+        screen =
+            RaceScreen(course, setup, looks.Next(),
+                       std::exchange(nextReplay, {}), save.options.cameraView);
         break;
       case Destination::COURSE_DEMO:
         screen = CourseDemoScreen(course, looks.Next());

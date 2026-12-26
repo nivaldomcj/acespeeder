@@ -91,6 +91,7 @@ namespace ace::game {
   // The options, which the menu's settings change.
   struct Options {
     static constexpr int SCREEN_SIZES = 3;
+    static constexpr int CAMERA_VIEWS = 4;
 
     Graphics graphics;
     // The player's own while a preset is on, to come back to.
@@ -114,6 +115,10 @@ namespace ace::game {
     bool startsMaximized = false;
     // Whether a race shows the small map of its course.
     bool showsMap = true;
+    // How far behind the machine a race's camera is, from 0 for the nearest
+    // (PlayersCamera): the one picked last, in a race or in the settings. The
+    // original starts every race with the second.
+    int cameraView = 1;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;

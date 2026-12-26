@@ -92,7 +92,8 @@ namespace ace::game {
     // How many times the game has changed what it saves: whoever runs it
     // writes the save and the settings when this goes up. The original
     // writes savedata.dat at each of these moments but one: when the player
-    // picks a race, which only the menu's next opening needs.
+    // picks a race, which only the menu's next opening needs. A view of the
+    // camera picked in a race doesn't count: it is in the settings alone.
     [[nodiscard]] int SaveCount() const;
 
     // How many times the player has deleted the saved game: whoever runs the

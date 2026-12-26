@@ -264,6 +264,8 @@ namespace ace::app {
           return "Start Maximized";
         case SettingRow::PICTURE:
           return "Picture";
+        case SettingRow::CAMERA:
+          return "Camera";
         case SettingRow::MAP:
           return "Map";
         case SettingRow::MUSIC:
@@ -332,6 +334,8 @@ namespace ace::app {
           return OnOrOff(options.startsMaximized, texts);
         case SettingRow::PICTURE:
           return options.widePicture ? "WIDE" : "4:3";
+        case SettingRow::CAMERA:
+          return std::string(CameraViewText(options.cameraView));
         case SettingRow::MAP:
           return OnOrOff(options.showsMap, texts);
         case SettingRow::MUSIC:

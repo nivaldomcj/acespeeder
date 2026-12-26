@@ -46,6 +46,14 @@ namespace ace::assets {
         "strong",
     };
 
+    // The nearest first.
+    constexpr std::array<std::string_view, game::Options::CAMERA_VIEWS> CAMERAS{
+        "near",
+        "normal",
+        "far",
+        "very far",
+    };
+
     constexpr std::string_view HEADING =
         "# AceSpeeder's settings, written again whenever one changes. A line\n"
         "# that can't be read gives its setting the first value.\n";
@@ -250,6 +258,8 @@ namespace ace::assets {
       } else if (name == "maximized") {
         options.startsMaximized =
             ReadOnOrOff(value).value_or(first.startsMaximized);
+      } else if (name == "camera") {
+        options.cameraView = PlaceIn(CAMERAS, value).value_or(first.cameraView);
       } else if (name == "map") {
         options.showsMap = ReadOnOrOff(value).value_or(first.showsMap);
       }
@@ -359,15 +369,16 @@ namespace ace::assets {
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
         "[screen]\n{}wide = {}\n{}fullscreen = {}\nmaximized = {}\n"
-        "map = {}\n\n"
+        "camera = {}\nmap = {}\n\n"
         "{}"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
         GraphicsLines(options.graphics), OnOrOffText(options.widePicture),
         SizeLines(options), OnOrOffText(options.fullscreen),
-        OnOrOffText(options.startsMaximized), OnOrOffText(options.showsMap),
-        custom, OnOrOffText(options.vibration),
+        OnOrOffText(options.startsMaximized),
+        CAMERAS.at(static_cast<std::size_t>(options.cameraView)),
+        OnOrOffText(options.showsMap), custom, OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

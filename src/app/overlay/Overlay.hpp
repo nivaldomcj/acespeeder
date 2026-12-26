@@ -87,6 +87,9 @@ namespace ace::app {
   std::string StageText(const assets::GameText& texts, assets::Text key,
                         int stage, std::optional<int> course = std::nullopt);
 
+  // How far behind the machine a race's camera is (Options::cameraView).
+  std::string_view CameraViewText(int view);
+
   // The power left in whole percent: 100 only while none is lost, and 0 only
   // when none is left.
   std::string PowerText(float power);

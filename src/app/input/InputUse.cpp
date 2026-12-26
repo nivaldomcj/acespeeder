@@ -25,14 +25,9 @@ namespace ace::app {
 
     // The control that picks the view after the one picked now.
     game::Control NextView(const RaceScreen& race) {
-      constexpr std::array VIEWS{
-          game::Control::VIEW_1,
-          game::Control::VIEW_2,
-          game::Control::VIEW_3,
-          game::Control::VIEW_4,
-      };
-      return VIEWS.at(static_cast<std::size_t>(race.PickedView() + 1) %
-                      VIEWS.size());
+      return game::VIEW_CONTROLS.at(
+          static_cast<std::size_t>(race.PickedView() + 1) %
+          game::VIEW_CONTROLS.size());
     }
 
     // The side of the answer chosen in the menu's question.
@@ -49,12 +44,17 @@ namespace ace::app {
 
   platform::Keyboard::Use KeyboardUseOf(const game::Game& game) {
     const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
-    return {
+    platform::Keyboard::Use use{
         .isRace = race != nullptr,
         .isWatching = race != nullptr && IsRacing(*race) &&
                       game.Setup().mode == game::RaceMode::REPLAY &&
                       !game.Setup().isAttract,
     };
+    if (const RaceScreen* const own = OwnRace(game);
+        own != nullptr && (IsRacing(*own) || own->IsFlyingBy())) {
+      use.nextView = NextView(*own);
+    }
+    return use;
   }
 
   platform::Touches::Use TouchUseOf(const game::Game& game) {

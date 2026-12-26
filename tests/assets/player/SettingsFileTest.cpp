@@ -54,6 +54,7 @@ namespace {
                 .fullscreen = true,
                 .startsMaximized = true,
                 .showsMap = false,
+                .cameraView = 3,
             },
         .lastRace =
             {
@@ -87,6 +88,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "picked =\n"
                                          "fullscreen = on\n"
                                          "maximized = on\n"
+                                         "camera = very far\n"
                                          "map = off\n"
                                          "\n"
                                          "[controls]\n"
@@ -105,7 +107,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                  "textures = enlarged\nskylight = on\nreflections = on\n"
                  "shadows = machines\nspeed = soft\nwide = on\nsize = 640x480\n"
                  "window =\npicked =\nfullscreen = off\nmaximized = off\n"
-                 "map = on\n") != std::string::npos);
+                 "camera = normal\nmap = on\n") != std::string::npos);
   // Only who has some while a preset is on has a section for them.
   CHECK(first.find("[custom]") == std::string::npos);
   CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
@@ -234,6 +236,22 @@ TEST_CASE("a preset from before the speed effects stays that preset") {
   own.options.graphics.skyLight = false;
   own.options.graphics.reflections = false;
   CHECK(ReadSettings(withoutSpeed(WriteSettings(own))) == own);
+}
+
+TEST_CASE("each view of the camera has its name in the file") {
+  const auto [view, name] = GENERATE(table<int, std::string_view>({
+      {0, "near"},
+      {1, "normal"},
+      {2, "far"},
+      {3, "very far"},
+  }));
+  Settings settings;
+  settings.options.cameraView = view;
+  const std::string text = WriteSettings(settings);
+  CHECK(text.find(std::format("camera = {}\n", name)) != std::string::npos);
+  CHECK(ReadSettings(text) == settings);
+  // As in every race before, where a file says nothing or nonsense.
+  CHECK(ReadSettings("[screen]\ncamera = 9\n").options.cameraView == 1);
 }
 
 TEST_CASE("the size chosen is the size at the next start") {
