@@ -202,6 +202,13 @@ namespace ace::render {
     }
   }
 
+  void DrawnModel::AddTo(std::vector<Caster>& casters,
+                         const Placement& placement) const {
+    for (const Part& part : parts) {
+      casters.push_back({.mesh = &part.mesh, .placement = placement});
+    }
+  }
+
   const math::Vector3& DrawnModel::Middle() const {
     return middle;
   }

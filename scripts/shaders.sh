@@ -107,7 +107,10 @@ getDxc
       }
     echo
     echo "constexpr std::string_view ${constant}_MSL = R\"MSL("
-    spirv-cross "$work/shader.spv" --msl --msl-version 20100
+    # With the numbers that the source gives its textures and uniforms: else
+    # they are counted in the order in which the shader first uses them.
+    spirv-cross "$work/shader.spv" --msl --msl-version 20100 \
+      --msl-decoration-binding
     echo ")MSL\";"
     echo
     echo "constexpr auto ${constant}_SPIRV = std::to_array<std::uint32_t>({"

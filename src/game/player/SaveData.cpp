@@ -28,6 +28,7 @@ namespace ace::game {
             graphics == 0 || graphics == 2 || graphics == 3 || graphics == 6,
         .glow = options.glow,
         .skyLight = options.newLook,
+        .shadows = options.shadows,
     };
   }
 
@@ -99,6 +100,7 @@ namespace ace::game {
     fingerprint.Add(options.glow);
     fingerprint.Add(options.showsMap);
     fingerprint.Add(options.newLook);
+    fingerprint.Add(static_cast<int>(options.shadows));
     const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
     fingerprint.Add(ownSize.width);
     fingerprint.Add(ownSize.height);

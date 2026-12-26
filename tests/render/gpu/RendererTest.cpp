@@ -899,6 +899,43 @@ TEST_CASE("added meshes brighten and don't hide what comes after") {
              {.red = 0.6f, .green = 0.8f}));
 }
 
+TEST_CASE("a shade takes light away, and doesn't hide what comes after") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh orange(gpu.Get(), Square(ORANGE));
+  const Mesh dark(gpu.Get(), Square({.red = 0.5f, .green = 0.25f}));
+  const Mesh green(gpu.Get(), Square({.green = 0.4f}));
+  const auto draw = [&](const std::vector<SceneItem>& items) {
+    Scene scene = SceneOf(items);
+    scene.background = {.red = 1.0f, .green = 1.0f, .blue = 1.0f};
+    return PixelAt(renderer.Draw(scene, SIZE, SIZE), 32, 32);
+  };
+  Look shade{.blend = Blend::SHADE};
+  constexpr Color SHADED{.red = 0.4f, .green = 0.3f, .blue = 0.2f};
+  CHECK(Near(draw({At(orange, 11.0f), At(dark, 10.0f, shade)}), SHADED));
+  CHECK(
+      Near(draw({At(dark, 10.0f, shade), At(green, 10.5f)}), {.green = 0.4f}));
+  // Behind something it takes nothing.
+  CHECK(Near(draw({At(orange, 10.0f), At(dark, 11.0f, shade)}), ORANGE));
+  // Fog takes it away, and doesn't shine by itself.
+  shade.fog = Fog{.color = {.green = 1.0f}, .start = 1.0f, .end = 5.0f};
+  CHECK(Near(draw({At(orange, 11.0f), At(dark, 10.0f, shade)}), ORANGE));
+}
+
+TEST_CASE("a shade hides nothing of a glow behind it") {
+  const TestGpu gpu;
+  PictureRenderer renderer(gpu.Get());
+  const Mesh shining(gpu.Get(), Square(ORANGE));
+  const Mesh black(gpu.Get(), Square({}));
+  const auto beside = [&](const std::vector<SceneItem>& items) {
+    return PixelAt(renderer.Draw(SceneOf(items), SIZE, SIZE), 32, 13);
+  };
+  const SceneItem lamp = At(shining, 10.0f, {.glow = 1.0f});
+  const auto alone = beside({lamp});
+  REQUIRE(alone.at(0) > 5);
+  CHECK(beside({lamp, At(black, 9.0f, {.blend = Blend::SHADE})}) == alone);
+}
+
 TEST_CASE("a wireframe shows only the triangles' edges") {
   const TestGpu gpu;
   PictureRenderer renderer(gpu.Get());

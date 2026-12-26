@@ -123,11 +123,15 @@ namespace ace::app {
       constexpr float FULL_PUSH = 1.0f;
       for (int car = 1; car < game::CARS; ++car) {
         const game::CarPicture picture = race.PictureOf(car, part);
-        const render::Placement machine = PlacementOf(picture.machine);
-        AddMachine(scene.items, models, race.MachineOf(car) + 1, machine,
-                   ShadowOf(picture), FULL_PUSH, ticks, haze,
-                   render::SkyOver(course, race.SegmentOf(car),
-                                   picture.machine.position));
+        const render::Placement machine =
+            around.Lowered(PlacementOf(picture.machine));
+        const int number = race.MachineOf(car) + 1;
+        const float skyOver = render::SkyOver(course, race.SegmentOf(car),
+                                              picture.machine.position);
+        around.AddShadow(scene, models, number, machine, ShadowOf(picture),
+                         skyOver);
+        AddMachine(scene.items, models, number, machine, FULL_PUSH, ticks, haze,
+                   skyOver);
         if (const auto shadow = ShadowOf(picture)) {
           around.AddFlameSpot(scene, machine, *shadow,
                               race.RoomBeside(course, car));
@@ -197,8 +201,7 @@ namespace ace::app {
     // them.
     std::vector<render::SceneItem> unused;
     for (int machine = 1; machine <= game::MACHINES; ++machine) {
-      AddMachine(unused, Models(), machine, {}, render::Placement{}, 0.0f,
-                 0.0f);
+      AddMachine(unused, Models(), machine, {}, 0.0f, 0.0f);
     }
   }
 
@@ -236,12 +239,20 @@ namespace ace::app {
             },
         },
         game.CurrentScreen());
-    if (next == nullptr || !loaded || dressing == *next) {
+    const game::Detail wanted = DetailOf(game.Saved().options);
+    if (next == nullptr || !loaded || (dressing == *next && detail == wanted)) {
       return isOtherLook;
     }
     dressing = *next;
-    course.emplace(*gpu, *loaded, Models(), next->searchlights, next->tinted,
-                   DetailOf(game.Saved().options));
+    detail = wanted;
+    const render::DrawnCourse& dressed = course.emplace(
+        *gpu, *loaded, Models(), next->searchlights, next->tinted, wanted);
+    // As with the machines themselves: not with the first picture.
+    render::Scene unused;
+    for (int machine = 1; machine <= game::MACHINES; ++machine) {
+      dressed.AddShadow(unused, Models(), machine, {}, render::Placement{},
+                        1.0f);
+    }
     return true;
   }
 
@@ -364,22 +375,37 @@ namespace ace::app {
     render::Scene scene =
         around.MakeScene(camera.position, camera.orientation, ticks);
     const game::Course& road = game.CurrentCourse();
-    AddMachine(scene.items, Models(), game.Setup().machine + 1,
-               PlacementOf(car.machine), ShadowOf(car), car.push, ticks,
-               around.Haze(),
-               render::SkyOver(road, race.SegmentOf(0), car.machine.position));
-    AddZone(scene, Models(), race.ZoneOn(road, 0, part),
-            PlacementOf(car.machine), ticks, around.Haze());
+    const int number = game.Setup().machine + 1;
+    const render::Placement machine = around.Lowered(PlacementOf(car.machine));
+    const float skyOver =
+        render::SkyOver(road, race.SegmentOf(0), car.machine.position);
+    around.AddShadow(scene, Models(), number, machine, ShadowOf(car), skyOver);
+    AddMachine(scene.items, Models(), number, machine, car.push, ticks,
+               around.Haze(), skyOver);
+    AddZone(scene, Models(), race.ZoneOn(road, 0, part), machine, ticks,
+            around.Haze());
+    // Without power it burns where it is drawn. One that has fallen off does so
+    // on the ground, where the game has it.
+    const math::Vector3 away =
+        race.FailureOf() == RaceScreen::Failure::POWER_DOWN
+            ? machine.position - car.machine.position
+            : math::Vector3{};
     if (const auto ring = race.RingAround(part)) {
-      AddEffect(scene.items, Models(), render::Effect::RING,
-                PlacementOf(ring->pose), ring->progress, ticks, around.Haze());
+      render::Placement place = PlacementOf(ring->pose);
+      place.position = place.position + away;
+      AddEffect(scene.items, Models(), render::Effect::RING, place,
+                ring->progress, ticks, around.Haze());
     }
-    around.AddFlameLight(scene, PlacementOf(car.machine), car.push);
+    around.AddFlameLight(scene, machine, car.push);
     AddRivals(scene, Models(), race, road, around, part, ticks);
     around.AddSearchlights(scene, ticks);
     particles.Add(scene.items, Models().Textures(), race.SparksOff(),
-                  car.machine, camera.orientation, part);
-    particles.Add(scene.items, Models().Textures(), race.SmokeOver(),
+                  {
+                      .position = machine.position,
+                      .orientation = machine.orientation,
+                  },
+                  camera.orientation, part);
+    particles.Add(scene.items, Models().Textures(), race.SmokeOver(), away,
                   camera.orientation, part);
     return scene;
   }

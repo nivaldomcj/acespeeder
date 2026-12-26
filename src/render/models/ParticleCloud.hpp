@@ -22,10 +22,10 @@ namespace ace::render {
     void Add(std::vector<SceneItem>& items, TextureCache& textures,
              const game::Sparks& sparks, const math::Pose& machine,
              const math::Orientation& camera, float part) const;
-    // Original: 0x41f9e0.
+    // away: how far from where the game has the smoke. Original: 0x41f9e0.
     void Add(std::vector<SceneItem>& items, TextureCache& textures,
-             const game::Smoke& smoke, const math::Orientation& camera,
-             float part) const;
+             const game::Smoke& smoke, const math::Vector3& away,
+             const math::Orientation& camera, float part) const;
 
   private:
     // Two units wide and high.

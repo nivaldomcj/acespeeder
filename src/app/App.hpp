@@ -99,6 +99,8 @@ namespace ace::app {
     bool KeepSettings();
     // Writes the race the player has just chosen to keep.
     void KeepReplay();
+    // Before the clock starts for a course: what its first picture needs.
+    void ReadyRenderer();
     void Draw(const render::Scene& scene);
 
     assets::DataFolder data;

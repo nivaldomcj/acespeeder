@@ -257,7 +257,7 @@ namespace ace::render {
       return shining.item->look.blend == Blend::COVER;
     });
     for (const SceneItem& item : scene.items) {
-      if (item.look.glow > 0.0f || item.look.blend == Blend::ADD) {
+      if (item.look.glow > 0.0f || item.look.blend != Blend::COVER) {
         continue;
       }
       const Ball ball = BallAround(item);

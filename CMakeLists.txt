@@ -143,6 +143,7 @@ add_library(ace_render STATIC
   src/render/course/Searchlights.cpp
   src/render/course/SkyLight.cpp
   src/render/course/SkyMirror.cpp
+  src/render/course/SkyShadows.cpp
   src/render/course/SkyTop.cpp
   src/render/gpu/Glow.cpp
   src/render/gpu/Gpu.cpp
@@ -150,11 +151,13 @@ add_library(ace_render STATIC
   src/render/gpu/Renderer.cpp
   src/render/gpu/Scene.cpp
   src/render/gpu/ScreenCells.cpp
+  src/render/gpu/ShadowMap.cpp
   src/render/models/DrawnModel.cpp
   src/render/models/ModelCache.cpp
   src/render/models/ModelLook.cpp
   src/render/models/ParticleCloud.cpp
   src/render/models/PropModels.cpp
+  src/render/models/SoftShadow.cpp
   src/render/text/Font.cpp
   src/render/text/Rim.cpp
   src/render/text/TekturFont.cpp
@@ -517,13 +520,16 @@ if(ACE_TESTS)
       tests/render/course/SearchlightsTest.cpp
       tests/render/course/SkyLightTest.cpp
       tests/render/course/SkyMirrorTest.cpp
+      tests/render/course/SkyShadowsTest.cpp
       tests/render/course/SkyTopTest.cpp
       tests/render/gpu/RendererTest.cpp
       tests/render/gpu/SceneTest.cpp
+      tests/render/gpu/ShadowMapTest.cpp
       tests/render/gpu/ScreenCellsTest.cpp
       tests/render/models/DrawnModelTest.cpp
       tests/render/models/ModelLookTest.cpp
       tests/render/models/PropModelsTest.cpp
+      tests/render/models/SoftShadowTest.cpp
       tests/render/text/TekturFontTest.cpp
       tests/render/text/TextTest.cpp
       tests/render/text/VgaFontTest.cpp

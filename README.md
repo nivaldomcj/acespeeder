@@ -24,7 +24,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - Flames, boost pads and the tunnels' lamps have a soft glow, and the flames light the road.
 - The road, the buildings and the machines stand in the light of their sky, warm at sunset and cold at night, with a bright and a shaded side; in the original they look the same under every sky.
 - The machines' paint mirrors the sky and its clouds, and the light glides over it as a bright spot, where in the original whole panels turn white.
-- Every machine has a shadow, not only yours.
+- Every machine has a shadow, not only yours, and it lies on the road, with a soft edge. On the side away from the sky's light machines throw a second one in their own shape, and if you like, so do the buildings, the gates and the walls.
 - The searchlights no longer shine through the road, and their beams have soft edges.
 - A small map in the corner shows the course and where every machine is on it.
 - The power bar also says how much is left, in percent.

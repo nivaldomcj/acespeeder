@@ -8,7 +8,9 @@
 #include "render/course/Searchlights.hpp"
 #include "render/course/SkyLight.hpp"
 #include "render/course/SkyMirror.hpp"
+#include "render/course/SkyShadows.hpp"
 #include "render/course/SkyTop.hpp"
+#include "render/models/SoftShadow.hpp"
 
 #include <algorithm>
 #include <array>
@@ -107,6 +109,29 @@ namespace ace::render {
       return corners;
     }
 
+    // Lies flat and is 1 to each side, with one picture on all of it.
+    std::vector<Vertex> BuildSquare() {
+      const auto corner = [](float x, float z) {
+        return Vertex{
+            .position = {.x = x, .z = z},
+            .u = 0.5f + 0.5f * x,
+            .v = 0.5f + 0.5f * z,
+        };
+      };
+      return {
+          corner(-1.0f, -1.0f), corner(-1.0f, 1.0f), corner(1.0f, 1.0f),
+          corner(-1.0f, -1.0f), corner(1.0f, 1.0f),  corner(1.0f, -1.0f),
+      };
+    }
+
+    // How much lower our shadows have a machine drawn, of the 20 it floats over
+    // the road. In a full turn a wing tip comes down by up to 4, and by 2 more
+    // as it lands: any lower and it would be in the road.
+    constexpr float LOWER = 14.0f;
+
+    // How large the shadows' models are drawn, and with them the soft ones.
+    constexpr float SHADOW_SIZE = 20.0f;
+
     // How bright the glow is around the tunnels' lamps and the pads.
     constexpr float LAMP_GLOW = 1.5f;
     constexpr float PAD_GLOW = 0.6f;
@@ -148,6 +173,7 @@ namespace ace::render {
         detail(detail),
         beam(gpu, BuildBeam()),
         spot(gpu, BuildSpot()),
+        square(gpu, BuildSquare()),
         beamTexture(models.Textures().Find("search.bmp")),
         padTexture(models.Textures().Find("jboard.bmp", nullptr,
                                           Texture::Sizes::OF_SHEET)) {
@@ -170,24 +196,36 @@ namespace ace::render {
         models.Textures().Find(std::format("course{}.bmp", set), RoadSheet);
     original.direction = CourseLight(course).forward;
     light = original;
+    const bool hasCourseShadows = detail.shadows == game::Shadows::EVERYTHING;
+    const bool hasThrownShadows = AreThrown(detail.shadows);
     const auto groundPicture =
-        detail.skyLight && detail.sky && picture
+        (detail.skyLight || hasThrownShadows) && detail.sky && picture
             ? models.Textures().Read(std::format("ground{}.bmp", set))
             : std::nullopt;
-    if (groundPicture) {
-      const auto [ofCourse, ofMachines] =
-          LightsOf(*picture, *groundPicture, original.direction);
-      skyLight = ofCourse;
-      light = ofMachines;
+    const auto lights = groundPicture
+                            ? std::optional(LightsOf(*picture, *groundPicture,
+                                                     original.direction))
+                            : std::nullopt;
+    if (hasThrownShadows) {
+      shadows =
+          ShadowsUnder(lights ? lights->course : original, hasCourseShadows);
+    }
+    if (detail.skyLight && lights) {
+      skyLight = lights->course;
+      light = lights->machines;
       surroundings =
           models.Textures().FindMade(std::format("surroundings{}", set), [&] {
             return SurroundingsOf(models, set, *picture,
                                   ColorOfRows(*groundPicture, 0.0f, 1.0f),
-                                  ofCourse.above);
+                                  lights->course.above);
           });
     }
 
-    for (RoadPiece& piece : BuildRoad(course, tinted)) {
+    std::vector<RoadPiece> pieces = BuildRoad(course, tinted);
+    if (hasCourseShadows) {
+      casters = MeshOf(gpu, CastersOf(course, pieces, detail.objects, models));
+    }
+    for (RoadPiece& piece : pieces) {
       std::ranges::for_each(piece.textured, MoveToRoadSheet);
       const game::CourseSegment& segment = course.segments.at(road.size());
       road.push_back({
@@ -232,6 +270,8 @@ namespace ace::render {
                                float ticks,
                                const std::optional<math::Pose>& sign) const {
     Scene scene = EmptyScene(viewer, orientation);
+    // Where what moves throws its shadow, if all of the course does.
+    std::vector<Caster> throwing;
     for (const Standing& standing : startSign) {
       Placement placement = standing.placement;
       if (sign && &standing == &startSign.front()) {
@@ -239,39 +279,28 @@ namespace ace::render {
         placement.orientation = sign->orientation;
       }
       standing.model->AddTo(scene.items, placement, haze);
+      standing.model->AddTo(throwing, placement);
     }
-    for (const Piece& piece : road) {
-      // A tunnel has its own lamps.
-      const bool isUnderSky = skyLight && !piece.isTunnel;
-      if (piece.textured) {
-        scene.items.push_back({
-            .mesh = &*piece.textured,
-            .texture = roadTexture,
-            .look =
-                {
-                    .fog = haze,
-                    .isUnderSky = isUnderSky,
-                    .glow = piece.hasLamps ? LAMP_GLOW : 0.0f,
-                    .glowsInPlaces = piece.hasLamps,
-                },
-        });
-      }
-      if (piece.plain) {
-        scene.items.push_back({
-            .mesh = &*piece.plain,
-            .look = {.fog = haze, .isUnderSky = isUnderSky},
-        });
-      }
-    }
+    AddRoad(scene);
     const std::size_t standing = scene.items.size();
     for (const StandingGate& gate : gates) {
-      gate.model->AddTo(scene.items, PlaceGate(course, gate.gate, ticks), haze);
+      const Placement placement = PlaceGate(course, gate.gate, ticks);
+      gate.model->AddTo(scene.items, placement, haze);
+      gate.model->AddTo(throwing, placement);
     }
     for (const Standing& building : buildings) {
       building.model->AddTo(scene.items, building.placement, haze);
     }
     for (std::size_t i = standing; i < scene.items.size(); ++i) {
       scene.items.at(i).look.isUnderSky = skyLight.has_value();
+      scene.items.at(i).look.shadowed = Shadowed();
+    }
+    if (shadows) {
+      ThrownShadows& thrown = scene.shadows.emplace(*shadows);
+      if (casters) {
+        throwing.push_back({.mesh = &*casters});
+        thrown.casters = std::move(throwing);
+      }
     }
     for (SceneItem& item : scene.items) {
       item.look.catchesLight = true;
@@ -287,6 +316,44 @@ namespace ace::render {
           {.mesh = &pad, .texture = padTexture, .look = padLook});
     }
     return scene;
+  }
+
+  float DrawnCourse::Shadowed() const {
+    return shadows ? 1.0f : 0.0f;
+  }
+
+  void DrawnCourse::AddRoad(Scene& scene) const {
+    for (const Piece& piece : road) {
+      // A tunnel has its own lamps, and no sky whose light could throw any
+      // shadows.
+      const bool isUnderSky = skyLight && !piece.isTunnel;
+      const float shadowed = piece.isTunnel ? 0.0f : Shadowed();
+      if (piece.textured) {
+        scene.items.push_back({
+            .mesh = &*piece.textured,
+            .texture = roadTexture,
+            .look =
+                {
+                    .fog = haze,
+                    .isUnderSky = isUnderSky,
+                    .shadowed = shadowed,
+                    .glow = piece.hasLamps ? LAMP_GLOW : 0.0f,
+                    .glowsInPlaces = piece.hasLamps,
+                },
+        });
+      }
+      if (piece.plain) {
+        scene.items.push_back({
+            .mesh = &*piece.plain,
+            .look =
+                {
+                    .fog = haze,
+                    .isUnderSky = isUnderSky,
+                    .shadowed = shadowed,
+                },
+        });
+      }
+    }
   }
 
   Scene DrawnCourse::MakeOpenGround(
@@ -325,6 +392,7 @@ namespace ace::render {
       look.scaleU = LARGER;
       look.scaleV = LARGER;
       look.isUnderSky = skyLight.has_value();
+      look.shadowed = Shadowed();
     }
     if (!detail.sky) {
       return;
@@ -438,6 +506,105 @@ namespace ace::render {
                         .green = bright * FLAME_LIGHT.green,
                         .blue = bright * FLAME_LIGHT.blue,
                     },
+            },
+    });
+  }
+
+  Placement DrawnCourse::Lowered(Placement machine) const {
+    if (detail.shadows >= game::Shadows::SOFT) {
+      // Not into the ground, on which one lies that has fallen off.
+      const float lower = std::clamp(machine.position.y, 0.0f, LOWER);
+      machine.position = machine.position - lower * machine.orientation.up;
+    }
+    return machine;
+  }
+
+  void DrawnCourse::AddCaster(Scene& scene, ModelCache& models, int number,
+                              const Placement& machine,
+                              const std::optional<Placement>& shadow,
+                              float skyOver) const {
+    // Under a tunnel's ceiling the sky's light throws none.
+    if (!scene.shadows || skyOver <= 0.0f) {
+      return;
+    }
+    std::vector<Caster>& all = scene.shadows->casters;
+    const std::size_t first = all.size();
+    models.Get(std::format("machine{}.x", number))
+        .AddTo(all, MachineAt(machine));
+    if (casters || !shadow) {
+      return;
+    }
+    // The road below it stops the light, but throws no shadow itself: without
+    // an end the machine's would show again on the ground far below.
+    constexpr float SHADOW_OVER_ROAD = 18.0f;
+    constexpr float MACHINE = 40.0f;
+    constexpr float LEAST_SLOPE = 0.2f;
+    const math::Vector3& up = shadow->orientation.up;
+    const float high =
+        Dot(machine.position - shadow->position, up) + SHADOW_OVER_ROAD;
+    const float slope =
+        std::max(-Dot(scene.shadows->direction, up), LEAST_SLOPE);
+    for (std::size_t i = first; i < all.size(); ++i) {
+      all.at(i).reach = (high + MACHINE) / slope;
+    }
+  }
+
+  void DrawnCourse::AddShadow(Scene& scene, ModelCache& models, int number,
+                              const Placement& machine,
+                              const std::optional<Placement>& shadow,
+                              float skyOver) const {
+    AddCaster(scene, models, number, machine, shadow, skyOver);
+    if (detail.shadows == game::Shadows::OFF || !shadow) {
+      return;
+    }
+    const std::string file = std::format("shadow{}.x", number);
+    if (detail.shadows == game::Shadows::LEGACY) {
+      Placement placement = *shadow;
+      placement.scale = {.x = SHADOW_SIZE, .y = SHADOW_SIZE, .z = SHADOW_SIZE};
+      models.Get(file).AddTo(scene.items, placement, haze);
+      return;
+    }
+    // How much light it takes away at its darkest: less where the machine
+    // throws another in the light of the sky.
+    constexpr float ALONE = 0.8f;
+    constexpr float BESIDE_ANOTHER = 0.45f;
+    // Just over the road, on which the pads lie too.
+    constexpr math::Vector3 PLACE{.y = -11.5f};
+    // A machine that drives is 2 over the original's shadow, before it is drawn
+    // lower, and bobs a little. From twice that on it covers less and less of
+    // the sky, and more softly.
+    constexpr float DRIVING = 4.0f;
+    constexpr float HIGHEST = 160.0f;
+    constexpr float TWICE_AS_WIDE = 80.0f;
+    const math::Vector3 over = machine.position - shadow->position;
+    const float high =
+        std::max(Dot(over, shadow->orientation.up) + LOWER - DRIVING, 0.0f);
+    const float left = std::max(1.0f - high / HIGHEST, 0.0f);
+    const float dark =
+        left * left *
+        (shadows ? std::lerp(ALONE, BESIDE_ANOTHER, skyOver) : ALONE);
+    if (dark <= 0.0f) {
+      return;
+    }
+    const float size =
+        SHADOW_SIZE * SOFT_SHADOW_REACH * (1.0f + high / TWICE_AS_WIDE);
+    scene.items.push_back({
+        .mesh = &square,
+        .texture = models.Textures().FindMade(
+            std::format("soft {}", file),
+            [&] { return SoftShadowOf(models.Read(file)); }),
+        .placement =
+            {
+                .position =
+                    shadow->position + ToWorld(PLACE, shadow->orientation),
+                .orientation = shadow->orientation,
+                .scale = {.x = size, .y = 1.0f, .z = size},
+            },
+        .look =
+            {
+                .blend = Blend::SHADE,
+                .fog = haze,
+                .tint = {.red = dark, .green = dark, .blue = dark},
             },
     });
   }

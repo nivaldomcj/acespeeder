@@ -85,7 +85,8 @@ namespace ace::render {
   ViewUniforms ViewUniformsOf(const Scene& scene, float aspect,
                               const Light& light);
 
-  // Around an item's mesh, where it stands.
+  // Around a mesh, or an item's, where it stands.
+  Ball BallAround(const Mesh& mesh, const Placement& placement);
   Ball BallAround(const SceneItem& item);
 
   // How a mesh fades into the fog: where that starts and ends, and its kind,
@@ -114,6 +115,9 @@ namespace ace::render {
     // For a flat picture: whether nothing of what was there counts any more,
     // however see-through it is.
     bool replaces = false;
+    // For a mesh: only how far it is from a light, seen from there and from
+    // both sides, with nothing of its color.
+    bool isForShadows = false;
   };
 
   // For meshes.

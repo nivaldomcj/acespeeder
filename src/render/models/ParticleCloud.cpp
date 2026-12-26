@@ -61,7 +61,7 @@ namespace ace::render {
   }
 
   void ParticleCloud::Add(std::vector<SceneItem>& items, TextureCache& textures,
-                          const game::Smoke& smoke,
+                          const game::Smoke& smoke, const math::Vector3& away,
                           const math::Orientation& camera, float part) const {
     constexpr float BRIGHT = 180.0f / 255.0f;
     const Texture* const picture = textures.Find("smoke.bmp");
@@ -75,7 +75,7 @@ namespace ace::render {
           .texture = picture,
           .placement =
               {
-                  .position = puff.At(part),
+                  .position = puff.At(part) + away,
                   .orientation = camera,
                   .scale = {.x = size, .y = size, .z = 1.0f},
               },

@@ -25,6 +25,7 @@ namespace ace::render {
   private:
     friend class Renderer;
     friend class Glow;
+    friend class ShadowMap;
     GpuBuffer buffer;
     std::uint32_t cornerCount = 0;
     Ball around;
@@ -103,6 +104,8 @@ namespace ace::render {
 
   class Glow;
   class PassState;
+  struct ShaderCode;
+  class ShadowMap;
 
   // Draws scenes, into a window or into a picture in memory.
   class Renderer {
@@ -122,6 +125,12 @@ namespace ace::render {
     void Set(const Smoothing& next);
     // As many as there really are.
     [[nodiscard]] int Samples() const;
+
+    // Makes what a scene's shadows take (Scene::shadows). The first picture
+    // with any does it otherwise, and it can take more than a second, once on
+    // a computer: its system has to translate the shaders. Who wants none pays
+    // nothing for them. Returns whether there can be any.
+    bool ReadyShadows();
 
     // Draws the scene over the whole target, whose format is colorFormat.
     void Draw(const Scene& scene, SDL_GPUCommandBuffer* commands,
@@ -144,23 +153,39 @@ namespace ace::render {
       // For unlit meshes.
       GpuPipeline plainCovering;
       GpuPipeline plainAdding;
+      GpuPipeline plainShading;
       GpuPipeline flatCovering;
       GpuPipeline flatAdding;
     };
 
+    // For what shadows can fall on, of each kind of mesh.
+    struct ShadowedPipelines {
+      GpuPipeline lit;
+      GpuPipeline mirroring;
+      GpuPipeline plain;
+    };
+
     [[nodiscard]] SDL_GPUSampleCount SamplesFor(int wanted) const;
     void Take(SDL_GPUSampleCount next);
+    [[nodiscard]] GpuPipeline MakePipeline(const ShaderCode& vertex,
+                                           const ShaderCode& fragment,
+                                           Blend blend, bool wireframe = false,
+                                           std::uint32_t textures = 1,
+                                           std::uint32_t uniforms = 1) const;
     [[nodiscard]] Pipelines MakePipelines() const;
+    [[nodiscard]] ShadowedPipelines MakeShadowedPipelines() const;
     // All that a picture of this size needs.
     void FitLayers(std::uint32_t width, std::uint32_t height);
     [[nodiscard]] SDL_GPUGraphicsPipeline* PipelineFor(const Look& look,
-                                                       bool isMirror) const;
+                                                       bool isMirror,
+                                                       bool isShadowed) const;
     void DrawItem(const SceneItem& item, const Scene& scene,
                   SDL_GPUCommandBuffer* commands, PassState& state);
     // width and height: of the screen the item is placed on, in its units.
     void DrawFlat(const FlatItem& item, float width, float height,
                   SDL_GPUCommandBuffer* commands, PassState& state);
 
+    const Gpu* gpu;
     SDL_GPUDevice* device;
     SDL_GPUTextureFormat colorFormat;
     Smoothing smoothing;
@@ -168,6 +193,10 @@ namespace ace::render {
     // None where it can't be made.
     std::unique_ptr<Glow> glow;
     Pipelines pipelines;
+    // None until a scene has shadows, and where they can't be made.
+    std::unique_ptr<ShadowMap> shadows;
+    ShadowedPipelines shadowed;
+    bool isWithoutShadows = false;
     // Reads only a texture's largest size.
     GpuSampler plainSampler;
     GpuSampler smoothSampler;

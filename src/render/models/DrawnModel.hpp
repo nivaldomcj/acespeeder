@@ -76,6 +76,9 @@ namespace ace::render {
     void AddTo(std::vector<SceneItem>& items, const Placement& placement,
                const std::optional<Fog>& fog = std::nullopt) const;
 
+    // Adds it to what throws shadows.
+    void AddTo(std::vector<Caster>& casters, const Placement& placement) const;
+
     // The middle of the model and how far it reaches from there.
     [[nodiscard]] const math::Vector3& Middle() const;
     [[nodiscard]] float Radius() const;

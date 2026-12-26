@@ -11,6 +11,18 @@ Texture2D<float4> surroundings : register(t1, space2);
 SamplerState surroundingsSampler : register(s1, space2);
 #endif
 
+#ifdef SHADOWED
+// How far from the light its nearest mesh is, seen from its side: up to three
+// square pictures side by side, each of a larger part of the course.
+#ifdef MIRROR
+Texture2D<float> depths : register(t2, space2);
+SamplerComparisonState depthsSampler : register(s2, space2);
+#else
+Texture2D<float> depths : register(t1, space2);
+SamplerComparisonState depthsSampler : register(s1, space2);
+#endif
+#endif
+
 cbuffer Look : register(b0, space3) {
   float4 fogColor;
   // x: where the fog starts, y: where it hides everything, z: 1 for fog that
@@ -18,10 +30,11 @@ cbuffer Look : register(b0, space3) {
   // triangle has one color.
   float4 fogAndShading;
   // The small light, where it reaches the mesh: its place, from the viewer,
-  // and one over its reach's square, which is 0 for none; then its color.
+  // and one over its reach's square, which is 0 for none; then its color, and
+  // as the fourth number how much shadows darken the mesh.
   float4 lightPlace;
   float4 lightColor;
-#ifdef MIRROR
+#if defined(MIRROR) || defined(SHADOWED)
   // How much is mirrored, x: from straight before, y: from along the surface.
   float4 mirror;
   // The way to the light that shines one way, and how small its spot is; then
@@ -29,7 +42,116 @@ cbuffer Look : register(b0, space3) {
   float4 towardsLight;
   float4 shine;
 #endif
+#ifdef SHADOWED
+  // Where shadows can fall on the mesh, from the viewer along the axes of the
+  // light that throws them: from xy to zw, and x along the last axis, up to
+  // farthest.
+  float4 within;
+  float4 farthest;
+#endif
 };
+
+#ifdef SHADOWED
+cbuffer Shadows : register(b1, space3) {
+  // The light's own axes: it shines along the last. Fourth numbers: how many
+  // pictures there are, the pixels along a side of one, and how far they see
+  // before and behind the viewer.
+  float4 lightRight;
+  float4 lightUp;
+  float4 lightAhead;
+  // What is left of a color in a shadow.
+  float4 left;
+  // Of each picture x and y: where its middle is, from the viewer along the
+  // light's axes, z: how wide one of its pixels is.
+  float4 parts[3];
+};
+
+// How much light gets to a place in one of the pictures, from 0 to 1, as four
+// pixels around it say. off: how far from the place that is meant, in pixels;
+// depth and slope: how far from the light that one is, and how much farther a
+// pixel to its right and up.
+float Light(int part, float2 pixel, float2 off, float depth, float2 slope) {
+  float size = lightUp.w;
+  float2 read = pixel + off;
+  float there = depth + slope.x * off.x - slope.y * off.y;
+  return depths.SampleCmpLevelZero(
+      depthsSampler,
+      float2((read.x + part * size) / (lightRight.w * size), read.y / size),
+      0.5 + 0.5 * there / lightAhead.w);
+}
+
+// How much of the light is gone at a place, from the viewer, of a surface
+// that looks this way.
+float Shadow(float3 place, float3 normal) {
+  // Most of a road lies far from every machine's shadow.
+  float2 across = float2(dot(place, lightRight.xyz), dot(place, lightUp.xyz));
+  if (any(across < within.xy) || any(across > within.zw) ||
+      dot(place, lightAhead.xyz) > farthest.x) {
+    return 0.0;
+  }
+  float3 turned = float3(dot(normal, lightRight.xyz), dot(normal, lightUp.xyz),
+                         dot(normal, lightAhead.xyz));
+  // How much farther from the light the surface is, one unit to its right and
+  // up. Without it a slope would darken itself.
+  float2 slope = -turned.xy / min(turned.z, -0.1);
+  float count = lightRight.w;
+  float size = lightUp.w;
+  int part = 0;
+  float edge = 0.0;
+  float2 pixel = float2(0.0, 0.0);
+  float depth = 0.0;
+  for (; part < int(count); ++part) {
+    float3 from = place + normal * (0.5 * parts[part].z + 0.2);
+    float2 away = float2(dot(from, lightRight.xyz), dot(from, lightUp.xyz)) -
+                  parts[part].xy;
+    pixel = 0.5 * size + float2(away.x, -away.y) / parts[part].z;
+    edge = min(min(pixel.x, pixel.y), size - max(pixel.x, pixel.y));
+    depth = dot(from, lightAhead.xyz);
+    // The pixels around it are read too.
+    if (edge > 4.0) {
+      break;
+    }
+  }
+  if (part >= int(count)) {
+    return 0.0;
+  }
+  float unit = parts[part].z;
+  slope *= unit;
+  depth -= 0.3 + 0.5 * unit + 0.75 * (abs(slope.x) + abs(slope.y));
+  // They fade out where the last picture ends.
+  float last = part == int(count) - 1 ? saturate(edge / (0.12 * size)) : 1.0;
+  // A quick look around first: most places lie in the light or in the shadow
+  // altogether.
+  float quick = Light(part, pixel, float2(0.0, 0.0), depth, slope);
+  for (int i = 0; i < 4; ++i) {
+    float2 off = float2(i % 2 == 0 ? -1.75 : 1.75, i < 2 ? -1.75 : 1.75);
+    quick += Light(part, pixel, off, depth, slope);
+  }
+  if (quick < 0.001) {
+    return last;
+  }
+  if (quick > 4.999) {
+    return 0.0;
+  }
+  // A tent five pixels wide, in nine reads that blend four pixels each.
+  float2 corner = floor(pixel + 0.5);
+  float2 in4 = pixel + 0.5 - corner;
+  float3 weightX = float3(4.0 - 3.0 * in4.x, 7.0, 1.0 + 3.0 * in4.x);
+  float3 weightY = float3(4.0 - 3.0 * in4.y, 7.0, 1.0 + 3.0 * in4.y);
+  float3 atX = float3((3.0 - 2.0 * in4.x) / weightX.x - 2.0,
+                      (3.0 + in4.x) / 7.0, in4.x / weightX.z + 2.0);
+  float3 atY = float3((3.0 - 2.0 * in4.y) / weightY.x - 2.0,
+                      (3.0 + in4.y) / 7.0, in4.y / weightY.z + 2.0);
+  float light = 0.0;
+  for (int y = 0; y < 3; ++y) {
+    for (int x = 0; x < 3; ++x) {
+      float2 off = corner - 0.5 + float2(atX[x], atY[y]) - pixel;
+      light += weightX[x] * weightY[y] * Light(part, pixel, off, depth, slope);
+    }
+  }
+  return (1.0 - light / 144.0) * last;
+}
+#endif
 
 // At a triangle's edge the middle of a pixel can be outside it. The colors
 // and the fog come from a place inside (centroid); the texture doesn't, as
@@ -79,6 +201,17 @@ float4 main(Input input) : SV_Target0 {
     float left = saturate(1.0 - dot(between, between) * lightPlace.w);
     lighter += lightColor.rgb * (left * left);
   }
+#ifdef SHADOWED
+  // The side of the surface that shows. One that is turned away from the light
+  // has none to lose.
+  float3 side = normalize(cross(ddx(input.away), ddy(input.away)));
+  side = dot(side, input.away) > 0.0 ? -side : side;
+  float dark = saturate(-4.0 * dot(side, lightAhead.xyz)) * lightColor.w;
+  if (dark > 0.0) {
+    dark *= Shadow(input.away, side);
+  }
+  lighter -= dark * (1.0 - left.rgb);
+#endif
   color = color * picture.Sample(pictureSampler, input.place).rgb * lighter;
 #ifdef MIRROR
   float3 normal = normalize(input.normal);
@@ -109,6 +242,9 @@ float4 main(Input input) : SV_Target0 {
   highlight =
       saturate(shine.rgb * pow(saturate(dot(normal, halfway)), towardsLight.w)) *
       saturate(5.0 * dot(normal, towardsLight.xyz));
+#endif
+#ifdef SHADOWED
+  highlight *= 1.0 - dark;
 #endif
   color = saturate(color + highlight);
   if (fogAndShading.z > 0.5) {

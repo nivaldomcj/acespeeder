@@ -79,7 +79,10 @@ namespace ace::viewer {
     drawn = std::make_unique<render::DrawnCourse>(
         *gpu, course, models, SomeSearchlights(course),
         std::span<const render::TintedStretch>{},
-        game::Detail{.skyLight = false});
+        game::Detail{
+            .skyLight = false,
+            .shadows = game::Shadows::LEGACY,
+        });
     along = std::fmod(start, static_cast<float>(DrawnSegments(course)));
     following = true;
     FollowRoad();
@@ -174,8 +177,9 @@ namespace ace::viewer {
       constexpr float SHADOW_BELOW = 2.0f;
       render::Placement shadow = machinePlacement;
       shadow.position = shadow.position - SHADOW_BELOW * shadow.orientation.up;
-      AddMachine(scene.items, models, machine, machinePlacement, shadow, 0.0f,
-                 ticks, drawn->Haze());
+      drawn->AddShadow(scene, models, machine, machinePlacement, shadow, 1.0f);
+      AddMachine(scene.items, models, machine, machinePlacement, 0.0f, ticks,
+                 drawn->Haze());
     }
     drawn->AddSearchlights(scene, ticks);
     return scene;

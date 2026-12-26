@@ -81,6 +81,7 @@ namespace ace::app {
     // Built from the loaded course, dressed so.
     std::optional<render::DrawnCourse> course;
     std::optional<game::CourseDressing> dressing;
+    game::Detail detail;
   };
 
 }  // namespace ace::app

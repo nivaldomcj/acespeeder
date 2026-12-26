@@ -33,6 +33,11 @@ namespace ace::assets {
 
     constexpr std::array<std::string_view, 2> LOOKS{"original", "new"};
 
+    // In Shadows' order.
+    constexpr std::array<std::string_view, game::SHADOW_KINDS> SHADOWS{
+        "off", "legacy", "soft", "machines", "everything",
+    };
+
     constexpr std::string_view HEADING =
         "# AceSpeeder's settings, written again whenever one changes. A line\n"
         "# that can't be read gives its setting the first value.\n";
@@ -164,8 +169,12 @@ namespace ace::assets {
       std::optional<int> picked;
     };
 
+    // The value of the shadows' line, or none for no such line.
+    using ShadowsRead = std::optional<game::Shadows>;
+
     void TakeScreen(std::string_view name, std::string_view value,
-                    game::Options& options, SizesRead& sizes) {
+                    game::Options& options, SizesRead& sizes,
+                    ShadowsRead& shadows) {
       const game::Options first;
       if (name == "graphics") {
         options.graphics = Within(value, 0, game::Options::GRAPHICS_LEVELS - 1)
@@ -193,6 +202,9 @@ namespace ace::assets {
       } else if (name == "look") {
         const auto look = PlaceIn(LOOKS, value);
         options.newLook = look ? *look == 1 : first.newLook;
+      } else if (name == "shadows") {
+        const auto kind = PlaceIn(SHADOWS, value);
+        shadows = kind ? static_cast<game::Shadows>(*kind) : first.shadows;
       }
     }
 
@@ -218,6 +230,7 @@ namespace ace::assets {
     TextLines lines(text, "settings.ini");
     std::string section;
     SizesRead sizes;
+    ShadowsRead shadows;
     game::Options& options = settings.options;
     while (lines.Next()) {
       const std::string_view line = lines.Line();
@@ -234,7 +247,7 @@ namespace ace::assets {
       if (section == "sound") {
         TakeSound(name, value, options);
       } else if (section == "screen") {
-        TakeScreen(name, value, options, sizes);
+        TakeScreen(name, value, options, sizes, shadows);
       } else if (section == "controls" && name == "vibration") {
         options.vibration =
             ReadOnOrOff(value).value_or(game::Options{}.vibration);
@@ -242,6 +255,9 @@ namespace ace::assets {
         TakeMenu(name, value, settings.lastRace);
       }
     }
+    // Older settings have none: the original's look had the original's.
+    options.shadows = shadows.value_or(options.newLook ? options.shadows
+                                                       : game::Shadows::LEGACY);
     if (sizes.size) {
       options.ownSize.reset();
     }
@@ -263,7 +279,7 @@ namespace ace::assets {
         "[sound]\nmusic = {}\neffects = {}\n\n"
         "[screen]\ngraphics = {}\nglow = {}\nwide = {}\nsmooth = "
         "{}\n{}fullscreen = {}\n"
-        "maximized = {}\nmap = {}\nlook = {}\n\n"
+        "maximized = {}\nmap = {}\nlook = {}\nshadows = {}\n\n"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
@@ -272,7 +288,9 @@ namespace ace::assets {
         SMOOTHINGS.at(static_cast<std::size_t>(options.smoothing)),
         SizeLines(options), OnOrOffText(options.fullscreen),
         OnOrOffText(options.startsMaximized), OnOrOffText(options.showsMap),
-        LOOKS.at(options.newLook ? 1 : 0), OnOrOffText(options.vibration),
+        LOOKS.at(options.newLook ? 1 : 0),
+        SHADOWS.at(static_cast<std::size_t>(options.shadows)),
+        OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

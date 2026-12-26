@@ -109,6 +109,14 @@ namespace {
     return {ace::tests::MadeFont(), "made.ttf"};
   }
 
+  // A saved game whose player likes the original's shadows, which are where the
+  // game says.
+  ace::game::SaveData WithLegacyShadows() {
+    ace::game::SaveData save;
+    save.options.shadows = ace::game::Shadows::LEGACY;
+    return save;
+  }
+
   // How many things a scene shows at this place.
   std::ptrdiff_t ItemsAt(const Scene& scene,
                          const ace::math::Vector3& position) {
@@ -175,7 +183,7 @@ TEST_CASE("a race shows its course and its machine, from its camera") {
   const MadeData data = AllModels();
   ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
                           MadeGameFont());
-  Game game(1);
+  Game game(1, {}, WithLegacyShadows());
   GoToPractice(game);
   REQUIRE(game.NeededCourse().has_value());
   pictures.Prepare(ace::tests::RingCourse());
@@ -203,7 +211,7 @@ TEST_CASE("a race shows the others however far away they are") {
   const MadeData data = AllModels();
   ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
                           MadeGameFont());
-  Game game(1);
+  Game game(1, {}, WithLegacyShadows());
   GoToPractice(game);
   // On a ring this wide the others start up to a quarter of it ahead.
   pictures.Prepare(ace::tests::WideRing());
@@ -261,10 +269,15 @@ TEST_CASE("each machine mirrors the sky unless it is in a tunnel itself") {
   int outside = 0;
   for (int car = 0; car < ace::game::CARS; ++car) {
     CAPTURE(car);
-    const auto place = race.PictureOf(car, 1.0f).machine.position;
+    // Drawn a little lower than it is.
+    const auto pose = race.PictureOf(car, 1.0f).machine;
     const auto machine =
         std::ranges::find_if(scene.items, [&](const auto& item) {
-          return item.placement.position == place && item.look.mirror;
+          const auto below = pose.position - item.placement.position;
+          return item.look.mirror &&
+                 item.placement.orientation == pose.orientation &&
+                 Length(below) < 20.0f &&
+                 Dot(below, pose.orientation.up) > 0.0f;
         });
     REQUIRE(machine != scene.items.end());
     const float before =
@@ -281,6 +294,170 @@ TEST_CASE("each machine mirrors the sky unless it is in a tunnel itself") {
     }
   }
   CHECK(outside > 0);
+}
+
+TEST_CASE("a machine that fell off lies on the ground, in its explosion") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  // With the machines' shadows, for which they are drawn lower over a road.
+  Game game(1);
+  GoToPractice(game);
+  // The road ends at the line, and the player's car doesn't get over the gap.
+  ace::game::Course course = ace::tests::StraightCourse();
+  ace::tests::SetKind(course.segments.front(), ace::game::RoadKind::GAP);
+  pictures.Prepare(course);
+  game.GiveCourse(course);
+  const auto race = [&]() -> const RaceScreen& {
+    return std::get<RaceScreen>(game.CurrentScreen());
+  };
+  constexpr int LONGEST = 3000;
+  for (int tick = 0; !race().RingAround(1.0f); ++tick) {
+    REQUIRE(tick < LONGEST);
+    Run(game, 1);
+  }
+  Run(game, 2);
+  const auto machine = race().PictureOfCar(1.0f).machine.position;
+  REQUIRE(machine.y == 0.0f);
+  const Scene scene = pictures.Draw(game, 1.0f);
+  CHECK(ItemsAt(scene, machine) >= 1);
+  const auto ring = race().RingAround(1.0f);
+  REQUIRE(ring.has_value());
+  CHECK(ItemsAt(scene, ring.value_or(RaceScreen::RingShown{}).pose.position) >=
+        1);
+  // The smoke starts there too.
+  const auto puffs = race().SmokeOver().Puffs();
+  REQUIRE(!puffs.empty());
+  CHECK(ItemsAt(scene, puffs.front().At(1.0f)) >= 1);
+}
+
+TEST_CASE("a machine without power has its ring and smoke where it is drawn") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  Game game(1);
+  GoToPractice(game);
+  // Along a wall until there is no power left.
+  ace::game::Course course = ace::tests::WideRing();
+  // Time enough for that, also for the others, whose place depends on it.
+  course.baseTime *= 10.0;
+  course.rivalTime *= 10.0f;
+  pictures.Prepare(course);
+  game.GiveCourse(course);
+  const auto race = [&]() -> const RaceScreen& {
+    return std::get<RaceScreen>(game.CurrentScreen());
+  };
+  constexpr int LONGEST = 20'000;
+  for (int tick = 0; !race().RingAround(1.0f); ++tick) {
+    REQUIRE(tick < LONGEST);
+    Run(game, 1, {Control::BUTTON, Control::LEFT});
+  }
+  REQUIRE(race().FailureOf() == RaceScreen::Failure::POWER_DOWN);
+  Run(game, 2);
+  const Scene scene = pictures.Draw(game, 1.0f);
+  const auto lower = [&](const ace::math::Vector3& place) {
+    return place - 14.0f * race().PictureOfCar(1.0f).machine.orientation.up;
+  };
+  const auto isAt = [&](const ace::math::Vector3& place) {
+    return std::ranges::any_of(scene.items, [&](const auto& item) {
+      return Length(item.placement.position - place) < 0.01f;
+    });
+  };
+  const auto ring = race().RingAround(1.0f);
+  CHECK(isAt(lower(race().PictureOfCar(1.0f).machine.position)));
+  CHECK(isAt(lower(ring.value_or(RaceScreen::RingShown{}).pose.position)));
+  const auto puffs = race().SmokeOver().Puffs();
+  REQUIRE(!puffs.empty());
+  CHECK(isAt(lower(puffs.front().At(1.0f))));
+}
+
+TEST_CASE("all that belongs to a machine is drawn as much lower as it is") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  // The same race, once with the machines where the game has them.
+  struct Shown {
+    ScreenPictures pictures;
+    Game game;
+  };
+  const auto start = [&](ace::game::Shadows kind) {
+    ace::game::SaveData save;
+    save.options.shadows = kind;
+    Shown shown{
+        .pictures = ScreenPictures(gpu.Get(), data.Path(),
+                                   GameText(MadeTexts()), MadeGameFont()),
+        .game = Game(1, {}, save),
+    };
+    GoToPractice(shown.game);
+    ace::game::Course course = ace::tests::WideRing();
+    // All of the first segment boosts.
+    course.zones = {{.end = 1.0f, .right = 1.0f}};
+    shown.pictures.Prepare(course);
+    shown.game.GiveCourse(course);
+    return shown;
+  };
+  Shown there = start(ace::game::Shadows::LEGACY);
+  Shown lower = start(ace::game::Shadows::SOFT);
+  bool hasSparks = false;
+  bool hasZone = false;
+  constexpr int LONGEST = 3000;
+  for (int tick = 0; !hasSparks || !hasZone; ++tick) {
+    REQUIRE(tick < LONGEST);
+    Run(there.game, 1, {Control::BUTTON, Control::LEFT});
+    Run(lower.game, 1, {Control::BUTTON, Control::LEFT});
+    const auto& race = std::get<RaceScreen>(there.game.CurrentScreen());
+    const bool isBoosted =
+        race.ZoneOn(there.game.CurrentCourse(), 0, 1.0f).has_value();
+    const bool isHit = !race.SparksOff().Flying().empty();
+    if ((!isBoosted || hasZone) && (!isHit || hasSparks)) {
+      continue;
+    }
+    hasZone = hasZone || isBoosted;
+    hasSparks = hasSparks || isHit;
+    const ace::game::CarPicture car = race.PictureOfCar(1.0f);
+    const auto shadow = car.shadow.value_or(ace::math::Pose{}).position;
+    const Scene before = there.pictures.Draw(there.game, 1.0f);
+    const Scene after = lower.pictures.Draw(lower.game, 1.0f);
+    int around = 0;
+    for (const auto& item : before.items) {
+      const auto place = item.placement.position;
+      constexpr float NEAR = 55.0f;
+      if (Length(place - car.machine.position) > NEAR || place == shadow) {
+        continue;
+      }
+      ++around;
+      const auto wanted = place - 14.0f * car.machine.orientation.up;
+      CHECK(std::ranges::any_of(after.items, [&](const auto& other) {
+        return other.mesh != nullptr && other.look.blend == item.look.blend &&
+               Length(other.placement.position - wanted) < 0.01f;
+      }));
+    }
+    // The machine, its flame, and what is new.
+    CHECK(around >= 3);
+  }
+}
+
+TEST_CASE("another graphics setting dresses the same course anew") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  const auto raceWith = [&](const ace::game::SaveData& save) {
+    // The same numbers, so the same tints and searchlights.
+    Game game(1, {}, save);
+    GoToPractice(game);
+    game.GiveCourse(ace::tests::RingCourse());
+    return game;
+  };
+  pictures.Prepare(ace::tests::RingCourse());
+  const Game legacy = raceWith(WithLegacyShadows());
+  CHECK(pictures.Dress(legacy));
+  CHECK_FALSE(pictures.Dress(legacy));
+  CHECK_FALSE(pictures.Draw(legacy, 1.0f).shadows.has_value());
+  const Game machines = raceWith({});
+  CHECK(pictures.Dress(machines));
+  CHECK(pictures.Draw(machines, 1.0f).shadows.has_value());
 }
 
 TEST_CASE("every screen has the picture of its kind") {
@@ -553,7 +730,7 @@ TEST_CASE("every screen begins behind shut doors, also before its first tick") {
   CHECK(ace::game::ClosingScreen(ace::game::Rank::A).DoorsAhead().AreShown());
 }
 
-TEST_CASE("the look chosen in the settings picks the textures at once") {
+TEST_CASE("the textures chosen in the settings are there at once") {
   const TestGpu gpu;
   const MadeData data = AllModels();
   std::filesystem::create_directories(data.Path() / "enlarged");
@@ -566,9 +743,9 @@ TEST_CASE("the look chosen in the settings picks the textures at once") {
   const bool startsNew = GENERATE(true, false);
   ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
                           MadeGameFont(), startsNew);
-  // How wide the sky's texture is in a race with this look.
+  // How wide the sky's texture is in a race with these.
   const auto skyWidth = [&](bool isNew) {
-    ace::game::SaveData save;
+    ace::game::SaveData save = WithLegacyShadows();
     save.options.newLook = isNew;
     Game game(1, {}, save);
     GoToPractice(game);
@@ -588,7 +765,7 @@ TEST_CASE("the look chosen in the settings picks the textures at once") {
   CHECK(skyWidth(true) == 32.0f);
 }
 
-TEST_CASE("a change of the look is no game time") {
+TEST_CASE("a change of the textures is no game time") {
   const TestGpu gpu;
   const MadeData data = AllModels();
   ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
@@ -598,7 +775,7 @@ TEST_CASE("a change of the look is no game time") {
     save.options.newLook = isNew;
     return Game(1, {}, save);
   };
-  // Bringing the other look's models over takes a moment, on any screen.
+  // Bringing the others' models over takes a moment, on any screen.
   CHECK_FALSE(pictures.Dress(withLook(true)));
   CHECK(pictures.Dress(withLook(false)));
   CHECK_FALSE(pictures.Dress(withLook(false)));

@@ -5,6 +5,7 @@
 #include "math/space/Vector3.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -40,6 +41,9 @@ namespace ace::render {
     COVER,
     // Brightens what is behind it, like a flame or a beam of light.
     ADD,
+    // Takes light away from what is behind it, as much of it as its own color
+    // says, like a soft shadow.
+    SHADE,
   };
 
   // How a lit mesh shines.
@@ -94,6 +98,9 @@ namespace ace::render {
     // Only in a scene that has surroundings, for a mesh that is lit and covers
     // what is behind it.
     std::optional<Mirror> mirror;
+    // How much the scene's thrown shadows darken it where it looks towards
+    // their light, from 0 to 1, if it covers what is behind it.
+    float shadowed = 0.0f;
     // How bright a glow there is around it, 0 for none, in a scene that has
     // any.
     float glow = 0.0f;
@@ -183,6 +190,31 @@ namespace ace::render {
     float reach = 0.0f;
   };
 
+  // A mesh that throws a shadow, whether it shows or not.
+  struct Caster {
+    const Mesh* mesh = nullptr;
+    Placement placement;
+    // How far from its middle its shadow goes, along the light: for one that
+    // stands on something which stops the light, but is no caster itself.
+    float reach = std::numeric_limits<float>::max();
+  };
+
+  // The shadows that one light throws from the casters on what is behind them
+  // and takes any (Look::shadowed).
+  struct ThrownShadows {
+    // The way the light shines, one unit long.
+    math::Vector3 direction{.y = -1.0f};
+    // What a color is multiplied by where all of the light is gone.
+    Color left;
+    // About how far from the viewer there are any. The farther, the more they
+    // cost, and the softer they are far away.
+    float reach = 0.0f;
+    // How fine they are: the pixels along a side of the pictures that the
+    // light sees (ShadowMap). Weak graphics processors pay for each.
+    std::uint32_t pixels = 1024;
+    std::vector<Caster> casters;
+  };
+
   // Flat pictures are placed as on the original's screen, which is so many
   // units wide and high whatever the real one is.
   constexpr float SCREEN_WIDTH = 640.0f;
@@ -233,6 +265,7 @@ namespace ace::render {
     // For what is unlit, but under the sky (Look::isUnderSky).
     Light skyLight = FULL_LIGHT;
     std::optional<PointLight> pointLight;
+    std::optional<ThrownShadows> shadows;
     // What there is all around, for what mirrors it (Look::mirror): a round
     // picture as MirroredSky makes it, or none.
     const Texture* surroundings = nullptr;

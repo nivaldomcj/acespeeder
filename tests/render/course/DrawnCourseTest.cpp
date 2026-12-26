@@ -467,16 +467,14 @@ TEST_CASE("there is something to mirror only with the new look, and a sky") {
 
 TEST_CASE("only the machine itself mirrors, and less of the sky in a tunnel") {
   const TestGpu gpu;
-  const MadeData data({"shadow3.x", "machine3.x", "backfire.x"});
+  const MadeData data({"machine3.x", "backfire.x"});
   ModelCache models(gpu.Get(), data.Path());
   const auto mirrorsWith = [&](float skyOver) {
     std::vector<SceneItem> items;
-    AddMachine(items, models, 3, {}, Placement{}, 1.0f, 0.0f, std::nullopt,
-               skyOver);
-    REQUIRE(items.size() == 3);
-    CHECK_FALSE(items.at(0).look.mirror.has_value());
-    CHECK_FALSE(items.at(2).look.mirror.has_value());
-    return items.at(1).look.mirror.value_or(ace::render::Mirror{});
+    AddMachine(items, models, 3, {}, 1.0f, 0.0f, std::nullopt, skyOver);
+    REQUIRE(items.size() == 2);
+    CHECK_FALSE(items.at(1).look.mirror.has_value());
+    return items.at(0).look.mirror.value_or(ace::render::Mirror{});
   };
   const ace::render::Mirror open = mirrorsWith(1.0f);
   const ace::render::Mirror mouth = mirrorsWith(0.5f);
@@ -492,26 +490,158 @@ TEST_CASE("only the machine itself mirrors, and less of the sky in a tunnel") {
   CHECK(tunnel.bend == open.bend);
 }
 
-TEST_CASE("a machine has its shadow below and its flame behind it") {
+TEST_CASE("a machine has its flame behind it") {
   const TestGpu gpu;
-  const MadeData data({"shadow3.x", "machine3.x", "backfire.x"});
+  const MadeData data({"machine3.x", "backfire.x"});
   ModelCache models(gpu.Get(), data.Path());
   std::vector<SceneItem> items;
-  AddMachine(items, models, 3, {.position = {.y = 50.0f}},
-             Placement{.position = {.y = 18.0f}}, 1.0f, 0.0f);
-  REQUIRE(items.size() == 3);
-  CHECK(items.at(0).placement.position == Vector3{.y = 18.0f});
-  CHECK(items.at(0).look.tint == ace::render::Color{});
-  CHECK(items.at(1).placement.position == Vector3{.y = 50.0f});
-  CHECK(items.at(1).placement.scale ==
+  AddMachine(items, models, 3, {.position = {.y = 50.0f}}, 1.0f, 0.0f);
+  REQUIRE(items.size() == 2);
+  CHECK(items.at(0).placement.position == Vector3{.y = 50.0f});
+  CHECK(items.at(0).placement.scale ==
         Vector3{.x = 18.0f, .y = 18.0f, .z = 18.0f});
-  CHECK(items.at(2).placement.position == Vector3{.y = 58.0f, .z = -18.0f});
-  CHECK(items.at(2).look.blend == Blend::ADD);
+  CHECK(items.at(1).placement.position == Vector3{.y = 58.0f, .z = -18.0f});
+  CHECK(items.at(1).look.blend == Blend::ADD);
+}
 
-  // Where there is no road below it, it has none.
-  items.clear();
-  AddMachine(items, models, 3, {}, std::nullopt, 1.0f, 0.0f);
-  CHECK(items.size() == 2);
+namespace {
+
+  // What a course adds for the shadow of machine 3, which is so high above
+  // the original's place for it, or has none.
+  std::vector<SceneItem> ShadowItems(ace::game::Shadows kind,
+                                     std::optional<float> high,
+                                     float skyOver = 1.0f) {
+    const TestGpu gpu;
+    const MadeData data({
+        "title.x",
+        "titbar.x",
+        "sky1.x",
+        "ground1.x",
+        "shadow3.x",
+        "machine3.x",
+    });
+    ModelCache models(gpu.Get(), data.Path());
+    const DrawnCourse course(gpu.Get(), PavedRing(), models, {}, {},
+                             {.shadows = kind});
+    constexpr Vector3 PLACE{.x = 7.0f, .y = 18.0f};
+    Scene scene;
+    course.AddShadow(
+        scene, models, 3,
+        course.Lowered({.position = PLACE + Vector3{.y = high.value_or(0.0f)}}),
+        high ? std::optional(Placement{.position = PLACE}) : std::nullopt,
+        skyOver);
+    // What they point to is gone.
+    for (SceneItem& item : scene.items) {
+      item.mesh = nullptr;
+    }
+    return scene.items;
+  }
+
+}  // namespace
+
+TEST_CASE("a machine's shadow is the one the player picked") {
+  using ace::game::Shadows;
+  constexpr float DRIVING = 2.0f;
+  CHECK(ShadowItems(Shadows::OFF, DRIVING).empty());
+  // The original's: its model, black, right below the machine.
+  const auto legacy = ShadowItems(Shadows::LEGACY, DRIVING);
+  REQUIRE(legacy.size() == 1);
+  CHECK(legacy.at(0).placement.position == Vector3{.x = 7.0f, .y = 18.0f});
+  CHECK(legacy.at(0).placement.scale ==
+        Vector3{.x = 20.0f, .y = 20.0f, .z = 20.0f});
+  CHECK(legacy.at(0).look.tint == ace::render::Color{});
+  CHECK(legacy.at(0).look.blend == Blend::COVER);
+  // The soft one lies on the road, over the pads, and only darkens it.
+  const auto soft = ShadowItems(Shadows::SOFT, DRIVING);
+  REQUIRE(soft.size() == 1);
+  CHECK(soft.at(0).placement.position == Vector3{.x = 7.0f, .y = 6.5f});
+  CHECK(soft.at(0).look.blend == Blend::SHADE);
+  CHECK(soft.at(0).texture != nullptr);
+  // No road, no shadow on it.
+  for (const Shadows kind : {Shadows::LEGACY, Shadows::SOFT}) {
+    CHECK(ShadowItems(kind, std::nullopt).empty());
+  }
+}
+
+TEST_CASE("a machine is drawn lower with our shadows, but not with the old") {
+  using ace::game::Shadows;
+  const TestGpu gpu;
+  const MadeData data(CourseModels());
+  ModelCache models(gpu.Get(), data.Path());
+  // On a road that leans: what is up there isn't the world's y.
+  const Placement machine{
+      .position = {.x = 20.0f, .y = 500.0f, .z = 7.0f},
+      .orientation = ace::math::AroundZ(1.0f),
+  };
+  const Vector3 up = machine.orientation.up;
+  for (const Shadows kind : {
+           Shadows::OFF,
+           Shadows::LEGACY,
+           Shadows::SOFT,
+           Shadows::MACHINES,
+           Shadows::EVERYTHING,
+       }) {
+    CAPTURE(static_cast<int>(kind));
+    const DrawnCourse course(gpu.Get(), PavedRing(), models, {}, {},
+                             {.shadows = kind});
+    const Placement drawn = course.Lowered(machine);
+    const float lower = Dot(machine.position - drawn.position, up);
+    if (kind == Shadows::OFF || kind == Shadows::LEGACY) {
+      CHECK(drawn.position == machine.position);
+    } else {
+      // Its underside stays over the road, also as it leans and lands.
+      CHECK(lower > 0.0f);
+      CHECK(lower < 20.0f - 4.1f);
+      // Straight down, not to a side.
+      CHECK(Length(machine.position - drawn.position - lower * up) < 1e-4f);
+    }
+    CHECK(drawn.orientation == machine.orientation);
+    // One that has fallen off lies on the ground, not in it.
+    Placement fallen = machine;
+    fallen.position.y = 0.0f;
+    CHECK(course.Lowered(fallen).position == fallen.position);
+    // Nor on the last units before that.
+    fallen = {.position = {.y = 5.0f}};
+    CHECK(course.Lowered(fallen).position.y >= 0.0f);
+    CHECK(course.Lowered(fallen).position.y <= 5.0f);
+  }
+}
+
+TEST_CASE("a soft shadow gets weaker and wider the higher a machine flies") {
+  using ace::game::Shadows;
+  float dark = 1.0f;
+  float wide = 0.0f;
+  for (const float high : {2.0f, 40.0f, 100.0f}) {
+    const auto items = ShadowItems(Shadows::SOFT, high);
+    REQUIRE(items.size() == 1);
+    CHECK(items.at(0).look.tint.red < dark);
+    CHECK(items.at(0).placement.scale.x > wide);
+    dark = items.at(0).look.tint.red;
+    wide = items.at(0).placement.scale.x;
+  }
+  CHECK(ShadowItems(Shadows::SOFT, 500.0f).empty());
+  // At once, not only from as high as the machine is drawn lower.
+  CHECK(ShadowItems(Shadows::SOFT, 10.0f).at(0).look.tint.red <
+        ShadowItems(Shadows::SOFT, 2.0f).at(0).look.tint.red);
+}
+
+TEST_CASE("a soft shadow makes room for the one the sky's light throws") {
+  using ace::game::Shadows;
+  const auto darkness = [](Shadows kind, float skyOver) {
+    const auto items = ShadowItems(kind, 2.0f, skyOver);
+    REQUIRE(items.size() == 1);
+    return items.at(0).look.tint.red;
+  };
+  const float alone = darkness(Shadows::SOFT, 1.0f);
+  CHECK(darkness(Shadows::SOFT, 0.0f) == alone);
+  for (const Shadows kind : {
+           Shadows::MACHINES,
+           Shadows::EVERYTHING,
+       }) {
+    CHECK(darkness(kind, 1.0f) < 0.7f * alone);
+    // In a tunnel there is no sky to throw another.
+    CHECK(darkness(kind, 0.0f) == alone);
+  }
 }
 
 TEST_CASE("the flames, the pads and the road's lamps glow, if anything does") {
@@ -544,7 +674,7 @@ TEST_CASE("the flames, the pads and the road's lamps glow, if anything does") {
   CHECK(std::ranges::count_if(scene.items, [](const SceneItem& item) {
           return item.look.glowsInPlaces;
         }) == 1);
-  AddMachine(scene.items, models, 1, {}, std::nullopt, 1.0f, 0.0f);
+  AddMachine(scene.items, models, 1, {}, 1.0f, 0.0f);
   // The flame, not the machine.
   CHECK(glowing() == 3);
   CHECK(scene.items.back().look.glow > 0.0f);
@@ -580,7 +710,7 @@ TEST_CASE("the course and the ground stand in the light of their sky") {
   const auto draw = [&](const ace::game::Detail& detail) {
     const DrawnCourse course(gpu.Get(), ring, models, beams, {}, detail);
     Scene scene = course.MakeScene({}, {}, 0.0f);
-    AddMachine(scene.items, models, 1, {}, std::nullopt, 1.0f, 0.0f);
+    AddMachine(scene.items, models, 1, {}, 1.0f, 0.0f);
     course.AddSearchlights(scene, 0.0f);
     return scene;
   };
@@ -606,9 +736,9 @@ TEST_CASE("the course and the ground stand in the light of their sky") {
   CHECK(lit.frontLight == ace::render::Light{.direction = original});
 
   // The original has none of it, and there is none without a sky.
-  constexpr ace::game::Detail OLD_LOOK{.skyLight = false};
+  constexpr ace::game::Detail OLD_LIGHT{.skyLight = false};
   constexpr ace::game::Detail NO_SKY{.sky = false};
-  for (const ace::game::Detail& detail : {OLD_LOOK, NO_SKY}) {
+  for (const ace::game::Detail& detail : {OLD_LIGHT, NO_SKY}) {
     const Scene plain = draw(detail);
     CHECK(underSky(plain) == 0);
     // Down from the right.

@@ -22,6 +22,7 @@ using ace::game::Options;
 using ace::game::RaceMode;
 using ace::game::RaceSetup;
 using ace::game::SaveData;
+using ace::game::Shadows;
 
 namespace {
 
@@ -43,6 +44,7 @@ namespace {
                 .glow = false,
                 .showsMap = false,
                 .newLook = false,
+                .shadows = Shadows::SOFT,
             },
         .lastRace =
             {
@@ -73,6 +75,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "maximized = on\n"
                                          "map = off\n"
                                          "look = original\n"
+                                         "shadows = soft\n"
                                          "\n"
                                          "[controls]\n"
                                          "vibration = off\n"
@@ -103,6 +106,34 @@ TEST_CASE("the smoothing is kept, off too") {
   settings.options.smoothing = GENERATE(0, 1, 2);
   CHECK(ReadSettings(WriteSettings(settings)) == settings);
   CHECK(ReadSettings("[screen]\nsmooth = off\n").options.smoothing == 0);
+}
+
+TEST_CASE("each kind of shadows has its name in the file") {
+  const auto [kind, name] = GENERATE(table<Shadows, std::string_view>({
+      {Shadows::OFF, "off"},
+      {Shadows::LEGACY, "legacy"},
+      {Shadows::SOFT, "soft"},
+      {Shadows::MACHINES, "machines"},
+      {Shadows::EVERYTHING, "everything"},
+  }));
+  Settings settings;
+  settings.options.shadows = kind;
+  const std::string text = WriteSettings(settings);
+  CHECK(text.find(std::format("shadows = {}\n", name)) != std::string::npos);
+  CHECK(ReadSettings(text) == settings);
+}
+
+TEST_CASE("who had the original's look keeps its shadows") {
+  // From before there was a line for them.
+  const auto read = [](std::string_view lines) {
+    return ReadSettings(std::format("[screen]\n{}", lines)).options.shadows;
+  };
+  CHECK(read("look = original\n") == Shadows::LEGACY);
+  CHECK(read("look = new\n") == Options{}.shadows);
+  CHECK(read("") == Options{}.shadows);
+  // A line of their own counts, wherever it stands.
+  CHECK(read("look = original\nshadows = off\n") == Shadows::OFF);
+  CHECK(read("shadows = off\nlook = original\n") == Shadows::OFF);
 }
 
 TEST_CASE("the size chosen is the size at the next start") {
@@ -186,7 +217,7 @@ TEST_CASE("a setting that can't be read keeps its first value") {
             "[sound]\nmusic = maybe\n"
             "[screen]\ngraphics = 8\nsize = 1024x768\n"
             "glow = 1\nfullscreen = 1\nwide = 16:9\nsmooth = 8x\nmaximized = "
-            "yes\npicked = 1\nmap = small\nlook = on\n"
+            "yes\npicked = 1\nmap = small\nlook = on\nshadows = 3\n"
             "[controls]\nvibration = strong\n"
             "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
             "course = x\n"

@@ -116,9 +116,9 @@ namespace ace::render {
     };
   }
 
-  Ball BallAround(const SceneItem& item) {
-    const auto& [position, orientation, scale] = item.placement;
-    const auto& [middle, radius] = item.mesh->Around();
+  Ball BallAround(const Mesh& mesh, const Placement& placement) {
+    const auto& [position, orientation, scale] = placement;
+    const auto& [middle, radius] = mesh.Around();
     const math::Vector3 scaled{
         .x = scale.x * middle.x,
         .y = scale.y * middle.y,
@@ -132,6 +132,10 @@ namespace ace::render {
                                std::abs(scale.z),
                            }),
     };
+  }
+
+  Ball BallAround(const SceneItem& item) {
+    return BallAround(*item.mesh, item.placement);
   }
 
   Float4 FogUniformsOf(const Look& look) {
@@ -196,17 +200,21 @@ namespace ace::render {
             },
         },
     };
+    const bool isShade = kind.blend == Blend::SHADE;
     const SDL_GPUColorTargetDescription target{
         .format = kind.format,
         .blend_state =
             {
-                .src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
-                .dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+                .src_color_blendfactor = isShade ? SDL_GPU_BLENDFACTOR_ZERO
+                                                 : SDL_GPU_BLENDFACTOR_ONE,
+                .dst_color_blendfactor =
+                    isShade ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_COLOR
+                            : SDL_GPU_BLENDFACTOR_ONE,
                 .color_blend_op = SDL_GPU_BLENDOP_ADD,
                 .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO,
                 .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
                 .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
-                .enable_blend = kind.blend == Blend::ADD,
+                .enable_blend = kind.blend != Blend::COVER,
             },
     };
     const SDL_GPUGraphicsPipelineCreateInfo info{
@@ -224,7 +232,8 @@ namespace ace::render {
             {
                 .fill_mode = kind.wireframe ? SDL_GPU_FILLMODE_LINE
                                             : SDL_GPU_FILLMODE_FILL,
-                .cull_mode = SDL_GPU_CULLMODE_BACK,
+                .cull_mode = kind.isForShadows ? SDL_GPU_CULLMODE_NONE
+                                               : SDL_GPU_CULLMODE_BACK,
                 .front_face = SDL_GPU_FRONTFACE_CLOCKWISE,
                 // What is nearer than the camera's near is cut off.
                 .enable_depth_clip = true,
@@ -232,15 +241,18 @@ namespace ace::render {
         .multisample_state = {.sample_count = kind.samples},
         .depth_stencil_state =
             {
-                .compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL,
+                // A scene's distances are turned around: ToClipMatrix.
+                .compare_op = kind.isForShadows
+                                  ? SDL_GPU_COMPAREOP_LESS
+                                  : SDL_GPU_COMPAREOP_GREATER_OR_EQUAL,
                 .enable_depth_test = true,
-                // Light doesn't hide what is drawn behind it later.
+                // Light and shade don't hide what is drawn behind them later.
                 .enable_depth_write = kind.blend == Blend::COVER,
             },
         .target_info =
             {
                 .color_target_descriptions = &target,
-                .num_color_targets = 1,
+                .num_color_targets = kind.isForShadows ? 0U : 1U,
                 .depth_stencil_format = DEPTH_FORMAT,
                 .has_depth_stencil_target = true,
             },

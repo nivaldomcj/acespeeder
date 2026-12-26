@@ -293,6 +293,9 @@ namespace ace::app {
     // As the original's set-up of every race, the dressing restarts the
     // clock.
     const bool isDressed = pictures->Dress(game);
+    if (isDressed) {
+      ReadyRenderer();
+    }
     if (hasLoaded || isDressed) {
       RestartClock();
     }
@@ -520,6 +523,20 @@ namespace ace::app {
     frameRate.Restart();
     // The start message is shown for its whole time, too.
     startedNs.reset();
+  }
+
+  void App::ReadyRenderer() {
+    const game::Options& options = game.Saved().options;
+    if (!AreThrown(options.shadows)) {
+      return;
+    }
+    try {
+      renderer.Set(SmoothingOf(options));
+      renderer.ReadyShadows();
+    } catch (const render::RenderError& error) {
+      // The next picture tries it again.
+      SDL_Log("%s", error.what());
+    }
   }
 
   void App::Draw(const render::Scene& scene) {

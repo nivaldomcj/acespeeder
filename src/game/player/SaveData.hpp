@@ -31,6 +31,27 @@ namespace ace::game {
     bool operator==(const WindowSize&) const = default;
   };
 
+  // Which shadows there are on a course. The original has one for the player's
+  // machine alone, black and hard, right under it.
+  enum class Shadows : std::uint8_t {
+    OFF,
+    // The original's, but for every machine.
+    LEGACY,
+    // Soft ones, on the road under each machine.
+    SOFT,
+    // Those, and the ones the machines throw in the light of their sky.
+    MACHINES,
+    // Buildings, gates, walls and bridges throw theirs too.
+    EVERYTHING,
+  };
+
+  constexpr int SHADOW_KINDS = 5;
+
+  // Whether anything throws its shadow in the light of the sky.
+  constexpr bool AreThrown(Shadows shadows) {
+    return shadows >= Shadows::MACHINES;
+  }
+
   // The options, which the menu's settings change.
   struct Options {
     // How many values graphics and each screen size can take.
@@ -69,6 +90,7 @@ namespace ace::game {
     // Whether the game has our look, with enlarged textures, or the
     // original's.
     bool newLook = true;
+    Shadows shadows = Shadows::MACHINES;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;
@@ -88,6 +110,8 @@ namespace ace::game {
     // Ours: the course and the machines have their sky's light. A part of the
     // new look (Options::newLook), not of this option.
     bool skyLight = true;
+    // An option of its own.
+    Shadows shadows = Shadows::MACHINES;
 
     bool operator==(const Detail&) const = default;
   };

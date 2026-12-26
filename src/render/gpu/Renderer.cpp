@@ -2,6 +2,7 @@
 
 #include "render/gpu/Glow.hpp"
 #include "render/gpu/GpuParts.hpp"
+#include "render/gpu/ShadowMap.hpp"
 
 #include <algorithm>
 #include <array>
@@ -19,6 +20,23 @@ namespace ace::render {
     // clang-format off
 #include "render/shaders/Shaders.inc"
     // clang-format on
+
+    // The vertex shaders that more than one pipeline has.
+    const ShaderCode LIT_VERTEX{
+        .metal = SCENE_VERT_MSL,
+        .vulkan = SCENE_VERT_SPIRV,
+        .direct3d = SCENE_VERT_DXIL,
+    };
+    const ShaderCode MIRROR_VERTEX{
+        .metal = MIRROR_VERT_MSL,
+        .vulkan = MIRROR_VERT_SPIRV,
+        .direct3d = MIRROR_VERT_DXIL,
+    };
+    const ShaderCode PLAIN_VERTEX{
+        .metal = PLAIN_VERT_MSL,
+        .vulkan = PLAIN_VERT_SPIRV,
+        .direct3d = PLAIN_VERT_DXIL,
+    };
 
     // The most first.
     struct SampleCount {
@@ -51,6 +69,9 @@ namespace ace::render {
       Float4 mirror;
       Float4 towardsLight;
       Float4 shine;
+      // Only what shadows fall on reads this.
+      Float4 within;
+      Float4 farthest;
     };
 
     // The scene's point light, if there is one that falls on the item.
@@ -322,7 +343,8 @@ namespace ace::render {
 
   Renderer::Renderer(const Gpu& gpu, SDL_GPUTextureFormat colorFormat,
                      const Smoothing& smoothing)
-      : device(gpu.Device()),
+      : gpu(&gpu),
+        device(gpu.Device()),
         colorFormat(colorFormat),
         smoothing(smoothing),
         samples(SamplesFor(smoothing.samples)),
@@ -391,6 +413,8 @@ namespace ace::render {
       samples = last;
       throw;
     }
+    // Made anew for the next shadows.
+    shadowed = {};
     sampled = {};
   }
 
@@ -400,62 +424,51 @@ namespace ace::render {
     return found == SAMPLE_COUNTS.end() ? 1 : found->number;
   }
 
+  GpuPipeline Renderer::MakePipeline(const ShaderCode& vertex,
+                                     const ShaderCode& fragment, Blend blend,
+                                     bool wireframe, std::uint32_t textures,
+                                     std::uint32_t uniforms) const {
+    return MakeMeshPipeline(
+        device, MakeShader(device, vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 2),
+        MakeShader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, textures,
+                   uniforms),
+        {
+            .format = colorFormat,
+            .samples = samples,
+            .blend = blend,
+            .wireframe = wireframe,
+        });
+  }
+
   Renderer::Pipelines Renderer::MakePipelines() const {
     Pipelines made;
-    const auto pipeline = [&](const ShaderCode& vertex,
-                              const ShaderCode& fragment, Blend blend,
-                              bool wireframe = false,
-                              std::uint32_t textures = 1) {
-      return MakeMeshPipeline(
-          device, MakeShader(device, vertex, SDL_GPU_SHADERSTAGE_VERTEX, 0, 2),
-          MakeShader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, textures),
-          {
-              .format = colorFormat,
-              .samples = samples,
-              .blend = blend,
-              .wireframe = wireframe,
-          });
-    };
-    const ShaderCode vertex{
-        .metal = SCENE_VERT_MSL,
-        .vulkan = SCENE_VERT_SPIRV,
-        .direct3d = SCENE_VERT_DXIL,
-    };
     const ShaderCode fragment{
         .metal = SCENE_FRAG_MSL,
         .vulkan = SCENE_FRAG_SPIRV,
         .direct3d = SCENE_FRAG_DXIL,
     };
-    made.covering = pipeline(vertex, fragment, Blend::COVER);
-    made.adding = pipeline(vertex, fragment, Blend::ADD);
-    made.mirroring = pipeline(
-        {
-            .metal = MIRROR_VERT_MSL,
-            .vulkan = MIRROR_VERT_SPIRV,
-            .direct3d = MIRROR_VERT_DXIL,
-        },
-        {
-            .metal = MIRROR_FRAG_MSL,
-            .vulkan = MIRROR_FRAG_SPIRV,
-            .direct3d = MIRROR_FRAG_DXIL,
-        },
-        Blend::COVER, false, 2);
-    const ShaderCode plainVertex{
-        .metal = PLAIN_VERT_MSL,
-        .vulkan = PLAIN_VERT_SPIRV,
-        .direct3d = PLAIN_VERT_DXIL,
-    };
+    made.covering = MakePipeline(LIT_VERTEX, fragment, Blend::COVER);
+    made.adding = MakePipeline(LIT_VERTEX, fragment, Blend::ADD);
+    made.mirroring = MakePipeline(MIRROR_VERTEX,
+                                  {
+                                      .metal = MIRROR_FRAG_MSL,
+                                      .vulkan = MIRROR_FRAG_SPIRV,
+                                      .direct3d = MIRROR_FRAG_DXIL,
+                                  },
+                                  Blend::COVER, false, 2);
     const ShaderCode plainFragment{
         .metal = PLAIN_FRAG_MSL,
         .vulkan = PLAIN_FRAG_SPIRV,
         .direct3d = PLAIN_FRAG_DXIL,
     };
-    made.plainCovering = pipeline(plainVertex, plainFragment, Blend::COVER);
-    made.plainAdding = pipeline(plainVertex, plainFragment, Blend::ADD);
+    made.plainCovering =
+        MakePipeline(PLAIN_VERTEX, plainFragment, Blend::COVER);
+    made.plainAdding = MakePipeline(PLAIN_VERTEX, plainFragment, Blend::ADD);
+    made.plainShading = MakePipeline(PLAIN_VERTEX, plainFragment, Blend::SHADE);
 #ifdef SDL_PLATFORM_ANDROID
     // Many phones can't draw lines in place of surfaces, and SDL would fill
     // them without a word. These shaders leave out what is inside.
-    made.wires = pipeline(
+    made.wires = MakePipeline(
         {
             .metal = WIRES_VERT_MSL,
             .vulkan = WIRES_VERT_SPIRV,
@@ -468,7 +481,7 @@ namespace ace::render {
         },
         Blend::COVER);
 #else
-    made.wires = pipeline(vertex, fragment, Blend::COVER, true);
+    made.wires = MakePipeline(LIT_VERTEX, fragment, Blend::COVER, true);
 #endif
     const GpuShader flatVertex = MakeShader(device,
                                             {
@@ -492,6 +505,54 @@ namespace ace::render {
     made.flatCovering = flatPipeline(Blend::COVER);
     made.flatAdding = flatPipeline(Blend::ADD);
     return made;
+  }
+
+  Renderer::ShadowedPipelines Renderer::MakeShadowedPipelines() const {
+    // Each reads the light's pictures too, and where they lie.
+    return {
+        .lit = MakePipeline(LIT_VERTEX,
+                            {
+                                .metal = SHADOWED_FRAG_MSL,
+                                .vulkan = SHADOWED_FRAG_SPIRV,
+                                .direct3d = SHADOWED_FRAG_DXIL,
+                            },
+                            Blend::COVER, false, 2, 2),
+        .mirroring = MakePipeline(MIRROR_VERTEX,
+                                  {
+                                      .metal = SHADOWEDMIRROR_FRAG_MSL,
+                                      .vulkan = SHADOWEDMIRROR_FRAG_SPIRV,
+                                      .direct3d = SHADOWEDMIRROR_FRAG_DXIL,
+                                  },
+                                  Blend::COVER, false, 3, 2),
+        .plain = MakePipeline(PLAIN_VERTEX,
+                              {
+                                  .metal = SHADOWEDPLAIN_FRAG_MSL,
+                                  .vulkan = SHADOWEDPLAIN_FRAG_SPIRV,
+                                  .direct3d = SHADOWEDPLAIN_FRAG_DXIL,
+                              },
+                              Blend::COVER, false, 2, 2),
+    };
+  }
+
+  bool Renderer::ReadyShadows() {
+    if (isWithoutShadows) {
+      return false;
+    }
+    // A race without them is better than none.
+    try {
+      if (!shadows) {
+        shadows = std::make_unique<ShadowMap>(*gpu);
+      }
+      if (!shadowed.plain) {
+        shadowed = MakeShadowedPipelines();
+      }
+    } catch (const RenderError& error) {
+      SDL_Log("%s: no shadows thrown", error.what());
+      shadows.reset();
+      shadowed = {};
+      isWithoutShadows = true;
+    }
+    return !isWithoutShadows;
   }
 
   void Renderer::FitLayers(std::uint32_t width, std::uint32_t height) {
@@ -538,6 +599,11 @@ namespace ace::render {
     const bool hasGlow =
         glow && glow->Prepare(scene, area,
                               {.white = &white, .sampler = sampler}, commands);
+    if (scene.shadows && ReadyShadows()) {
+      shadows->Prepare(scene, commands);
+    } else if (shadows) {
+      shadows->Rest();
+    }
     const SDL_GPUColorTargetInfo colorTarget{
         .texture = isSampled ? sampled.texture.get() : target,
         .clear_color =
@@ -629,12 +695,20 @@ namespace ace::render {
   }
 
   SDL_GPUGraphicsPipeline* Renderer::PipelineFor(const Look& look,
-                                                 bool isMirror) const {
+                                                 bool isMirror,
+                                                 bool isShadowed) const {
     if (look.wireframe) {
       return pipelines.wires.get();
     }
     if (isMirror) {
-      return pipelines.mirroring.get();
+      return isShadowed ? shadowed.mirroring.get() : pipelines.mirroring.get();
+    }
+    if (isShadowed) {
+      return look.shading == Shading::UNLIT ? shadowed.plain.get()
+                                            : shadowed.lit.get();
+    }
+    if (look.blend == Blend::SHADE) {
+      return pipelines.plainShading.get();
     }
     const bool isAdded = look.blend == Blend::ADD;
     if (look.shading == Shading::UNLIT) {
@@ -648,9 +722,9 @@ namespace ace::render {
                           SDL_GPUCommandBuffer* commands, PassState& state) {
     const Look& look = item.look;
     const ObjectUniforms object = ObjectUniformsOf(item);
-    // Fog hides a light by taking it away, not by shining itself.
+    // Fog hides a light or a shade by taking it away, not by shining itself.
     const Color fogColor =
-        look.blend == Blend::ADD ? Color{} : look.fog.value_or(Fog{}).color;
+        look.blend == Blend::COVER ? look.fog.value_or(Fog{}).color : Color{};
     LookUniforms lookUniforms{
         .fogColor = With(fogColor),
         .fogAndShading = FogUniformsOf(look),
@@ -660,6 +734,14 @@ namespace ace::render {
       lookUniforms.lightPlace =
           With(position - scene.camera.position, 1.0f / (reach * reach));
       lookUniforms.lightColor = With(color);
+    }
+    const std::optional<ShadowMap::Place> shadowPlace =
+        shadows ? shadows->PlaceOn(item) : std::nullopt;
+    const bool isShadowed = shadowPlace.has_value();
+    if (shadowPlace) {
+      lookUniforms.lightColor.at(3) = look.shadowed;
+      lookUniforms.within = shadowPlace->within;
+      lookUniforms.farthest = {shadowPlace->farthest};
     }
     const bool isMirror = Mirrors(look, scene);
     if (isMirror) {
@@ -679,7 +761,7 @@ namespace ace::render {
     SDL_PushGPUFragmentUniformData(commands, 0, &lookUniforms,
                                    sizeof lookUniforms);
 
-    state.Use(PipelineFor(look, isMirror));
+    state.Use(PipelineFor(look, isMirror, isShadowed));
     const SDL_GPUBufferBinding buffer{.buffer = item.mesh->buffer.get()};
     SDL_BindGPUVertexBuffers(state.Pass(), 0, &buffer, 1);
     const Texture& texture = item.texture == nullptr ? white : *item.texture;
@@ -692,6 +774,9 @@ namespace ace::render {
           .sampler = smoothSampler.get(),
       };
       SDL_BindGPUFragmentSamplers(state.Pass(), 1, &surroundings, 1);
+    }
+    if (isShadowed) {
+      shadows->Read(state.Pass(), isMirror ? 2 : 1);
     }
     SDL_DrawGPUPrimitives(state.Pass(), item.mesh->cornerCount, 1, 0, 0);
   }

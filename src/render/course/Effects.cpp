@@ -113,26 +113,24 @@ namespace ace::render {
     }
   }
 
+  Placement MachineAt(Placement placement) {
+    constexpr float SIZE = 18.0f;
+    placement.scale = {.x = SIZE, .y = SIZE, .z = SIZE};
+    return placement;
+  }
+
   void AddMachine(std::vector<SceneItem>& items, ModelCache& models, int number,
-                  const Placement& placement,
-                  const std::optional<Placement>& shadow, float push,
-                  float ticks, const std::optional<Fog>& fog, float skyOver) {
-    constexpr float MACHINE_SIZE = 18.0f;
-    constexpr float SHADOW_SIZE = 20.0f;
+                  const Placement& placement, float push, float ticks,
+                  const std::optional<Fog>& fog, float skyOver) {
     constexpr float FULL_FLAME = 3.5f;
-    const auto sized = [](Placement place, float size) {
-      place.scale = {.x = size, .y = size, .z = size};
-      return place;
-    };
-    if (shadow) {
-      models.Get(std::format("shadow{}.x", number))
-          .AddTo(items, sized(*shadow, SHADOW_SIZE), fog);
-    }
     const std::size_t machine = items.size();
     models.Get(std::format("machine{}.x", number))
-        .AddTo(items, sized(placement, MACHINE_SIZE), fog);
+        .AddTo(items, MachineAt(placement), fog);
     for (std::size_t i = machine; i < items.size(); ++i) {
       items.at(i).look.mirror = PaintUnder(skyOver);
+      // Not all of it: a dark machine on a dark road is hard to see.
+      constexpr float SHADOWED = 0.7f;
+      items.at(i).look.shadowed = SHADOWED * skyOver;
     }
     AddEffect(items, models, Effect::BACKFIRE, placement, FULL_FLAME * push,
               ticks, fog);
