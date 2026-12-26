@@ -450,7 +450,7 @@ TEST_CASE("a mirror shows the sky that is drawn there") {
   CHECK(colors.size() == 4);
 }
 
-TEST_CASE("there is something to mirror only with the new look, and a sky") {
+TEST_CASE("there is something to mirror only where there is a sky") {
   const TestGpu gpu;
   const MadeData data(CourseModels(), {"sky1.bmp", "ground1.bmp"});
   ModelCache models(gpu.Get(), data.Path());
@@ -461,7 +461,9 @@ TEST_CASE("there is something to mirror only with the new look, and a sky") {
     return inRace;
   };
   CHECK(has({}));
-  CHECK_FALSE(has({.skyLight = false}));
+  // Whatever light the course is in.
+  CHECK(has({.skyLight = false}));
+  CHECK_FALSE(has({.reflections = false}));
   CHECK_FALSE(has({.sky = false}));
 }
 

@@ -43,7 +43,7 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - The music sounds the same on every system, played with one free sound bank.
 - A counter shows how many pictures a second you get, if you like.
 
-The glow, the smooth edges, the wide picture, the map, the enlarged textures (together with the sky's light and its reflection) and the vibration can each be turned off in the settings.
+The glow, the smooth edges, the shadows, the enlarged textures, the sky's light, its reflection, the wide picture, the map and the vibration can each be turned off in the settings, and one of them, Quality, brings back the look of 2005 at once.
 
 ## No game files here
 
@@ -141,7 +141,7 @@ Cross the finish line after the last lap before the time at the top left runs ou
 
 ### In the menu
 
-In the menu, left and right turn to the next choice, also while held, Enter goes on and Esc or Backspace goes back; in the settings up and down pick the row, left and right change it, Enter changes it like left, and Esc closes the page. Enter skips the opening from its third second on. The menu opens on the race you picked last, also after a new start. When its title is left alone, the game shows courses and replays by itself; Enter leads back to the menu.
+In the menu, left and right turn to the next choice, also while held, Enter goes on and Esc or Backspace goes back; in the settings up and down pick the row, Enter opens the page behind it, there left and right change a row, Enter changes it like left, and Esc closes the page. Enter skips the opening from its third second on. The menu opens on the race you picked last, also after a new start. When its title is left alone, the game shows courses and replays by itself; Enter leads back to the menu.
 
 ### In a race
 
@@ -149,7 +149,7 @@ A race starts with the fly-by, about 9 seconds in which the keys do nothing. The
 
 ### On a phone or tablet
 
-On a phone or tablet the game is played in landscape. Swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In the settings a tap changes the row, and the arrow closes the page. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay you picked a tap pauses, and in one that the game shows by itself it leads back to the menu. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard. Android's own way back, a swipe from the side or a button, goes back in the menu too, pauses a race, and leaves the game from its title.
+On a phone or tablet the game is played in landscape. Swipe in the menu to turn to the next choice or to change a setting, and leave the finger there to go on turning; tap to go on, and the arrow in the corner goes back. In the settings a tap opens a page and there changes the row, and the arrow closes the page. In a race the left thumb steers, with the two arrows or anywhere on the left half of the screen, and can slide from one side to the other without letting go; the right thumb pushes. The buttons in the upper corners change the camera and pause; in a replay you picked a tap pauses, and in one that the game shows by itself it leads back to the menu. Leaving the app in a race pauses it. The buttons go away while you use a gamepad or a keyboard. Android's own way back, a swipe from the side or a button, goes back in the menu too, pauses a race, and leaves the game from its title.
 
 ### With a gamepad
 
@@ -159,9 +159,15 @@ In a race the gamepad you play with vibrates when your machine hits a wall or an
 
 ### The settings and the window
 
-The graphic setting works from the next race on, all others at once; it says what is drawn besides the road and the machines: the sky (SKY), the gates and buildings (OBJ), the searchlights (LIT), and the soft light around flames, pads and lamps, with the flames' light on the road (GLOW). Resolution is the window's size; when you pull the window to another size or maximize it, the row shows that one, and picking a size again goes back to a window of it, also from fullscreen. Display goes into fullscreen and back, and Start Maximized is for the game's next start in a window; a phone or tablet has none of these three rows.
+The settings are a short list, and behind it a page each for the graphics, the screen, and the sound and the controls.
 
-Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture in the settings brings back the original's 4:3. Smooth Edges starts at 2X; 4X is smoother still and asks more of the graphics chip, and off, edges have steps and what is far away flickers, as in the original. Look picks between the new look (NEW), which is the sky's light and the enlarged textures, as far as the game was built with them, and the original's (ORIGINAL). Map takes the small map of the course out of the race, or puts it back. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
+Quality sets all of the graphics at once. ORIGINAL is the look of 2005. LOW has the port's own look, the enlarged textures (as far as the game was built with them), the sky's light, its reflection on the machines and soft shadows, but nothing that a slow graphics chip feels; MEDIUM adds the glow and smooth edges, HIGH the shadows that machines throw, and ULTRA those of everything and still smoother edges. The game starts with HIGH; if it isn't smooth, try MEDIUM or LOW. Each of the rows below can be changed by itself, and Quality then says CUSTOM; going round the presets brings your own back.
+
+Shadows has five kinds: OFF, LEGACY (the original's, black and hard), SOFT (a soft one on the road under each machine), MACHINES (they also throw one in the light of the sky) and EVERYTHING (so do buildings, gates, walls and bridges, and you drive through them). Smooth Edges is 2X or 4X, which is smoother still and asks more of the graphics chip; off, edges have steps. Glow is the soft light around flames, pads and lamps, with the flames' light on the road. Sky, Scenery (the gates and buildings) and Searchlights can be left out altogether.
+
+On the screen's page Resolution is the window's size; when you pull the window to another size or maximize it, the row shows that one, and picking a size again goes back to a window of it, also from fullscreen. Display goes into fullscreen and back, and Start Maximized is for the game's next start in a window; a phone or tablet has none of these three rows. The picture fills the window, however wide it is, showing more to the sides than the original; only a window higher than 4:3 has black above and below it. Picture brings back the original's 4:3. Map takes the small map of the course out of the race, or puts it back.
+
+Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left. While the window can't be seen at all (on Windows: while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds), the game and its sound wait; while another window has the focus, only the sound effects go quiet. Coming back to a PC with Windows or Linux that was locked or asleep, you find a race in its pause.
 
 ### The counter of pictures
 

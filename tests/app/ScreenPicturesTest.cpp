@@ -113,7 +113,7 @@ namespace {
   // game says.
   ace::game::SaveData WithLegacyShadows() {
     ace::game::SaveData save;
-    save.options.shadows = ace::game::Shadows::LEGACY;
+    save.options.graphics.shadows = ace::game::Shadows::LEGACY;
     return save;
   }
 
@@ -383,7 +383,7 @@ TEST_CASE("all that belongs to a machine is drawn as much lower as it is") {
   };
   const auto start = [&](ace::game::Shadows kind) {
     ace::game::SaveData save;
-    save.options.shadows = kind;
+    save.options.graphics.shadows = kind;
     Shown shown{
         .pictures = ScreenPictures(gpu.Get(), data.Path(),
                                    GameText(MadeTexts()), MadeGameFont()),
@@ -636,9 +636,12 @@ TEST_CASE("the smoothing can be switched off") {
   CHECK(SmoothingOf({}) == Smoothing{.samples = 2, .isSmoothFarAway = true});
   CHECK(SmoothingOf({.smoothing = 2}) ==
         Smoothing{.samples = 4, .isSmoothFarAway = true});
-  // As the original.
-  CHECK(SmoothingOf({.smoothing = 0}) ==
+  // As the original, with its own textures. The enlarged ones would flicker far
+  // more than those.
+  CHECK(SmoothingOf({.smoothing = 0, .enlargedTextures = false}) ==
         Smoothing{.samples = 1, .isSmoothFarAway = false});
+  CHECK(SmoothingOf({.smoothing = 0}) ==
+        Smoothing{.samples = 1, .isSmoothFarAway = true});
 }
 
 TEST_CASE("every race puts its own tints and searchlights on the course") {
@@ -746,7 +749,7 @@ TEST_CASE("the textures chosen in the settings are there at once") {
   // How wide the sky's texture is in a race with these.
   const auto skyWidth = [&](bool isNew) {
     ace::game::SaveData save = WithLegacyShadows();
-    save.options.newLook = isNew;
+    save.options.graphics.enlargedTextures = isNew;
     Game game(1, {}, save);
     GoToPractice(game);
     pictures.Prepare(ace::tests::RingCourse());
@@ -772,7 +775,7 @@ TEST_CASE("a change of the textures is no game time") {
                           MadeGameFont());
   const auto withLook = [](bool isNew) {
     ace::game::SaveData save;
-    save.options.newLook = isNew;
+    save.options.graphics.enlargedTextures = isNew;
     return Game(1, {}, save);
   };
   // Bringing the others' models over takes a moment, on any screen.

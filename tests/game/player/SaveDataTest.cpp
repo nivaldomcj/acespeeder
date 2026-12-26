@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstddef>
+#include <set>
 #include <vector>
 
 using ace::game::CourseNumber;
@@ -197,7 +198,7 @@ TEST_CASE(
     "the graphics option takes away the sky, the objects and the lights") {
   using ace::game::Detail;
   const auto detail = [](int graphics) {
-    return DetailOf(ace::game::Options{.graphics = graphics});
+    return DetailOf(ace::game::Graphics{.surroundings = graphics});
   };
   CHECK(detail(0) == Detail{});
   CHECK(detail(1) == Detail{.lights = false});
@@ -208,9 +209,26 @@ TEST_CASE(
   CHECK(detail(6) == Detail{.sky = false, .objects = false});
   CHECK(detail(7) == Detail{.sky = false, .objects = false, .lights = false});
   // The glow goes by itself.
-  CHECK(DetailOf(ace::game::Options{.glow = false}) == Detail{.glow = false});
-  CHECK(DetailOf(ace::game::Options{.newLook = false}) ==
+  CHECK(DetailOf(ace::game::Graphics{.glow = false}) == Detail{.glow = false});
+  // So does each part of our look.
+  CHECK(DetailOf(ace::game::Graphics{.skyLight = false}) ==
         Detail{.skyLight = false});
+  CHECK(DetailOf(ace::game::Graphics{.reflections = false}) ==
+        Detail{.reflections = false});
+  CHECK(DetailOf(ace::game::Graphics{.shadows = ace::game::Shadows::SOFT}) ==
+        Detail{.shadows = ace::game::Shadows::SOFT});
+}
+
+TEST_CASE("each way to draw the surroundings has the original's number") {
+  std::set<int> found;
+  for (int graphics = 0; graphics < ace::game::Graphics::SURROUNDINGS;
+       ++graphics) {
+    const auto detail = DetailOf(ace::game::Graphics{.surroundings = graphics});
+    CHECK(ace::game::SurroundingsWith(detail.sky, detail.objects,
+                                      detail.lights) == graphics);
+    found.insert(graphics);
+  }
+  CHECK(found.size() == 8);
 }
 
 TEST_CASE("the original is finished once each of its stages has a rank") {

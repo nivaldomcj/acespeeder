@@ -7,6 +7,7 @@
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
 #include "game/MadeRace.hpp"
+#include "game/player/Quality.hpp"
 #include "render/text/TekturFont.hpp"
 
 #include <catch2/catch_approx.hpp>
@@ -24,6 +25,7 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using ace::app::Overlay;
@@ -185,6 +187,15 @@ namespace {
       Press(Control::BUTTON);
       for (int i = 0; i < static_cast<int>(Choice::SETTINGS); ++i) {
         Press(Control::RIGHT);
+      }
+      Press(Control::BUTTON);
+    }
+
+    // Then the page behind one of the rows there, counted from 0.
+    void OpenSettings(int row) {
+      OpenSettings();
+      for (int i = 0; i < row; ++i) {
+        Press(Control::DOWN);
       }
       Press(Control::BUTTON);
     }
@@ -731,87 +742,138 @@ TEST_CASE("a course without a replay says so, only in Replay") {
   CHECK(!Has(menu.Now(), Text::MENU_NO_REPLAY));
 }
 
-TEST_CASE("the settings show what is set") {
+namespace {
+
+  // The rows behind the settings' list, in its order.
+  constexpr int GRAPHICS = 0;
+  constexpr int SCREEN = 1;
+  constexpr int SOUND_AND_CONTROLS = 2;
+
+  using Rows = std::vector<std::pair<std::string, std::string>>;
+
+  // What the settings' page shows, from the top: each row's name and value.
+  // The cursor has to go along with the rows.
+  Rows RowsOf(Menu& menu) {
+    const std::string cursor = Texts().Get(Text::OPTION_CURSOR);
+    Rows rows;
+    for (const TextLine& line : menu.Now().lines) {
+      if (line.align == Align::RIGHT) {
+        rows.back().second = line.text;
+      } else if (line.align == Align::LEFT && line.text != cursor) {
+        rows.emplace_back(line.text, "");
+      }
+    }
+    for (const auto& [name, value] : rows) {
+      CAPTURE(name);
+      const auto place = LineOf(menu.Now(), name).value_or(TextLine{});
+      CHECK(LineOf(menu.Now(), cursor).value_or(TextLine{}).y == place.y);
+      menu.Press(Control::DOWN);
+    }
+    return rows;
+  }
+
+}  // namespace
+
+TEST_CASE("the settings' list shows what lies behind it") {
   SaveData save;
-  save.options.music = false;
-  save.options.graphics = 3;
-  save.options.widePicture = false;
+  save.options.graphics = PresetOf(ace::game::Quality::ULTRA);
   Menu menu(save);
   menu.OpenSettings();
-  Overlay now = menu.Now();
-  CHECK(now.pictures.empty());
-  // The title, the cursor, ten rows, and the last with nothing to its right.
-  CHECK(now.lines.size() == 23);
-  CHECK(Has(now, Text::OPTION_SOUND_EFFECTS));
-  CHECK(Has(now, Text::OPTION_SCREEN_640));
-  const auto rowOf = [&](const std::string& label) {
-    return LineOf(menu.Now(), label).value_or(TextLine{}).y;
-  };
-  const auto valueOf = [&](const std::string& label) {
-    const Overlay overlay = menu.Now();
-    const auto value =
-        std::ranges::find_if(overlay.lines, [&](const TextLine& line) {
-          return line.y == rowOf(label) && line.align == Align::RIGHT;
-        });
-    return value == overlay.lines.end() ? "" : value->text;
-  };
-  const std::string cursor = Texts().Get(Text::OPTION_CURSOR);
-  float last = 0.0f;
-  for (const std::string& label : {
-           Texts().Get(Text::OPTION_SOUND),
-           Texts().Get(Text::OPTION_GRAPHICS),
-           Texts().Get(Text::OPTION_SCREEN),
-           std::string("Display"),
-           std::string("Start Maximized"),
-           std::string("Picture"),
-           std::string("Smooth Edges"),
-           std::string("Look"),
-           std::string("Map"),
-           std::string("Vibration"),
-           std::string("Delete Saved Game"),
-       }) {
-    CAPTURE(label);
-    CHECK(rowOf(cursor) == rowOf(label));
-    CHECK(rowOf(label) > last);
-    last = rowOf(label);
+  CHECK(menu.Now().pictures.empty());
+  CHECK(LineOf(menu.Now(), "Settings"));
+  CHECK(RowsOf(menu) == Rows{{"Graphics", "ULTRA"},
+                             {"Screen", ""},
+                             {"Sound and Controls", ""},
+                             {"Delete Saved Game", ""}});
+}
+
+TEST_CASE("the graphics' page shows how each of them is set") {
+  const std::string off = Texts().Get(Text::OPTION_OFF);
+  Menu menu;
+  menu.OpenSettings(GRAPHICS);
+  CHECK(LineOf(menu.Now(), "Graphics"));
+  CHECK(!LineOf(menu.Now(), "Settings"));
+  CHECK(RowsOf(menu) == Rows{{"Quality", "HIGH"},
+                             {"Textures", "ENLARGED"},
+                             {"Sky Light", "ON"},
+                             {"Reflections", "ON"},
+                             {"Shadows", "MACHINES"},
+                             {"Smooth Edges", "2X"},
+                             {"Glow", "ON"},
+                             {"Sky", "ON"},
+                             {"Scenery", "ON"},
+                             {"Searchlights", "ON"}});
+  // The presets, from the next to the one before.
+  const auto quality = [&] { return RowsOf(menu).front().second; };
+  for (const std::string preset :
+       {"ULTRA", "ORIGINAL", "LOW", "MEDIUM", "HIGH"}) {
+    menu.Press(Control::RIGHT);
+    CHECK(quality() == preset);
+  }
+  // All of them changed by hand, from the second on.
+  for (int row = 1; row < 10; ++row) {
+    menu.Press(Control::DOWN);
+    menu.Press(Control::RIGHT);
+  }
+  menu.Press(Control::DOWN);
+  CHECK(RowsOf(menu) == Rows{{"Quality", "CUSTOM"},
+                             {"Textures", "ORIGINAL"},
+                             {"Sky Light", off},
+                             {"Reflections", off},
+                             {"Shadows", "EVERYTHING"},
+                             {"Smooth Edges", "4X"},
+                             {"Glow", off},
+                             {"Sky", off},
+                             {"Scenery", off},
+                             {"Searchlights", off}});
+}
+
+TEST_CASE("each kind of shadows has its name") {
+  Menu menu;
+  menu.OpenSettings(GRAPHICS);
+  for (int row = 0; row < 4; ++row) {
     menu.Press(Control::DOWN);
   }
-  // On the board, which ends at 425.
-  CHECK(last + 24.0f < 420.0f);
+  for (const std::string kind :
+       {"EVERYTHING", "OFF", "LEGACY", "SOFT", "MACHINES"}) {
+    menu.Press(Control::RIGHT);
+    CHECK(LineOf(menu.Now(),
+                 kind == "OFF" ? Texts().Get(Text::OPTION_OFF) : kind));
+  }
+}
 
+TEST_CASE("the screen's page shows how it is set, and less on a phone") {
   const std::string off = Texts().Get(Text::OPTION_OFF);
-  CHECK(valueOf("Display") == "WINDOW");
-  CHECK(valueOf("Start Maximized") == off);
-  CHECK(valueOf("Picture") == "4:3");
-  CHECK(valueOf("Vibration") == "ON");
-  menu.Press(Control::UP);
-  menu.Press(Control::UP);
+  SaveData save;
+  save.options.widePicture = false;
+  Menu menu(save);
+  menu.OpenSettings(SCREEN);
+  CHECK(LineOf(menu.Now(), "Screen"));
+  const std::string resolution = Texts().Get(Text::OPTION_SCREEN);
+  CHECK(RowsOf(menu) == Rows{{"Display", "WINDOW"},
+                             {resolution, Texts().Get(Text::OPTION_SCREEN_640)},
+                             {"Start Maximized", off},
+                             {"Picture", "4:3"},
+                             {"Map", "ON"}});
   menu.Press(Control::RIGHT);
-  CHECK(valueOf("Vibration") == off);
-  menu.Press(Control::UP);
-  CHECK(valueOf("Map") == "ON");
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Map") == off);
-  menu.Press(Control::UP);
-  CHECK(valueOf("Look") == "NEW");
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Look") == "ORIGINAL");
-  menu.Press(Control::UP);
-  CHECK(valueOf("Smooth Edges") == "2X");
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Smooth Edges") == "4X");
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Smooth Edges") == off);
-  menu.Press(Control::UP);
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Picture") == "WIDE");
-  menu.Press(Control::UP);
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Start Maximized") == "ON");
-  menu.Press(Control::UP);
-  menu.Press(Control::RIGHT);
-  CHECK(valueOf("Display") == "FULLSCREEN");
-  CHECK(menu.Now().lines.size() == 21);
+  CHECK(RowsOf(menu) == Rows{{"Display", "FULLSCREEN"},
+                             {resolution, Texts().Get(Text::OPTION_SCREEN_640)},
+                             {"Picture", "4:3"},
+                             {"Map", "ON"}});
+  Menu phone({}, false);
+  phone.OpenSettings(SCREEN);
+  CHECK(RowsOf(phone) == Rows{{"Picture", "WIDE"}, {"Map", "ON"}});
+}
+
+TEST_CASE("the sound's page shows how it is set") {
+  SaveData save;
+  save.options.music = false;
+  Menu menu(save);
+  menu.OpenSettings(SOUND_AND_CONTROLS);
+  CHECK(LineOf(menu.Now(), "Sound and Controls"));
+  CHECK(RowsOf(menu) == Rows{{"Music", Texts().Get(Text::OPTION_OFF)},
+                             {"Sound Effects", "ON"},
+                             {"Vibration", "ON"}});
 }
 
 TEST_CASE("the settings stand in the middle of their board") {
@@ -830,10 +892,21 @@ TEST_CASE("the settings stand in the middle of their board") {
     CHECK(top > 90.0f);
     CHECK(bottom < 392.0f);
   };
-  // Eleven rows, ten in fullscreen and eight on a phone.
+  // Each page, in a window, in fullscreen and on a phone, and the question.
   SaveData fullscreen;
   fullscreen.options.fullscreen = true;
-  for (Menu menu : {Menu(), Menu(fullscreen), Menu({}, false)}) {
+  for (const auto& [save, hasWindow] : {
+           std::pair(SaveData{}, true),
+           std::pair(fullscreen, true),
+           std::pair(SaveData{}, false),
+       }) {
+    for (const int row : {GRAPHICS, SCREEN, SOUND_AND_CONTROLS}) {
+      CAPTURE(row);
+      Menu menu(save, hasWindow);
+      menu.OpenSettings(row);
+      check(menu.Now());
+    }
+    Menu menu(save, hasWindow);
     menu.OpenSettings();
     check(menu.Now());
     menu.Press(Control::UP);
@@ -873,7 +946,7 @@ TEST_CASE("the question before the saved game is deleted takes the board") {
     CHECK(!Has(now, other));
   }
   // No row of the page is left, and all of it is on the board.
-  CHECK(!LineOf(now, "Vibration"));
+  CHECK(!LineOf(now, "Sound and Controls"));
   CHECK(!LineOf(now, Texts().Get(Text::OPTION_CURSOR)));
   for (const TextLine& line : now.lines) {
     CAPTURE(line.text);
@@ -888,7 +961,7 @@ TEST_CASE("the question before the saved game is deleted takes the board") {
   CHECK(!isMarked("<<NO>>"));
   menu.Press(Control::BUTTON);
   // The page is back, and says that it is done.
-  CHECK(LineOf(menu.Now(), "Vibration"));
+  CHECK(LineOf(menu.Now(), "Sound and Controls"));
   CHECK(LineOf(menu.Now(), "Delete Saved Game"));
   CHECK(LineOf(menu.Now(), "DONE"));
   menu.NoteDeletion(false);
@@ -909,34 +982,13 @@ TEST_CASE("the settings are called Settings, in the modes and on their page") {
   CHECK(!Has(menu.Now(), Text::OPTION_TITLE));
 }
 
-TEST_CASE("the graphics' value names the glow after the original's words") {
-  const auto shown = [&](int graphics, bool glow) {
-    SaveData save;
-    save.options.graphics = graphics;
-    save.options.glow = glow;
-    Menu menu(save);
-    menu.OpenSettings();
-    const Overlay now = menu.Now();
-    const auto place = std::ranges::find(
-        now.lines, Texts().Get(Text::OPTION_GRAPHICS), &TextLine::text);
-    REQUIRE(place != now.lines.end());
-    return std::next(place)->text;
-  };
-  CHECK(shown(0, true) == Texts().Get(Text::OPTION_GRAPHICS_ALL) + "&GLOW");
-  CHECK(shown(0, false) == Texts().Get(Text::OPTION_GRAPHICS_ALL));
-  CHECK(shown(3, true) ==
-        Texts().Get(Text::OPTION_GRAPHICS_OBJECTS_LIGHT) + "&GLOW");
-  CHECK(shown(7, true) == "GLOW");
-  CHECK(shown(7, false) == Texts().Get(Text::OPTION_OFF));
-}
-
 TEST_CASE("the resolution is the one the window has") {
   const std::string label = Texts().Get(Text::OPTION_SCREEN);
   const auto shown = [&](const ace::game::Options& options) {
     SaveData save;
     save.options = options;
     Menu menu(save);
-    menu.OpenSettings();
+    menu.OpenSettings(SCREEN);
     const Overlay now = menu.Now();
     const auto place = std::ranges::find(now.lines, label, &TextLine::text);
     REQUIRE(place != now.lines.end());

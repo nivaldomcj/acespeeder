@@ -23,16 +23,17 @@
 namespace ace::app {
 
   // How smooth the player has the pictures.
-  render::Smoothing SmoothingOf(const game::Options& options);
+  render::Smoothing SmoothingOf(const game::Graphics& graphics);
 
   // What the game's screens look like.
   class ScreenPictures {
   public:
-    // data is the game's data folder. newLook: the option's, whose models
-    // are ready at once. The Gpu must outlive the pictures.
+    // data is the game's data folder. hasEnlarged: whether with the enlarged
+    // textures, as the option says, whose models are ready at once. The Gpu
+    // must outlive the pictures.
     ScreenPictures(const render::Gpu& gpu, const std::filesystem::path& data,
                    assets::GameText texts, render::Font font,
-                   bool newLook = true);
+                   bool hasEnlarged = true);
 
     // Readies all that the next screens show: their course and the
     // machines.
@@ -40,7 +41,7 @@ namespace ace::app {
 
     // Builds the course with what the race or the course demo picked for its
     // looks, when it is another race than the last, and brings the models of
-    // a newly chosen look over. Returns whether it did either: that takes a
+    // newly chosen textures over. Returns whether it did either: that takes a
     // moment, which is not game time. Draw does it too.
     bool Dress(const game::Game& game);
 
@@ -50,11 +51,11 @@ namespace ace::app {
                                      const PictureFrame& frame = {});
 
   private:
-    // Of the look the game has now.
+    // With the textures the game has now.
     render::ModelCache& Models();
     void BringModels();
     void BringMachines();
-    bool SetLook(bool newLook);
+    bool SetTextures(bool isEnlarged);
     [[nodiscard]] Overlay OverlayOf(const game::Game& game, float part,
                                     const PictureFrame& frame) const;
     // Without the doors.
@@ -68,10 +69,10 @@ namespace ace::app {
                 const PictureFrame& frame);
 
     const render::Gpu* gpu;
-    // One for each look, empty until the player has chosen it.
+    // One for each set of textures, empty until the player has chosen it.
     render::ModelCache originals;
     render::ModelCache enlarged;
-    bool hasNewLook;
+    bool hasEnlarged;
     assets::GameText texts;
     OverlayPainter painter;
     render::ParticleCloud particles;

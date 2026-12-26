@@ -1,11 +1,13 @@
 #include "game/screens/MenuScreen.hpp"
 
 #include "game/base/Ticks.hpp"
+#include "game/player/Quality.hpp"
 #include "game/screens/Easing.hpp"
 #include "math/numbers/Trigonometry.hpp"
 #include "math/space/Orientation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstddef>
 
@@ -18,13 +20,35 @@ namespace ace::game {
     // How long the keys do nothing after a page was left, and how long the
     // page takes to leave, on the screen's clock.
     constexpr double PAGE_LOCK = 70.0;
-    // The same for the question before the saved game is deleted, about as
-    // long as a carousel turns: quick taps don't run through it.
-    constexpr double QUESTION_LOCK = 16.0;
+    // The same when the settings' board shows something else, about as long as
+    // a carousel turns: quick taps don't run through it.
+    constexpr double SWITCH_LOCK = 16.0;
     constexpr double LEAVING_TIME = 80.0;
     constexpr double INTRO_TIME = 30.0;
     // The doors take so long to open or close.
     constexpr double DOORS_TIME = 100.0;
+
+    using SettingRow = MenuScreen::SettingRow;
+    using SettingsPage = MenuScreen::SettingsPage;
+
+    constexpr std::array SETTINGS_PAGES{
+        SettingsPage::GRAPHICS,
+        SettingsPage::SCREEN,
+        SettingsPage::SOUND_AND_CONTROLS,
+    };
+
+    // The row of the settings' list that leads to a page.
+    constexpr SettingRow RowTo(SettingsPage page) {
+      switch (page) {
+        case SettingsPage::LIST:
+        case SettingsPage::GRAPHICS:
+          return SettingRow::TO_GRAPHICS;
+        case SettingsPage::SCREEN:
+          return SettingRow::TO_SCREEN;
+        case SettingsPage::SOUND_AND_CONTROLS:
+          return SettingRow::TO_SOUND_AND_CONTROLS;
+      }
+    }
 
     // Turning this far about its axis each step of the clock.
     constexpr double SPIN = -0.03;
@@ -190,8 +214,7 @@ namespace ace::game {
     Open(next);
     shown.step = step;
     shown.ticks = 0;
-    lock = PAGE_LOCK;
-    lockTicks = 0;
+    Lock(PAGE_LOCK);
   }
 
   bool MenuScreen::IsLocked() const {
@@ -377,8 +400,7 @@ namespace ace::game {
       sound = Sound::CURSOR;
       turn = isRight ? 1 : -1;
       turnTicks = 0;
-      lock = CarouselOf(shown.page).turnTime;
-      lockTicks = 0;
+      Lock(CarouselOf(shown.page).turnTime);
       return;
     }
     if (controls.IsPressed(Control::BUTTON)) {
@@ -424,14 +446,12 @@ namespace ace::game {
       row = rows.at(static_cast<std::size_t>(Around(
           static_cast<int>(place), step, static_cast<int>(rows.size()))));
     };
-    const bool isSetting = row != SettingRow::DELETE_SAVE;
-    if (!isSetting && controls.IsPressed(Control::BUTTON)) {
+    const bool isList = settings == SettingsPage::LIST;
+    if (isList && controls.IsPressed(Control::BUTTON)) {
       sound = Sound::CONFIRM;
-      deletion = Deletion::ASKED_NO;
-      lock = QUESTION_LOCK;
-      lockTicks = 0;
-    } else if (!isSetting && (controls.IsPressed(Control::RIGHT) ||
-                              controls.IsPressed(Control::LEFT))) {
+      OpenRow(options);
+    } else if (isList && (controls.IsPressed(Control::RIGHT) ||
+                          controls.IsPressed(Control::LEFT))) {
       return std::nullopt;
     } else if (controls.IsPressed(Control::RIGHT)) {
       sound = Sound::CURSOR;
@@ -447,14 +467,35 @@ namespace ace::game {
     } else if (controls.IsPressed(Control::DOWN)) {
       sound = Sound::CURSOR;
       moveRow(1);
+    } else if (controls.IsPressed(Control::BACK) && !isList) {
+      sound = Sound::BACK;
+      row = RowTo(settings);
+      settings = SettingsPage::LIST;
+      Lock(SWITCH_LOCK);
+      return Event::SETTINGS_KEPT;
     } else if (controls.IsPressed(Control::BACK)) {
       sound = Sound::CONFIRM;
-      row = SettingRow::SOUND;
+      row = SettingRow::TO_GRAPHICS;
       deletion = Deletion::NONE;
       Leave(shown, Step::LEFT, Page::MODES);
       return Event::SETTINGS_KEPT;
     }
     return std::nullopt;
+  }
+
+  void MenuScreen::OpenRow(const Options& options) {
+    if (row == SettingRow::DELETE_SAVE) {
+      deletion = Deletion::ASKED_NO;
+    } else {
+      settings = *std::ranges::find(SETTINGS_PAGES, row, RowTo);
+      row = Rows(options).front();
+    }
+    Lock(SWITCH_LOCK);
+  }
+
+  void MenuScreen::Lock(double time) {
+    lock = time;
+    lockTicks = 0;
   }
 
   std::optional<MenuScreen::Event> MenuScreen::RunQuestion(
@@ -472,8 +513,7 @@ namespace ace::game {
       if (answer != deletion) {
         sound = Sound::CURSOR;
         deletion = answer;
-        lock = QUESTION_LOCK;
-        lockTicks = 0;
+        Lock(SWITCH_LOCK);
       }
     } else if (controls.IsPressed(Control::BUTTON)) {
       if (deletion == Deletion::ASKED_YES) {
@@ -489,27 +529,72 @@ namespace ace::game {
     return std::nullopt;
   }
 
+  void MenuScreen::ChangeQuality(int step, Options& options) {
+    const Quality now = QualityOf(options.graphics);
+    if (now == Quality::CUSTOM) {
+      options.ownGraphics = options.graphics;
+    }
+    // The player's own come after the presets, once there have been any.
+    // Written into the settings by hand, they can be a preset's.
+    const bool hasOwn = options.ownGraphics &&
+                        QualityOf(*options.ownGraphics) == Quality::CUSTOM;
+    const auto next = static_cast<Quality>(
+        Around(static_cast<int>(now), step, hasOwn ? PRESETS + 1 : PRESETS));
+    options.graphics = next == Quality::CUSTOM && options.ownGraphics
+                           ? *options.ownGraphics
+                           : PresetOf(next);
+  }
+
   void MenuScreen::ChangeSetting(int step, Options& options) {
-    constexpr int SOUNDS = 4;
+    const auto flip = [](bool& setting) { setting = !setting; };
+    Graphics& graphics = options.graphics;
+    Detail detail = DetailOf(graphics);
+    const auto flipDetail = [&](bool& part) {
+      flip(part);
+      graphics.surroundings =
+          SurroundingsWith(detail.sky, detail.objects, detail.lights);
+    };
     switch (row) {
-      case SettingRow::SOUND: {
-        // To the right both, only music, only effects, neither.
-        const int sounds =
-            Around((options.music ? 2 : 0) + (options.soundEffects ? 1 : 0),
-                   -step, SOUNDS);
-        options.music = sounds >= 2;
-        options.soundEffects = sounds % 2 == 1;
+      case SettingRow::TO_GRAPHICS:
+      case SettingRow::TO_SCREEN:
+      case SettingRow::TO_SOUND_AND_CONTROLS:
+      case SettingRow::DELETE_SAVE:
         break;
-      }
-      case SettingRow::GRAPHICS: {
-        // Each of the original's with the glow and then without it.
-        const int graphics =
-            Around(2 * options.graphics + (options.glow ? 0 : 1), step,
-                   2 * Options::GRAPHICS_LEVELS);
-        options.graphics = graphics / 2;
-        options.glow = graphics % 2 == 0;
+      case SettingRow::QUALITY:
+        ChangeQuality(step, options);
         break;
-      }
+      case SettingRow::TEXTURES:
+        flip(graphics.enlargedTextures);
+        break;
+      case SettingRow::SKY_LIGHT:
+        flip(graphics.skyLight);
+        break;
+      case SettingRow::REFLECTIONS:
+        flip(graphics.reflections);
+        break;
+      case SettingRow::SHADOWS:
+        graphics.shadows = static_cast<Shadows>(
+            Around(static_cast<int>(graphics.shadows), step, SHADOW_KINDS));
+        break;
+      case SettingRow::SMOOTHING:
+        graphics.smoothing =
+            Around(graphics.smoothing, step, Graphics::SMOOTHINGS);
+        break;
+      case SettingRow::GLOW:
+        flip(graphics.glow);
+        break;
+      case SettingRow::SKY:
+        flipDetail(detail.sky);
+        break;
+      case SettingRow::SCENERY:
+        flipDetail(detail.objects);
+        break;
+      case SettingRow::SEARCHLIGHTS:
+        flipDetail(detail.lights);
+        break;
+      case SettingRow::DISPLAY:
+        flip(options.fullscreen);
+        break;
       case SettingRow::SCREEN_SIZE:
         if (options.fullscreen || options.ownSize) {
           // Back to a window of the size picked last.
@@ -520,29 +605,23 @@ namespace ace::game {
               Around(options.chosenScreenSize, step, Options::SCREEN_SIZES);
         }
         break;
-      case SettingRow::DISPLAY:
-        options.fullscreen = !options.fullscreen;
-        break;
       case SettingRow::START_MAXIMIZED:
-        options.startsMaximized = !options.startsMaximized;
+        flip(options.startsMaximized);
         break;
       case SettingRow::PICTURE:
-        options.widePicture = !options.widePicture;
-        break;
-      case SettingRow::SMOOTHING:
-        options.smoothing =
-            Around(options.smoothing, step, Options::SMOOTHINGS);
-        break;
-      case SettingRow::LOOK:
-        options.newLook = !options.newLook;
+        flip(options.widePicture);
         break;
       case SettingRow::MAP:
-        options.showsMap = !options.showsMap;
+        flip(options.showsMap);
+        break;
+      case SettingRow::MUSIC:
+        flip(options.music);
+        break;
+      case SettingRow::SOUND_EFFECTS:
+        flip(options.soundEffects);
         break;
       case SettingRow::VIBRATION:
-        options.vibration = !options.vibration;
-        break;
-      case SettingRow::DELETE_SAVE:
+        flip(options.vibration);
         break;
     }
   }
@@ -712,23 +791,47 @@ namespace ace::game {
     return setup;
   }
 
+  MenuScreen::SettingsPage MenuScreen::CurrentSettings() const {
+    return settings;
+  }
+
   std::vector<MenuScreen::SettingRow> MenuScreen::Rows(
       const Options& options) const {
-    std::vector<SettingRow> rows{SettingRow::SOUND, SettingRow::GRAPHICS};
-    if (hasWindow) {
-      rows.push_back(SettingRow::SCREEN_SIZE);
-      rows.push_back(SettingRow::DISPLAY);
-      if (!options.fullscreen) {
-        rows.push_back(SettingRow::START_MAXIMIZED);
+    switch (settings) {
+      case SettingsPage::LIST:
+        return {
+            SettingRow::TO_GRAPHICS,
+            SettingRow::TO_SCREEN,
+            SettingRow::TO_SOUND_AND_CONTROLS,
+            SettingRow::DELETE_SAVE,
+        };
+      case SettingsPage::GRAPHICS:
+        return {
+            SettingRow::QUALITY,   SettingRow::TEXTURES,
+            SettingRow::SKY_LIGHT, SettingRow::REFLECTIONS,
+            SettingRow::SHADOWS,   SettingRow::SMOOTHING,
+            SettingRow::GLOW,      SettingRow::SKY,
+            SettingRow::SCENERY,   SettingRow::SEARCHLIGHTS,
+        };
+      case SettingsPage::SCREEN: {
+        std::vector<SettingRow> rows;
+        if (hasWindow) {
+          rows = {SettingRow::DISPLAY, SettingRow::SCREEN_SIZE};
+          if (!options.fullscreen) {
+            rows.push_back(SettingRow::START_MAXIMIZED);
+          }
+        }
+        rows.insert(rows.end(), {SettingRow::PICTURE, SettingRow::MAP});
+        return rows;
       }
+      case SettingsPage::SOUND_AND_CONTROLS:
+        return {
+            SettingRow::MUSIC,
+            SettingRow::SOUND_EFFECTS,
+            SettingRow::VIBRATION,
+        };
     }
-    rows.push_back(SettingRow::PICTURE);
-    rows.push_back(SettingRow::SMOOTHING);
-    rows.push_back(SettingRow::LOOK);
-    rows.push_back(SettingRow::MAP);
-    rows.push_back(SettingRow::VIBRATION);
-    rows.push_back(SettingRow::DELETE_SAVE);
-    return rows;
+    return {};
   }
 
   MenuScreen::SettingRow MenuScreen::ChosenRow() const {
@@ -784,6 +887,7 @@ namespace ace::game {
     }
     picked.AddTo(fingerprint);
     for (const int value : {
+             static_cast<int>(settings),
              static_cast<int>(row),
              static_cast<int>(deletion),
              turn,

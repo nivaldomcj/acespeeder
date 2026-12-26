@@ -1,4 +1,5 @@
 #include "game/course/RaceSetup.hpp"
+#include "game/player/Quality.hpp"
 #include "game/screens/MenuScreen.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -8,7 +9,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
 #include <optional>
+#include <tuple>
 #include <vector>
 
 using ace::game::Control;
@@ -16,10 +19,12 @@ using ace::game::Controls;
 using ace::game::ControlSet;
 using ace::game::CourseNumber;
 using ace::game::CourseSet;
+using ace::game::Graphics;
 using ace::game::MenuScreen;
 using ace::game::Options;
 using ace::game::Prop;
 using ace::game::PropKind;
+using ace::game::Quality;
 using ace::game::RaceMode;
 using ace::game::RaceSetup;
 using ace::game::Rank;
@@ -31,6 +36,7 @@ using Event = ace::game::MenuScreen::Event;
 using Page = ace::game::MenuScreen::Page;
 using ace::game::Sound;
 using Row = ace::game::MenuScreen::SettingRow;
+using SettingsPage = ace::game::MenuScreen::SettingsPage;
 
 namespace {
 
@@ -73,6 +79,26 @@ namespace {
       }
       REQUIRE(menu.Chosen() == choice);
       Press(Control::BUTTON);
+    }
+
+    // From the title to a page of the settings, on its first row.
+    void OpenSettings(SettingsPage page) {
+      OpenMode(Choice::SETTINGS);
+      for (int i = static_cast<int>(SettingsPage::GRAPHICS);
+           i < static_cast<int>(page); ++i) {
+        Press(Control::DOWN);
+      }
+      Press(Control::BUTTON);
+      REQUIRE(menu.CurrentSettings() == page);
+    }
+
+    // Down to a row of the page.
+    void GoTo(Row row) {
+      const std::size_t rows = menu.Rows(save.options).size();
+      for (std::size_t i = 0; i < rows && menu.ChosenRow() != row; ++i) {
+        Press(Control::DOWN);
+      }
+      REQUIRE(menu.ChosenRow() == row);
     }
 
     // Waits for the doors to close.
@@ -539,63 +565,86 @@ TEST_CASE("the menu says which sound a key makes") {
   CHECK(open.Menu().SoundStarted() == Sound::BACK);
 }
 
-TEST_CASE("the settings are changed, and kept when the page is left") {
+TEST_CASE("the settings are a short list that leads to their pages") {
   OpenMenu open;
   open.OpenMode(Choice::SETTINGS);
   REQUIRE(open.CurrentPage() == Page::SETTINGS);
-  const auto sounds = [&open] {
-    return std::pair(open.Settings().music, open.Settings().soundEffects);
-  };
-  // Both, only music, only effects, neither, and around.
-  CHECK(sounds() == std::pair(true, true));
-  open.Press(Control::RIGHT);
-  CHECK(sounds() == std::pair(true, false));
-  open.Press(Control::RIGHT);
-  CHECK(sounds() == std::pair(false, true));
-  open.Press(Control::RIGHT);
-  CHECK(sounds() == std::pair(false, false));
-  open.Press(Control::RIGHT);
-  CHECK(sounds() == std::pair(true, true));
-  open.Press(Control::LEFT);
-  CHECK(sounds() == std::pair(false, false));
-
-  // Each of the original's eight with our glow and then without it.
-  const auto graphics = [&open] {
-    return std::pair(open.Settings().graphics, open.Settings().glow);
-  };
+  CHECK(open.Menu().CurrentSettings() == SettingsPage::LIST);
+  CHECK(open.Menu().Rows(open.Settings()) ==
+        std::vector{Row::TO_GRAPHICS, Row::TO_SCREEN,
+                    Row::TO_SOUND_AND_CONTROLS, Row::DELETE_SAVE});
+  const Options before = open.Settings();
+  for (const auto& [row, page, first] : {
+           std::tuple(Row::TO_GRAPHICS, SettingsPage::GRAPHICS, Row::QUALITY),
+           std::tuple(Row::TO_SCREEN, SettingsPage::SCREEN, Row::DISPLAY),
+           std::tuple(Row::TO_SOUND_AND_CONTROLS,
+                      SettingsPage::SOUND_AND_CONTROLS, Row::MUSIC),
+       }) {
+    CAPTURE(static_cast<int>(row));
+    REQUIRE(open.Menu().ChosenRow() == row);
+    // To the left and the right there is nothing.
+    for (const Control control : {Control::LEFT, Control::RIGHT}) {
+      open.Tick({control});
+      CHECK(!open.Menu().SoundStarted());
+      CHECK(open.Menu().CurrentSettings() == SettingsPage::LIST);
+      open.Tick();
+    }
+    open.Tick({Control::BUTTON});
+    CHECK(open.Menu().SoundStarted() == Sound::CONFIRM);
+    CHECK(open.Menu().CurrentSettings() == page);
+    CHECK(open.Menu().ChosenRow() == first);
+    open.Wait(50);
+    // The board stays where it is, and going back leads to the same row.
+    CHECK(open.CurrentPage() == Page::SETTINGS);
+    CHECK(open.Tick({Control::BACK}) == Event::SETTINGS_KEPT);
+    CHECK(open.Menu().SoundStarted() == Sound::BACK);
+    CHECK(open.CurrentPage() == Page::SETTINGS);
+    CHECK(open.Menu().CurrentSettings() == SettingsPage::LIST);
+    CHECK(open.Menu().ChosenRow() == row);
+    open.Wait(50);
+    open.Press(Control::DOWN);
+  }
+  CHECK(open.Settings() == before);
+  CHECK(open.Menu().ChosenRow() == Row::DELETE_SAVE);
   open.Press(Control::DOWN);
-  CHECK(graphics() == std::pair(0, true));
-  open.Press(Control::RIGHT);
-  CHECK(graphics() == std::pair(0, false));
-  open.Press(Control::RIGHT);
-  CHECK(graphics() == std::pair(1, true));
-  open.Press(Control::LEFT);
-  open.Press(Control::LEFT);
-  CHECK(graphics() == std::pair(0, true));
-  // Nothing at all comes before everything.
-  open.Press(Control::LEFT);
-  CHECK(graphics() == std::pair(7, false));
-  open.Press(Control::RIGHT);
-  CHECK(graphics() == std::pair(0, true));
-
-  open.Press(Control::DOWN);
-  open.Press(Control::RIGHT);
-  open.Press(Control::RIGHT);
-  CHECK(open.Settings().chosenScreenSize == 0);
-
+  CHECK(open.Menu().ChosenRow() == Row::TO_GRAPHICS);
+  open.Press(Control::UP);
+  CHECK(open.Menu().ChosenRow() == Row::DELETE_SAVE);
   CHECK(open.Press(Control::BACK) == Event::SETTINGS_KEPT);
   CHECK(open.CurrentPage() == Page::MODES);
-  CHECK(open.Menu().ChosenRow() == Row::SOUND);
+  CHECK(open.Menu().ChosenRow() == Row::TO_GRAPHICS);
 }
 
-TEST_CASE("in the settings the button changes a row as Left does") {
+TEST_CASE("quick taps don't run through a page of the settings") {
+  OpenMenu open;
+  open.OpenMode(Choice::SETTINGS);
+  const Options before = open.Settings();
+  open.Tick({Control::BUTTON});
+  open.Tick();
+  // It would change the first row.
+  open.Tick({Control::BUTTON});
+  open.Wait(20);
+  CHECK(open.Menu().CurrentSettings() == SettingsPage::GRAPHICS);
+  CHECK(open.Settings() == before);
+  // Nor back out of the settings.
+  open.Tick({Control::BACK});
+  open.Tick();
+  open.Tick({Control::BACK});
+  open.Wait(20);
+  CHECK(open.CurrentPage() == Page::SETTINGS);
+}
+
+TEST_CASE("on the settings' pages the button changes a row as Left does") {
+  const auto page = GENERATE(SettingsPage::GRAPHICS, SettingsPage::SCREEN,
+                             SettingsPage::SOUND_AND_CONTROLS);
   OpenMenu open;
   OpenMenu other;
   for (OpenMenu* const menu : {&open, &other}) {
-    menu->OpenMode(Choice::SETTINGS);
+    menu->OpenSettings(page);
   }
-  // All but the last, which sets nothing.
-  while (open.Menu().ChosenRow() != Row::DELETE_SAVE) {
+  const Row first = open.Menu().ChosenRow();
+  const std::size_t rows = open.Menu().Rows(open.Settings()).size();
+  for (std::size_t i = 0; i < rows; ++i) {
     CAPTURE(static_cast<int>(open.Menu().ChosenRow()));
     const Options before = open.Settings();
     open.Tick({Control::BUTTON});
@@ -605,97 +654,218 @@ TEST_CASE("in the settings the button changes a row as Left does") {
     CHECK(open.Settings() != before);
     CHECK(open.Settings() == other.Settings());
     // The page stays.
-    CHECK(open.CurrentPage() == Page::SETTINGS);
+    CHECK(open.Menu().CurrentSettings() == page);
     open.Press(Control::DOWN);
     other.Press(Control::DOWN);
     REQUIRE(open.Menu().ChosenRow() == other.Menu().ChosenRow());
   }
-  CHECK(open.Press(Control::BACK) == Event::SETTINGS_KEPT);
+  CHECK(open.Menu().ChosenRow() == first);
 }
 
-TEST_CASE("our own rows come after the original's, and go around") {
-  OpenMenu open;
-  open.OpenMode(Choice::SETTINGS);
-  open.Press(Control::UP);
-  CHECK(open.Menu().ChosenRow() == Row::DELETE_SAVE);
-  open.Press(Control::DOWN);
-  CHECK(open.Menu().ChosenRow() == Row::SOUND);
-  open.Press(Control::DOWN);
-  open.Press(Control::DOWN);
-  REQUIRE(open.Menu().ChosenRow() == Row::SCREEN_SIZE);
+namespace {
 
-  // Each is on or off, whichever way it is changed.
-  const auto check = [&open](Row row, bool Options::* setting, bool first) {
-    open.Press(Control::DOWN);
-    REQUIRE(open.Menu().ChosenRow() == row);
-    CHECK(open.Settings().*setting == first);
-    open.Press(Control::RIGHT);
-    CHECK(open.Settings().*setting == !first);
-    open.Press(Control::RIGHT);
-    CHECK(open.Settings().*setting == first);
-    open.Press(Control::LEFT);
-    CHECK(open.Settings().*setting == !first);
-    open.Press(Control::LEFT);
-    CHECK(open.Settings().*setting == first);
+  // On one of the settings' pages, this row turns that on and off, whichever
+  // way, and nothing else.
+  void CheckSwitch(SettingsPage page, Row row,
+                   const std::function<bool&(Options&)>& setting) {
+    CAPTURE(static_cast<int>(row));
+    OpenMenu open;
+    open.OpenSettings(page);
+    open.GoTo(row);
+    const Options before = open.Settings();
+    Options after = before;
+    setting(after) = !setting(after);
+    for (const Control control : {Control::RIGHT, Control::LEFT}) {
+      open.Press(control);
+      CHECK(open.Settings() == after);
+      open.Press(control);
+      CHECK(open.Settings() == before);
+    }
+  }
+
+}  // namespace
+
+TEST_CASE("each switch of the settings goes on and off, whichever way") {
+  using enum SettingsPage;
+  const auto graphics = [](Row row, bool Graphics::* setting) {
+    CheckSwitch(SettingsPage::GRAPHICS, row,
+                [setting](Options& options) -> bool& {
+                  return options.graphics.*setting;
+                });
   };
-  check(Row::DISPLAY, &Options::fullscreen, false);
-  check(Row::START_MAXIMIZED, &Options::startsMaximized, false);
-  check(Row::PICTURE, &Options::widePicture, true);
-  // Off, 2x and 4x, around in both ways, from 2x.
-  open.Press(Control::DOWN);
-  REQUIRE(open.Menu().ChosenRow() == Row::SMOOTHING);
-  CHECK(open.Settings().smoothing == 1);
+  graphics(Row::TEXTURES, &Graphics::enlargedTextures);
+  graphics(Row::SKY_LIGHT, &Graphics::skyLight);
+  graphics(Row::REFLECTIONS, &Graphics::reflections);
+  graphics(Row::GLOW, &Graphics::glow);
+  const auto other = [](SettingsPage page, Row row, bool Options::* setting) {
+    CheckSwitch(page, row, [setting](Options& options) -> bool& {
+      return options.*setting;
+    });
+  };
+  other(SCREEN, Row::DISPLAY, &Options::fullscreen);
+  other(SCREEN, Row::START_MAXIMIZED, &Options::startsMaximized);
+  other(SCREEN, Row::PICTURE, &Options::widePicture);
+  other(SCREEN, Row::MAP, &Options::showsMap);
+  other(SOUND_AND_CONTROLS, Row::MUSIC, &Options::music);
+  other(SOUND_AND_CONTROLS, Row::SOUND_EFFECTS, &Options::soundEffects);
+  other(SOUND_AND_CONTROLS, Row::VIBRATION, &Options::vibration);
+}
+
+TEST_CASE("the sky, the scenery and the searchlights each go by themselves") {
+  using ace::game::Detail;
+  OpenMenu open;
+  open.OpenSettings(SettingsPage::GRAPHICS);
+  open.GoTo(Row::SKY);
+  open.Press(Control::RIGHT);
+  CHECK(DetailOf(open.Settings().graphics) == Detail{.sky = false});
+  open.GoTo(Row::SEARCHLIGHTS);
+  open.Press(Control::RIGHT);
+  CHECK(DetailOf(open.Settings().graphics) ==
+        Detail{.sky = false, .lights = false});
+  open.GoTo(Row::SCENERY);
+  open.Press(Control::LEFT);
+  CHECK(DetailOf(open.Settings().graphics) ==
+        Detail{.sky = false, .objects = false, .lights = false});
+  open.GoTo(Row::SKY);
+  open.Press(Control::LEFT);
+  CHECK(DetailOf(open.Settings().graphics) ==
+        Detail{.objects = false, .lights = false});
+}
+
+TEST_CASE("the smooth edges and the shadows go through their kinds") {
+  using ace::game::Shadows;
+  OpenMenu open;
+  open.OpenSettings(SettingsPage::GRAPHICS);
+  open.GoTo(Row::SMOOTHING);
+  REQUIRE(open.Settings().graphics.smoothing == 1);
   for (const int right : {2, 0, 1}) {
     open.Press(Control::RIGHT);
-    CHECK(open.Settings().smoothing == right);
+    CHECK(open.Settings().graphics.smoothing == right);
   }
   for (const int left : {0, 2, 1}) {
     open.Press(Control::LEFT);
-    CHECK(open.Settings().smoothing == left);
+    CHECK(open.Settings().graphics.smoothing == left);
   }
-  check(Row::LOOK, &Options::newLook, true);
-  check(Row::MAP, &Options::showsMap, true);
-  check(Row::VIBRATION, &Options::vibration, true);
+  open.GoTo(Row::SHADOWS);
+  REQUIRE(open.Settings().graphics.shadows == Shadows::MACHINES);
+  for (const Shadows right :
+       {Shadows::EVERYTHING, Shadows::OFF, Shadows::LEGACY, Shadows::SOFT}) {
+    open.Press(Control::RIGHT);
+    CHECK(open.Settings().graphics.shadows == right);
+  }
+  for (const Shadows left :
+       {Shadows::LEGACY, Shadows::OFF, Shadows::EVERYTHING}) {
+    open.Press(Control::LEFT);
+    CHECK(open.Settings().graphics.shadows == left);
+  }
+}
+
+TEST_CASE("the quality goes through the presets") {
+  OpenMenu open;
+  open.OpenSettings(SettingsPage::GRAPHICS);
+  REQUIRE(open.Menu().ChosenRow() == Row::QUALITY);
+  REQUIRE(QualityOf(open.Settings().graphics) == Quality::HIGH);
+  for (const Quality right : {
+           Quality::ULTRA,
+           Quality::ORIGINAL,
+           Quality::LOW,
+           Quality::MEDIUM,
+           Quality::HIGH,
+       }) {
+    open.Press(Control::RIGHT);
+    CHECK(QualityOf(open.Settings().graphics) == right);
+  }
+  open.Press(Control::LEFT);
+  CHECK(QualityOf(open.Settings().graphics) == Quality::MEDIUM);
+}
+
+TEST_CASE("a graphics setting changed by hand is custom, and comes back") {
+  OpenMenu open;
+  open.OpenSettings(SettingsPage::GRAPHICS);
+  open.GoTo(Row::REFLECTIONS);
+  open.Press(Control::RIGHT);
+  const Graphics own = open.Settings().graphics;
+  CHECK(QualityOf(own) == Quality::CUSTOM);
+  open.GoTo(Row::QUALITY);
+  // On to the presets, from their first, and round to the player's own.
+  for (int i = 0; i < ace::game::PRESETS; ++i) {
+    open.Press(Control::RIGHT);
+    CHECK(static_cast<int>(QualityOf(open.Settings().graphics)) == i);
+  }
+  open.Press(Control::RIGHT);
+  CHECK(open.Settings().graphics == own);
+  // The other way they are next to the last preset.
+  open.Press(Control::LEFT);
+  CHECK(QualityOf(open.Settings().graphics) == Quality::ULTRA);
+  // Also in the next menu, as after a race or a new start.
+  SaveData save;
+  save.options = open.Settings();
+  OpenMenu next({}, save);
+  next.OpenSettings(SettingsPage::GRAPHICS);
+  next.Press(Control::RIGHT);
+  CHECK(next.Settings().graphics == own);
+}
+
+TEST_CASE("own graphics that are a preset's don't stand beside it") {
+  // As written into the settings by hand: they would end the circle.
+  SaveData save;
+  save.options.graphics = PresetOf(Quality::ULTRA);
+  save.options.ownGraphics = PresetOf(Quality::HIGH);
+  OpenMenu open({}, save);
+  open.OpenSettings(SettingsPage::GRAPHICS);
+  open.Press(Control::RIGHT);
+  CHECK(QualityOf(open.Settings().graphics) == Quality::ORIGINAL);
 }
 
 TEST_CASE("only a window has a row on how it starts") {
   SaveData save;
   save.options.fullscreen = true;
   OpenMenu open({}, save);
-  open.OpenMode(Choice::SETTINGS);
+  open.OpenSettings(SettingsPage::SCREEN);
   CHECK(open.Menu().Rows(save.options) ==
-        std::vector{Row::SOUND, Row::GRAPHICS, Row::SCREEN_SIZE, Row::DISPLAY,
-                    Row::PICTURE, Row::SMOOTHING, Row::LOOK, Row::MAP,
-                    Row::VIBRATION, Row::DELETE_SAVE});
-  for (int i = 0; i < 4; ++i) {
-    open.Press(Control::DOWN);
-  }
-  CHECK(open.Menu().ChosenRow() == Row::PICTURE);
-  open.Press(Control::UP);
+        std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::PICTURE, Row::MAP});
   // Back in a window, it is there again.
   open.Press(Control::RIGHT);
   CHECK(!open.Settings().fullscreen);
-  open.Press(Control::DOWN);
-  CHECK(open.Menu().ChosenRow() == Row::START_MAXIMIZED);
+  CHECK(open.Menu().Rows(open.Settings()) ==
+        std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::START_MAXIMIZED,
+                    Row::PICTURE, Row::MAP});
 }
 
 TEST_CASE("the row chosen can go when the window turns fullscreen") {
   OpenMenu open;
-  open.OpenMode(Choice::SETTINGS);
-  for (int i = 0; i < 4; ++i) {
-    open.Press(Control::DOWN);
-  }
-  REQUIRE(open.Menu().ChosenRow() == Row::START_MAXIMIZED);
+  open.OpenSettings(SettingsPage::SCREEN);
+  open.GoTo(Row::START_MAXIMIZED);
   open.Change().fullscreen = true;
   open.Tick();
   CHECK(open.Menu().ChosenRow() == Row::DISPLAY);
 }
 
 TEST_CASE("a phone has no window to set") {
-  const Options options;
-  CHECK(MenuScreen({}, ace::game::STAGES, false).Rows(options) ==
-        std::vector{Row::SOUND, Row::GRAPHICS, Row::PICTURE, Row::SMOOTHING,
-                    Row::LOOK, Row::MAP, Row::VIBRATION, Row::DELETE_SAVE});
+  MenuScreen menu({}, STAGES, false);
+  SaveData save;
+  Controls controls;
+  const auto press = [&](Control control) {
+    constexpr int LISTENS_AGAIN = 50;
+    for (int i = 0; i < LISTENS_AGAIN; ++i) {
+      controls.Advance(i == 0 ? ControlSet{control} : ControlSet{});
+      menu.Advance(controls, {}, save);
+    }
+  };
+  // Through the title, and to the settings, the last but one.
+  for (int i = 0; i < 2; ++i) {
+    press(Control::BACK);
+  }
+  press(Control::BUTTON);
+  press(Control::LEFT);
+  press(Control::LEFT);
+  press(Control::BUTTON);
+  REQUIRE(menu.CurrentPage() == Page::SETTINGS);
+  press(Control::DOWN);
+  press(Control::BUTTON);
+  REQUIRE(menu.CurrentSettings() == SettingsPage::SCREEN);
+  CHECK(menu.Rows(save.options) == std::vector{Row::PICTURE, Row::MAP});
+  CHECK(menu.ChosenRow() == Row::PICTURE);
 }
 
 TEST_CASE("from any other size the window goes back to the one picked last") {
@@ -706,9 +876,8 @@ TEST_CASE("from any other size the window goes back to the one picked last") {
   save.options.fullscreen = isFullscreen;
   save.options.ownSize = {.width = 2560, .height = 1040};
   OpenMenu open({}, save);
-  open.OpenMode(Choice::SETTINGS);
-  open.Press(Control::DOWN);
-  open.Press(Control::DOWN);
+  open.OpenSettings(SettingsPage::SCREEN);
+  open.GoTo(Row::SCREEN_SIZE);
   open.Press(key);
   CHECK(open.Settings().chosenScreenSize == 2);
   CHECK(!open.Settings().ownSize);

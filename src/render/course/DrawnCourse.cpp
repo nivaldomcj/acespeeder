@@ -199,7 +199,8 @@ namespace ace::render {
     const bool hasCourseShadows = detail.shadows == game::Shadows::EVERYTHING;
     const bool hasThrownShadows = AreThrown(detail.shadows);
     const auto groundPicture =
-        (detail.skyLight || hasThrownShadows) && detail.sky && picture
+        (detail.skyLight || detail.reflections || hasThrownShadows) &&
+                detail.sky && picture
             ? models.Textures().Read(std::format("ground{}.bmp", set))
             : std::nullopt;
     const auto lights = groundPicture
@@ -213,6 +214,8 @@ namespace ace::render {
     if (detail.skyLight && lights) {
       skyLight = lights->course;
       light = lights->machines;
+    }
+    if (detail.reflections && lights) {
       surroundings =
           models.Textures().FindMade(std::format("surroundings{}", set), [&] {
             return SurroundingsOf(models, set, *picture,

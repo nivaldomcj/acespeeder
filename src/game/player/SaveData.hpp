@@ -52,16 +52,38 @@ namespace ace::game {
     return shadows >= Shadows::MACHINES;
   }
 
-  // The options, which the menu's settings change.
-  struct Options {
-    // How many values graphics and each screen size can take.
-    static constexpr int GRAPHICS_LEVELS = 8;
-    static constexpr int SCREEN_SIZES = 3;
+  // All that decides how the game looks, and what a preset sets (Quality.hpp).
+  struct Graphics {
+    // How many values the first two can take.
+    static constexpr int SURROUNDINGS = 8;
     static constexpr int SMOOTHINGS = 3;
 
     // Which of the sky, the scenery and the lights are drawn: 0 for all
-    // three, 7 for none.
-    int graphics = 0;
+    // three, 7 for none. The original's graphic option; the rest is ours.
+    int surroundings = 0;
+    // How smooth edges are: 0 for not at all, 1 for 2x, 2 for 4x.
+    int smoothing = 1;
+    // Whether flames, pads and lamps glow, and the flames light the road.
+    bool glow = true;
+    // The textures four times as large, the course and the machines in the
+    // light of their sky, and that sky mirrored in the machines' paint.
+    bool enlargedTextures = true;
+    bool skyLight = true;
+    bool reflections = true;
+    Shadows shadows = Shadows::MACHINES;
+
+    void AddTo(Fingerprint& fingerprint) const;
+
+    bool operator==(const Graphics&) const = default;
+  };
+
+  // The options, which the menu's settings change.
+  struct Options {
+    static constexpr int SCREEN_SIZES = 3;
+
+    Graphics graphics;
+    // The player's own while a preset is on, to come back to.
+    std::optional<Graphics> ownGraphics;
     bool music = true;
     bool soundEffects = true;
     // Saved, but nothing reads it.
@@ -79,18 +101,8 @@ namespace ace::game {
     bool fullscreen = false;
     // Out of fullscreen.
     bool startsMaximized = false;
-    // How smooth edges are, with nothing that flickers far away: 0 for
-    // neither, as in the original, 1 for 2x, 2 for 4x.
-    int smoothing = 1;
-    // Whether flames, pads and lamps glow, and the flames light the road: a
-    // part of the graphics option that the original doesn't have.
-    bool glow = true;
     // Whether a race shows the small map of its course.
     bool showsMap = true;
-    // Whether the game has our look, with enlarged textures, or the
-    // original's.
-    bool newLook = true;
-    Shadows shadows = Shadows::MACHINES;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;
@@ -98,7 +110,7 @@ namespace ace::game {
     bool operator==(const Options&) const = default;
   };
 
-  // What the graphics option has drawn of a course's surroundings.
+  // What is drawn on a course, and how.
   struct Detail {
     bool sky = true;
     // The gates and the buildings.
@@ -107,17 +119,19 @@ namespace ace::game {
     bool lights = true;
     // Ours: what shines glows and lights the road.
     bool glow = true;
-    // Ours: the course and the machines have their sky's light. A part of the
-    // new look (Options::newLook), not of this option.
+    // The rest is ours too, each an option of its own.
     bool skyLight = true;
-    // An option of its own.
+    bool reflections = true;
     Shadows shadows = Shadows::MACHINES;
 
     bool operator==(const Detail&) const = default;
   };
 
   // Original: the switch in 0x417e50, and 0x41cc20 for the sky.
-  Detail DetailOf(const Options& options);
+  Detail DetailOf(const Graphics& graphics);
+
+  // The value of Graphics::surroundings with which these are drawn.
+  int SurroundingsWith(bool sky, bool objects, bool lights);
 
   // The stage, counted from 0, whose rank opens a machine; none for the first
   // four, which are open from the start. The original opens all eight, and

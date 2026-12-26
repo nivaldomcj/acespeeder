@@ -148,9 +148,9 @@ namespace ace::game {
     if (const auto sound = menu.SoundStarted()) {
       sounds.Start(*sound);
     }
-    // The menu's tune starts again with every change of the sound.
-    if (save.options.music != before.music ||
-        save.options.soundEffects != before.soundEffects) {
+    // The original starts the menu's tune again with every change of the sound,
+    // where the music and the effects are one setting.
+    if (save.options.music != before.music) {
       PlayTune(Tune::MENU);
     }
     if (!event) {

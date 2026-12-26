@@ -53,25 +53,48 @@ namespace ace::game {
       EXIT,
     };
 
-    // The rows of the settings page. The original has the first three.
-    enum class SettingRow : std::uint8_t {
-      SOUND,
+    // What the settings' board shows: a short list, or the page behind one of
+    // its rows. The original has a single page with three rows, for the sound,
+    // the graphics and the resolution.
+    enum class SettingsPage : std::uint8_t {
+      LIST,
       GRAPHICS,
-      SCREEN_SIZE,
-      // Fullscreen, or a window.
+      SCREEN,
+      SOUND_AND_CONTROLS,
+    };
+
+    enum class SettingRow : std::uint8_t {
+      // The list's. They set nothing: the button leads to a page, or to the
+      // question whether to delete the saved game.
+      TO_GRAPHICS,
+      TO_SCREEN,
+      TO_SOUND_AND_CONTROLS,
+      DELETE_SAVE,
+      // The graphics': all of them at once, then each.
+      QUALITY,
+      TEXTURES,
+      SKY_LIGHT,
+      REFLECTIONS,
+      SHADOWS,
+      // How smooth the edges are.
+      SMOOTHING,
+      GLOW,
+      SKY,
+      // The gates and the buildings.
+      SCENERY,
+      SEARCHLIGHTS,
+      // The screen's. Fullscreen, or a window.
       DISPLAY,
+      SCREEN_SIZE,
       START_MAXIMIZED,
       // Wide, or the original's 4:3.
       PICTURE,
-      // How smooth its edges are.
-      SMOOTHING,
-      // Ours, or the original's.
-      LOOK,
       // Whether a race shows its map.
       MAP,
+      // The sound's and the controls'.
+      MUSIC,
+      SOUND_EFFECTS,
       VIBRATION,
-      // Sets nothing: the button leads to the question.
-      DELETE_SAVE,
     };
 
     // How far the player is with deleting the saved game: the answer that is
@@ -90,7 +113,8 @@ namespace ace::game {
       RACE,
       ATTRACT,
       EXIT,
-      // The settings page was left: they are to be kept. The menu goes on.
+      // A page of the settings was left: they are to be kept. The menu goes
+      // on.
       SETTINGS_KEPT,
       // The player wants to start over: the progress is to go, and the
       // settings stay. The menu goes on.
@@ -143,8 +167,8 @@ namespace ace::game {
     [[nodiscard]] Choice Chosen() const;
     // What is chosen on the machines' page and the next two.
     [[nodiscard]] RaceSetup Setup() const;
-    // The settings page's rows, from the top: some are there only for a
-    // window.
+    [[nodiscard]] SettingsPage CurrentSettings() const;
+    // The rows of that page, from the top: some are there only for a window.
     [[nodiscard]] std::vector<SettingRow> Rows(const Options& options) const;
     [[nodiscard]] SettingRow ChosenRow() const;
     [[nodiscard]] Deletion CurrentDeletion() const;
@@ -182,6 +206,8 @@ namespace ace::game {
     void Open(Page page);
     // The player is done with a page, and the next one comes in.
     void Leave(ShownPage& shown, Step step, Page next);
+    // The keys do nothing for so long.
+    void Lock(double time);
     [[nodiscard]] bool IsLocked() const;
 
     // Puts the page's models where they are in this tick.
@@ -198,7 +224,10 @@ namespace ace::game {
                      const CourseSet& replays, const SaveData& save);
     std::optional<Event> RunSettings(ShownPage& shown, const Controls& controls,
                                      Options& options);
+    // The button on a row of the list.
+    void OpenRow(const Options& options);
     void ChangeSetting(int step, Options& options);
+    static void ChangeQuality(int step, Options& options);
     // The question whether to delete the saved game.
     std::optional<Event> RunQuestion(const Controls& controls);
 
@@ -224,7 +253,8 @@ namespace ace::game {
     RaceSetup picked;
     int stages = STAGES;
     bool hasWindow = true;
-    SettingRow row = SettingRow::SOUND;
+    SettingsPage settings = SettingsPage::LIST;
+    SettingRow row = SettingRow::TO_GRAPHICS;
     Deletion deletion = Deletion::NONE;
     // Which way the open page's carousel turns: 1, -1 or 0.
     int turn = 0;

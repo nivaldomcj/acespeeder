@@ -306,13 +306,19 @@ TEST_CASE("every screen has its tune, which starts anew with it") {
   CHECK(listener.TunesHeard() == 3);
 }
 
-TEST_CASE("the sound setting is heard at once") {
+TEST_CASE("the sound's settings are heard at once") {
   Listener listener;
   listener.WaitFor<MenuScreen>();
   listener.Play(ThroughMenu({.mode = Choice::SETTINGS}));
   const auto options = [&listener] {
     return listener.Played().Saved().options;
   };
+  // The third row of the list, whose page starts with the music.
+  listener.Play(Script()
+                    .Press(Control::DOWN)
+                    .Press(Control::DOWN)
+                    .Press(Control::BUTTON)
+                    .Wait(12));
   const auto turn = [&listener] {
     listener.Tick({Control::RIGHT});
     const bool clicks = listener.Played().Sounds().Starts(Sound::CURSOR);
@@ -320,22 +326,23 @@ TEST_CASE("the sound setting is heard at once") {
     return clicks;
   };
   CHECK(listener.TunesHeard() == 1);
-  // Only music: it still clicks, and the tune starts again.
   CHECK(turn());
-  REQUIRE((options().music && !options().soundEffects));
-  CHECK(listener.Number() == Tune::MENU);
-  CHECK(listener.TunesHeard() == 2);
-  // Only effects: not heard yet in the tick that turns them on.
-  CHECK(!turn());
-  REQUIRE((!options().music && options().soundEffects));
+  REQUIRE(!options().music);
   CHECK(listener.Number() == -1);
   CHECK(turn());
-  REQUIRE((!options().music && !options().soundEffects));
-  // And both again.
-  CHECK(!turn());
-  REQUIRE((options().music && options().soundEffects));
+  REQUIRE(options().music);
   CHECK(listener.Number() == Tune::MENU);
-  CHECK(listener.TunesHeard() == 3);
+  CHECK(listener.TunesHeard() == 2);
+  listener.Play(Script().Press(Control::DOWN));
+  // Turning the effects off still clicks, and the music goes on.
+  CHECK(turn());
+  REQUIRE(!options().soundEffects);
+  CHECK(listener.Number() == Tune::MENU);
+  CHECK(listener.TunesHeard() == 2);
+  // They aren't heard yet in the tick that turns them on.
+  CHECK(!turn());
+  REQUIRE(options().soundEffects);
+  CHECK(listener.TunesHeard() == 2);
 }
 
 TEST_CASE("the course demo's machine is heard, without its engine") {

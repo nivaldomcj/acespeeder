@@ -143,21 +143,24 @@ namespace ace::app {
 
   }  // namespace
 
-  render::Smoothing SmoothingOf(const game::Options& options) {
-    if (options.smoothing == 0) {
-      return {.samples = 1, .isSmoothFarAway = false};
-    }
-    return {.samples = 2 * options.smoothing};
+  render::Smoothing SmoothingOf(const game::Graphics& graphics) {
+    // Without smooth edges the original's textures flicker far away, as they do
+    // there. Four times as large they would do so much more, and the smaller
+    // sizes cost nothing.
+    return {
+        .samples = std::max(2 * graphics.smoothing, 1),
+        .isSmoothFarAway = graphics.smoothing > 0 || graphics.enlargedTextures,
+    };
   }
 
   ScreenPictures::ScreenPictures(const render::Gpu& gpu,
                                  const std::filesystem::path& data,
                                  assets::GameText texts, render::Font font,
-                                 bool newLook)
+                                 bool hasEnlarged)
       : gpu(&gpu),
         originals(gpu, data),
         enlarged(gpu, data, render::TextureSet::ENLARGED),
-        hasNewLook(newLook),
+        hasEnlarged(hasEnlarged),
         texts(std::move(texts)),
         painter(gpu, data / "textures", std::move(font)),
         particles(gpu) {
@@ -165,7 +168,7 @@ namespace ace::app {
   }
 
   render::ModelCache& ScreenPictures::Models() {
-    return hasNewLook ? enlarged : originals;
+    return hasEnlarged ? enlarged : originals;
   }
 
   void ScreenPictures::BringModels() {
@@ -205,11 +208,11 @@ namespace ace::app {
     }
   }
 
-  bool ScreenPictures::SetLook(bool newLook) {
-    if (newLook == hasNewLook) {
+  bool ScreenPictures::SetTextures(bool isEnlarged) {
+    if (isEnlarged == hasEnlarged) {
       return false;
     }
-    hasNewLook = newLook;
+    hasEnlarged = isEnlarged;
     BringModels();
     // The next race can be on the same course, which isn't prepared again.
     if (loaded) {
@@ -229,7 +232,8 @@ namespace ace::app {
   }
 
   bool ScreenPictures::Dress(const game::Game& game) {
-    const bool isOtherLook = SetLook(game.Saved().options.newLook);
+    const bool hasOthers =
+        SetTextures(game.Saved().options.graphics.enlargedTextures);
     const game::CourseDressing* next = std::visit(
         Each{
             [](const RaceScreen& race) { return &race.Dressing(); },
@@ -239,9 +243,9 @@ namespace ace::app {
             },
         },
         game.CurrentScreen());
-    const game::Detail wanted = DetailOf(game.Saved().options);
+    const game::Detail wanted = DetailOf(game.Saved().options.graphics);
     if (next == nullptr || !loaded || (dressing == *next && detail == wanted)) {
-      return isOtherLook;
+      return hasOthers;
     }
     dressing = *next;
     detail = wanted;

@@ -228,62 +228,6 @@ namespace {
     return sound ? 1U << (static_cast<std::uint32_t>(*sound) + 1U) : 0U;
   }
 
-  // Its settings page has three rows and ours some more. From the first time
-  // a walk goes over the edge of its three to when it leaves the page, the
-  // two are on different rows and change different options.
-  class SettingRows {
-  public:
-    void Check(const MenuTick& tick, const MenuScreen& menu, SaveData& save) {
-      isApart =
-          isApart || menu.ChosenRow() > MenuScreen::SettingRow::SCREEN_SIZE;
-      if (isApart && menu.CurrentPage() != MenuScreen::Page::SETTINGS) {
-        isApart = false;
-        save.options.music = tick.options.at(1) != 0;
-        save.options.soundEffects = tick.options.at(2) != 0;
-        save.options.chosenScreenSize = tick.options.at(3);
-      }
-      CheckGraphics(tick, menu, save.options);
-      if (isApart) {
-        return;
-      }
-      REQUIRE(tick.row == static_cast<int>(menu.ChosenRow()));
-      REQUIRE(tick.options ==
-              std::array{tick.options.at(0),
-                         static_cast<int>(save.options.music),
-                         static_cast<int>(save.options.soundEffects),
-                         save.options.chosenScreenSize});
-      ticksTogether += menu.CurrentPage() == MenuScreen::Page::SETTINGS ? 1 : 0;
-    }
-
-    // On the page.
-    [[nodiscard]] int TicksTogether() const {
-      return ticksTogether;
-    }
-
-  private:
-    // Ours has each of the original's eight values twice, with the glow and
-    // without: a press goes half as far.
-    void CheckGraphics(const MenuTick& tick, const MenuScreen& menu,
-                       ace::game::Options& options) {
-      const int its = tick.options.at(0);
-      if (menu.CurrentPage() != MenuScreen::Page::SETTINGS) {
-        options.graphics = its;
-        options.glow = true;
-        atOpening = its;
-        return;
-      }
-      if (isApart) {
-        return;
-      }
-      const int ours = 2 * options.graphics + (options.glow ? 0 : 1);
-      REQUIRE(ours % 8 == (atOpening + its) % 8);
-    }
-
-    int atOpening = 0;
-    bool isApart = false;
-    int ticksTogether = 0;
-  };
-
   void CheckChoices(const MenuTick& tick, const MenuScreen& menu) {
     const RaceSetup setup = menu.Setup();
     REQUIRE(menu.CurrentPage() == PageOf(tick.page));
@@ -293,13 +237,9 @@ namespace {
                                        setup.course.course});
     const std::uint32_t ours = SoundBit(menu.SoundStarted());
     const auto its = static_cast<std::uint32_t>(tick.sounds);
-    // Ours has a last row that left and right don't change.
-    const bool isOnOurLast =
-        menu.CurrentPage() == MenuScreen::Page::SETTINGS &&
-        menu.ChosenRow() == MenuScreen::SettingRow::DELETE_SAVE;
-    const ControlSet held = Held(static_cast<unsigned>(tick.keys));
-    const bool isChange = held.Has(Control::LEFT) || held.Has(Control::RIGHT);
-    if (isOnOurLast && isChange && its == SoundBit(Sound::CURSOR)) {
+    // Ours has other rows on that page: OursInSettings.
+    if (menu.CurrentPage() == MenuScreen::Page::SETTINGS &&
+        its == SoundBit(Sound::CURSOR)) {
       REQUIRE(ours == 0U);
     } else {
       REQUIRE(ours == its);
@@ -310,26 +250,36 @@ namespace {
 
 namespace {
 
-  // The original leaves its settings with the button as well; ours changes a
-  // row with it, so there it goes back instead, for as long as it is held.
-  class ButtonOfSettings {
+  // The original's settings are three rows on one page, and the button leaves
+  // them as going back does. Ours are a list that leads to pages of their own:
+  // the walks only pass through it. What is pressed there stays without effect
+  // for as long as it is held, and the button goes back.
+  class OursInSettings {
   public:
-    ControlSet InOurs(ControlSet held, bool isInSettings) {
-      const bool isDown = held.Has(Control::BUTTON);
-      if (isDown && !wasDown) {
-        isBack = isInSettings;
-      }
-      wasDown = isDown;
-      if (isDown && isBack) {
-        held.Set(Control::BUTTON, false);
-        held.Add(Control::BACK);
+    ControlSet KeysFor(ControlSet held, bool isInSettings) {
+      for (std::size_t i = 0; i < KEYS.size(); ++i) {
+        const bool isDown = held.Has(KEYS.at(i));
+        if (isDown && !wasDown.at(i)) {
+          isTaken.at(i) = isInSettings;
+        }
+        wasDown.at(i) = isDown;
+        if (isDown && isTaken.at(i)) {
+          held.Set(KEYS.at(i), false);
+          if (KEYS.at(i) == Control::BUTTON) {
+            held.Add(Control::BACK);
+          }
+        }
       }
       return held;
     }
 
   private:
-    bool wasDown = false;
-    bool isBack = false;
+    static constexpr std::array KEYS{
+        Control::BUTTON, Control::LEFT, Control::RIGHT,
+        Control::UP,     Control::DOWN,
+    };
+    std::array<bool, KEYS.size()> wasDown{};
+    std::array<bool, KEYS.size()> isTaken{};
   };
 
 }  // namespace
@@ -337,7 +287,7 @@ namespace {
 TEST_CASE("the menu goes as the original's, whatever is pressed") {
   OriginalFile file("menu.bin", "phase2/screens");
   std::set<MenuScreen::Event> ends;
-  SettingRows rows;
+  int ticksInSettings = 0;
   int walks = 0;
   for (; !file.IsAtEnd(); ++walks) {
     CourseSet replays(static_cast<std::uint64_t>(file.Int()));
@@ -347,7 +297,7 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
       save.bestRanks.at(static_cast<std::size_t>(stage)) =
           static_cast<Rank>(file.Int());
     }
-    save.options.graphics = file.Int();
+    save.options.graphics.surroundings = file.Int();
     save.options.music = file.Int() != 0;
     save.options.soundEffects = file.Int() != 0;
     save.options.screenSize = file.Int();
@@ -355,13 +305,13 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
     const int ticks = file.Int();
     MenuScreen menu;
     Controls controls;
-    ButtonOfSettings button;
+    OursInSettings settings;
     for (int i = 0; i < ticks; ++i) {
       INFO("walk " << walks << ", tick " << i);
       const MenuTick tick = ReadMenuTick(file);
       controls.Advance(
-          button.InOurs(Held(static_cast<unsigned>(tick.keys)),
-                        menu.CurrentPage() == MenuScreen::Page::SETTINGS));
+          settings.KeysFor(Held(static_cast<unsigned>(tick.keys)),
+                           menu.CurrentPage() == MenuScreen::Page::SETTINGS));
       // The original's machines are all open: so are ours, on their page.
       const auto ranks = save.bestRanks;
       if (menu.CurrentPage() == MenuScreen::Page::MACHINES) {
@@ -384,7 +334,8 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
         break;
       }
       CheckChoices(tick, menu);
-      rows.Check(tick, menu, save);
+      ticksInSettings +=
+          menu.CurrentPage() == MenuScreen::Page::SETTINGS ? 1 : 0;
       const std::set<int> different =
           Differences(tick.models, menu.Models(), menu.DoorsAhead(), NEAR_SPIN);
       CAPTURE(different, tick.page, tick.pageTicks);
@@ -393,8 +344,7 @@ TEST_CASE("the menu goes as the original's, whatever is pressed") {
     }
   }
   CHECK(walks == 48);
-  // Of the 1,547 ticks its page is open.
-  CHECK(rows.TicksTogether() == 1279);
+  CHECK(ticksInSettings == 1547);
   CHECK(ends == std::set{MenuScreen::Event::RACE, MenuScreen::Event::ATTRACT,
                          MenuScreen::Event::EXIT});
 }

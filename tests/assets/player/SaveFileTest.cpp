@@ -39,7 +39,7 @@ namespace {
     save.attractCourse = 29;
     save.attractMachine = 6;
     save.options = {
-        .graphics = 5,
+        .graphics = {.surroundings = 5},
         .music = false,
         .soundEffects = true,
         .unused = 0,
@@ -124,7 +124,7 @@ TEST_CASE("the original's own save is read") {
   // The original loses the machine here.
   CHECK(save.attractMachine == 3);
   CHECK(save.attractCourse == 17);
-  CHECK(save.options.graphics == 1);
+  CHECK(save.options.graphics.surroundings == 1);
   CHECK(save.options.music);
   CHECK(!save.options.soundEffects);
   CHECK(save.options.screenSize == 1);
@@ -177,7 +177,7 @@ TEST_CASE("numbers out of their range keep the new save's value") {
   CHECK(save.bestRanks.at(5) == Rank::C);
   CHECK(save.attractMachine == 0);
   CHECK(save.attractCourse == 0);
-  CHECK(save.options.graphics == 0);
+  CHECK(save.options.graphics.surroundings == 0);
   CHECK(!save.options.music);
   CHECK(!save.options.soundEffects);
   CHECK(save.options.screenSize == 1);

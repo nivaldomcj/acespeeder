@@ -81,6 +81,7 @@ namespace ace::viewer {
         std::span<const render::TintedStretch>{},
         game::Detail{
             .skyLight = false,
+            .reflections = false,
             .shadows = game::Shadows::LEGACY,
         });
     along = std::fmod(start, static_cast<float>(DrawnSegments(course)));

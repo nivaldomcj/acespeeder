@@ -196,7 +196,7 @@ namespace ace::assets {
 
   game::SaveData ReadSave(std::string_view text) {
     constexpr int LARGEST_SCREEN = game::Options::SCREEN_SIZES - 1;
-    constexpr int GRAPHICS = game::Options::GRAPHICS_LEVELS - 1;
+    constexpr int GRAPHICS = game::Graphics::SURROUNDINGS - 1;
     game::SaveData save;
     Numbers numbers(text);
     ReadProgress(numbers, OriginalsPart(save));
@@ -204,7 +204,7 @@ namespace ace::assets {
     ReadInto(numbers, save.attractMachine, 0, game::MACHINES - 1);
     ReadInto(numbers, save.attractCourse, 0, game::COURSES - 1);
     game::Options& options = save.options;
-    ReadInto(numbers, options.graphics, 0, GRAPHICS);
+    ReadInto(numbers, options.graphics.surroundings, 0, GRAPHICS);
     ReadInto(numbers, options.music);
     ReadInto(numbers, options.soundEffects);
     if (const std::optional<int> unused = numbers.NextInt()) {
@@ -223,7 +223,7 @@ namespace ace::assets {
     if (layout == SaveLayout::WHOLE) {
       const game::Options& options = save.options;
       for (const int value : {
-               options.graphics,
+               options.graphics.surroundings,
                static_cast<int>(options.music),
                static_cast<int>(options.soundEffects),
                options.unused,

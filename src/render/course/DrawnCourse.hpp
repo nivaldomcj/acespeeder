@@ -112,13 +112,13 @@ namespace ace::render {
     // The original's, and the one that falls on what is lit.
     Light original;
     Light light;
-    // None with the original's look, or without a sky.
+    // None if the player wants the original's light, or without a sky.
     std::optional<Light> skyLight;
     // None unless something is to throw them, and still without casters.
     std::optional<ThrownShadows> shadows;
     // All that stands still and throws them, if it does.
     std::optional<Mesh> casters;
-    // What the machines mirror, if there is that light.
+    // What the machines mirror, if they do.
     const Texture* surroundings = nullptr;
     const DrawnModel* sky = nullptr;
     const DrawnModel* ground = nullptr;

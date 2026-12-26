@@ -56,6 +56,7 @@ add_library(ace_game STATIC
   src/game/car/Zones.cpp
   src/game/course/CourseDressing.cpp
   src/game/course/Road.cpp
+  src/game/player/Quality.cpp
   src/game/player/SaveData.cpp
   src/game/race/Particles.cpp
   src/game/race/RaceClock.cpp
@@ -427,6 +428,7 @@ if(ACE_TESTS)
     tests/game/car/ZonesTest.cpp
     tests/game/course/CourseDressingTest.cpp
     tests/game/course/RoadTest.cpp
+    tests/game/player/QualityTest.cpp
     tests/game/player/SaveDataTest.cpp
     tests/game/race/ParticlesTest.cpp
     tests/game/race/ReplayTest.cpp

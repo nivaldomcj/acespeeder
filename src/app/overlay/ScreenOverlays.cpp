@@ -2,8 +2,10 @@
 #include "app/overlay/GlowingWords.hpp"
 #include "app/overlay/Overlay.hpp"
 #include "game/base/Ticks.hpp"
+#include "game/player/Quality.hpp"
 #include "render/text/TekturFont.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <format>
@@ -78,8 +80,26 @@ namespace ace::app {
 
     // The original has Setting for the mode and Option Setting on its page.
     constexpr std::string_view SETTINGS = "Settings";
-    // Our last row there, and the question it leads to.
+    // The pages behind it and the rows that lead there, all ours. The last
+    // leads to a question.
+    constexpr std::string_view GRAPHICS = "Graphics";
+    constexpr std::string_view SCREEN = "Screen";
+    constexpr std::string_view SOUND_AND_CONTROLS = "Sound and Controls";
     constexpr std::string_view DELETE_SAVE = "Delete Saved Game";
+
+    std::string_view TitleOf(MenuScreen::SettingsPage page) {
+      using SettingsPage = MenuScreen::SettingsPage;
+      switch (page) {
+        case SettingsPage::LIST:
+          return SETTINGS;
+        case SettingsPage::GRAPHICS:
+          return GRAPHICS;
+        case SettingsPage::SCREEN:
+          return SCREEN;
+        case SettingsPage::SOUND_AND_CONTROLS:
+          return SOUND_AND_CONTROLS;
+      }
+    }
 
     // Where the title stands when it and the lines under it, the last of them
     // so far below it, are to be in the middle of the settings' board.
@@ -141,34 +161,6 @@ namespace ace::app {
       }
     }
 
-    Text SoundText(const game::Options& options) {
-      if (options.music) {
-        return options.soundEffects ? Text::OPTION_SOUND_ALL
-                                    : Text::OPTION_SOUND_MUSIC;
-      }
-      return options.soundEffects ? Text::OPTION_SOUND_EFFECTS
-                                  : Text::OPTION_OFF;
-    }
-
-    // The original's words, and the glow's after them.
-    std::string GraphicsText(const game::Options& options,
-                             const GameText& texts) {
-      constexpr std::array TEXTS{
-          Text::OPTION_GRAPHICS_ALL,       Text::OPTION_GRAPHICS_SKY_OBJECTS,
-          Text::OPTION_GRAPHICS_SKY_LIGHT, Text::OPTION_GRAPHICS_OBJECTS_LIGHT,
-          Text::OPTION_GRAPHICS_SKY,       Text::OPTION_GRAPHICS_OBJECTS,
-          Text::OPTION_GRAPHICS_LIGHT,     Text::OPTION_OFF,
-      };
-      constexpr std::string_view GLOW = "GLOW";
-      const Text text = TEXTS.at(static_cast<std::size_t>(options.graphics));
-      if (!options.glow) {
-        return texts.Get(text);
-      }
-      return text == Text::OPTION_OFF
-                 ? std::string(GLOW)
-                 : std::format("{}&{}", texts.Get(text), GLOW);
-    }
-
     std::string OnOrOff(bool isOn, const GameText& texts) {
       // The original's other settings have no ON.
       return isOn ? "ON" : texts.Get(Text::OPTION_OFF);
@@ -185,71 +177,87 @@ namespace ace::app {
       return std::format("{}x{}", size.width, size.height);
     }
 
-    struct RowTexts {
-      std::string label;
-      std::string value;
-    };
+    std::string_view QualityText(const game::Graphics& graphics) {
+      switch (QualityOf(graphics)) {
+        case game::Quality::ORIGINAL:
+          return "ORIGINAL";
+        case game::Quality::LOW:
+          return "LOW";
+        case game::Quality::MEDIUM:
+          return "MEDIUM";
+        case game::Quality::HIGH:
+          return "HIGH";
+        case game::Quality::ULTRA:
+          return "ULTRA";
+        case game::Quality::CUSTOM:
+          return "CUSTOM";
+      }
+    }
 
-    // The original's words for its rows, ours for the others.
-    RowTexts TextsOf(MenuScreen::SettingRow row, const game::Options& options,
-                     const GameText& texts) {
+    std::string ShadowsText(game::Shadows shadows, const GameText& texts) {
+      switch (shadows) {
+        case game::Shadows::OFF:
+          return texts.Get(Text::OPTION_OFF);
+        case game::Shadows::LEGACY:
+          return "LEGACY";
+        case game::Shadows::SOFT:
+          return "SOFT";
+        case game::Shadows::MACHINES:
+          return "MACHINES";
+        case game::Shadows::EVERYTHING:
+          return "EVERYTHING";
+      }
+    }
+
+    // What a row of the settings is called: in the original's word where that
+    // still says what it is.
+    std::string LabelOf(MenuScreen::SettingRow row, const GameText& texts) {
       using SettingRow = MenuScreen::SettingRow;
       switch (row) {
-        case SettingRow::SOUND:
-          return {
-              .label = texts.Get(Text::OPTION_SOUND),
-              .value = texts.Get(SoundText(options)),
-          };
-        case SettingRow::GRAPHICS:
-          return {
-              .label = texts.Get(Text::OPTION_GRAPHICS),
-              .value = GraphicsText(options, texts),
-          };
-        case SettingRow::SCREEN_SIZE:
-          return {
-              .label = texts.Get(Text::OPTION_SCREEN),
-              .value = SizeText(options, texts),
-          };
-        case SettingRow::DISPLAY:
-          return {
-              .label = "Display",
-              .value = options.fullscreen ? "FULLSCREEN" : "WINDOW",
-          };
-        case SettingRow::START_MAXIMIZED:
-          return {
-              .label = "Start Maximized",
-              .value = OnOrOff(options.startsMaximized, texts),
-          };
-        case SettingRow::PICTURE:
-          return {
-              .label = "Picture",
-              .value = options.widePicture ? "WIDE" : "4:3",
-          };
-        case SettingRow::SMOOTHING:
-          return {
-              .label = "Smooth Edges",
-              .value = options.smoothing == 0
-                           ? texts.Get(Text::OPTION_OFF)
-                           : std::format("{}X", 2 * options.smoothing),
-          };
-        case SettingRow::LOOK:
-          return {
-              .label = "Look",
-              .value = options.newLook ? "NEW" : "ORIGINAL",
-          };
-        case SettingRow::MAP:
-          return {
-              .label = "Map",
-              .value = OnOrOff(options.showsMap, texts),
-          };
-        case SettingRow::VIBRATION:
-          return {
-              .label = "Vibration",
-              .value = OnOrOff(options.vibration, texts),
-          };
+        case SettingRow::TO_GRAPHICS:
+          return std::string(GRAPHICS);
+        case SettingRow::TO_SCREEN:
+          return std::string(SCREEN);
+        case SettingRow::TO_SOUND_AND_CONTROLS:
+          return std::string(SOUND_AND_CONTROLS);
         case SettingRow::DELETE_SAVE:
-          // Its value is what came of it: DeletionText.
-          return {.label = std::string(DELETE_SAVE), .value = ""};
+          return std::string(DELETE_SAVE);
+        case SettingRow::QUALITY:
+          return "Quality";
+        case SettingRow::TEXTURES:
+          return "Textures";
+        case SettingRow::SKY_LIGHT:
+          return "Sky Light";
+        case SettingRow::REFLECTIONS:
+          return "Reflections";
+        case SettingRow::SHADOWS:
+          return "Shadows";
+        case SettingRow::SMOOTHING:
+          return "Smooth Edges";
+        case SettingRow::GLOW:
+          return "Glow";
+        case SettingRow::SKY:
+          return "Sky";
+        case SettingRow::SCENERY:
+          return "Scenery";
+        case SettingRow::SEARCHLIGHTS:
+          return "Searchlights";
+        case SettingRow::DISPLAY:
+          return "Display";
+        case SettingRow::SCREEN_SIZE:
+          return texts.Get(Text::OPTION_SCREEN);
+        case SettingRow::START_MAXIMIZED:
+          return "Start Maximized";
+        case SettingRow::PICTURE:
+          return "Picture";
+        case SettingRow::MAP:
+          return "Map";
+        case SettingRow::MUSIC:
+          return "Music";
+        case SettingRow::SOUND_EFFECTS:
+          return "Sound Effects";
+        case SettingRow::VIBRATION:
+          return "Vibration";
       }
     }
 
@@ -262,6 +270,60 @@ namespace ace::app {
           return "NOT ALL";
         default:
           return "";
+      }
+    }
+
+    // How it is set, or nothing for a row that only leads somewhere.
+    std::string ValueOf(MenuScreen::SettingRow row, const MenuScreen& menu,
+                        const game::Options& options, const GameText& texts) {
+      using SettingRow = MenuScreen::SettingRow;
+      const game::Graphics& graphics = options.graphics;
+      const game::Detail detail = DetailOf(graphics);
+      switch (row) {
+        case SettingRow::TO_SCREEN:
+        case SettingRow::TO_SOUND_AND_CONTROLS:
+          return "";
+        case SettingRow::DELETE_SAVE:
+          return std::string(DeletionText(menu.CurrentDeletion()));
+        case SettingRow::TO_GRAPHICS:
+        case SettingRow::QUALITY:
+          return std::string(QualityText(options.graphics));
+        case SettingRow::TEXTURES:
+          return graphics.enlargedTextures ? "ENLARGED" : "ORIGINAL";
+        case SettingRow::SKY_LIGHT:
+          return OnOrOff(graphics.skyLight, texts);
+        case SettingRow::REFLECTIONS:
+          return OnOrOff(graphics.reflections, texts);
+        case SettingRow::SHADOWS:
+          return ShadowsText(graphics.shadows, texts);
+        case SettingRow::SMOOTHING:
+          return graphics.smoothing == 0
+                     ? texts.Get(Text::OPTION_OFF)
+                     : std::format("{}X", 2 * graphics.smoothing);
+        case SettingRow::GLOW:
+          return OnOrOff(graphics.glow, texts);
+        case SettingRow::SKY:
+          return OnOrOff(detail.sky, texts);
+        case SettingRow::SCENERY:
+          return OnOrOff(detail.objects, texts);
+        case SettingRow::SEARCHLIGHTS:
+          return OnOrOff(detail.lights, texts);
+        case SettingRow::DISPLAY:
+          return options.fullscreen ? "FULLSCREEN" : "WINDOW";
+        case SettingRow::SCREEN_SIZE:
+          return SizeText(options, texts);
+        case SettingRow::START_MAXIMIZED:
+          return OnOrOff(options.startsMaximized, texts);
+        case SettingRow::PICTURE:
+          return options.widePicture ? "WIDE" : "4:3";
+        case SettingRow::MAP:
+          return OnOrOff(options.showsMap, texts);
+        case SettingRow::MUSIC:
+          return OnOrOff(options.music, texts);
+        case SettingRow::SOUND_EFFECTS:
+          return OnOrOff(options.soundEffects, texts);
+        case SettingRow::VIBRATION:
+          return OnOrOff(options.vibration, texts);
       }
     }
 
@@ -305,8 +367,10 @@ namespace ace::app {
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
       constexpr float TO_ROWS = 36.0f;
-      // Eleven rows fit on the board.
-      constexpr float ROW = 22.5f;
+      // Eleven rows fit on the board. A short page has them farther apart.
+      constexpr float CLOSEST = 22.5f;
+      constexpr float FARTHEST = 30.0f;
+      constexpr float ALL = 210.0f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {
         return;
       }
@@ -316,9 +380,11 @@ namespace ace::app {
         return;
       }
       const std::vector<SettingRow> rows = menu.Rows(options);
-      const float title =
-          TitleOnBoard(TO_ROWS + static_cast<float>(rows.size() - 1) * ROW);
-      overlay.lines.push_back(Centered(std::string(SETTINGS), title, 14.0f));
+      const auto steps = static_cast<float>(rows.size() - 1);
+      const float step = std::clamp(ALL / steps, CLOSEST, FARTHEST);
+      const float title = TitleOnBoard(TO_ROWS + steps * step);
+      overlay.lines.push_back(
+          Centered(std::string(TitleOf(menu.CurrentSettings())), title, 14.0f));
       float y = title + TO_ROWS;
       for (const SettingRow row : rows) {
         if (row == menu.ChosenRow()) {
@@ -329,13 +395,9 @@ namespace ace::app {
               .size = SIZE,
           });
         }
-        const RowTexts shown = TextsOf(row, options, texts);
-        const std::string value =
-            row == SettingRow::DELETE_SAVE
-                ? std::string(DeletionText(menu.CurrentDeletion()))
-                : shown.value;
+        const std::string value = ValueOf(row, menu, options, texts);
         overlay.lines.push_back({
-            .text = shown.label,
+            .text = LabelOf(row, texts),
             .x = 150.0f,
             .y = y,
             .size = SIZE,
@@ -349,7 +411,7 @@ namespace ace::app {
               .align = Align::RIGHT,
           });
         }
-        y += ROW;
+        y += step;
       }
     }
 

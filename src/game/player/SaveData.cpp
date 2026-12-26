@@ -19,17 +19,40 @@ namespace ace::game {
 
   }  // namespace
 
-  Detail DetailOf(const Options& options) {
-    const int graphics = options.graphics;
+  Detail DetailOf(const Graphics& graphics) {
+    const int number = graphics.surroundings;
     return {
-        .sky = graphics < 3 || graphics == 4,
-        .objects = graphics < 2 || graphics == 3 || graphics == 5,
-        .lights =
-            graphics == 0 || graphics == 2 || graphics == 3 || graphics == 6,
-        .glow = options.glow,
-        .skyLight = options.newLook,
-        .shadows = options.shadows,
+        .sky = number < 3 || number == 4,
+        .objects = number < 2 || number == 3 || number == 5,
+        .lights = number == 0 || number == 2 || number == 3 || number == 6,
+        .glow = graphics.glow,
+        .skyLight = graphics.skyLight,
+        .reflections = graphics.reflections,
+        .shadows = graphics.shadows,
     };
+  }
+
+  int SurroundingsWith(bool sky, bool objects, bool lights) {
+    int number = 0;
+    while (number < Graphics::SURROUNDINGS - 1) {
+      const Detail detail = DetailOf({.surroundings = number});
+      if (detail.sky == sky && detail.objects == objects &&
+          detail.lights == lights) {
+        break;
+      }
+      ++number;
+    }
+    return number;
+  }
+
+  void Graphics::AddTo(Fingerprint& fingerprint) const {
+    fingerprint.Add(surroundings);
+    fingerprint.Add(smoothing);
+    fingerprint.Add(glow);
+    fingerprint.Add(enlargedTextures);
+    fingerprint.Add(skyLight);
+    fingerprint.Add(reflections);
+    fingerprint.Add(static_cast<int>(shadows));
   }
 
   bool SaveData::HasRank(int stage) const {
@@ -86,7 +109,9 @@ namespace ace::game {
     fingerprint.Add(attractCourse);
     fingerprint.Add(attractRemixCourse);
     fingerprint.Add(attractMachine);
-    fingerprint.Add(options.graphics);
+    options.graphics.AddTo(fingerprint);
+    fingerprint.Add(options.ownGraphics.has_value());
+    options.ownGraphics.value_or(Graphics{}).AddTo(fingerprint);
     fingerprint.Add(options.music);
     fingerprint.Add(options.soundEffects);
     fingerprint.Add(options.unused);
@@ -96,11 +121,7 @@ namespace ace::game {
     fingerprint.Add(options.widePicture);
     fingerprint.Add(options.fullscreen);
     fingerprint.Add(options.startsMaximized);
-    fingerprint.Add(options.smoothing);
-    fingerprint.Add(options.glow);
     fingerprint.Add(options.showsMap);
-    fingerprint.Add(options.newLook);
-    fingerprint.Add(static_cast<int>(options.shadows));
     const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
     fingerprint.Add(ownSize.width);
     fingerprint.Add(ownSize.height);

@@ -27,11 +27,11 @@ namespace ace::assets {
         "800x600",
     };
 
-    // In the order of Options' smoothing.
-    constexpr std::array<std::string_view, game::Options::SMOOTHINGS>
+    // In the order of Graphics' smoothing.
+    constexpr std::array<std::string_view, game::Graphics::SMOOTHINGS>
         SMOOTHINGS{"off", "2x", "4x"};
 
-    constexpr std::array<std::string_view, 2> LOOKS{"original", "new"};
+    constexpr std::array<std::string_view, 2> TEXTURES{"original", "enlarged"};
 
     // In Shadows' order.
     constexpr std::array<std::string_view, game::SHADOW_KINDS> SHADOWS{
@@ -152,6 +152,18 @@ namespace ace::assets {
              Line("picked", own ? picked : "");
     }
 
+    std::string GraphicsLines(const game::Graphics& graphics) {
+      return Line("graphics", std::to_string(graphics.surroundings)) +
+             Line("smooth",
+                  SMOOTHINGS.at(static_cast<std::size_t>(graphics.smoothing))) +
+             Line("glow", OnOrOffText(graphics.glow)) +
+             Line("textures", TEXTURES.at(graphics.enlargedTextures ? 1 : 0)) +
+             Line("skylight", OnOrOffText(graphics.skyLight)) +
+             Line("reflections", OnOrOffText(graphics.reflections)) +
+             Line("shadows",
+                  SHADOWS.at(static_cast<std::size_t>(graphics.shadows)));
+    }
+
     // Each takes one line's value; a damaged one gives the first.
     void TakeSound(std::string_view name, std::string_view value,
                    game::Options& options) {
@@ -169,19 +181,37 @@ namespace ace::assets {
       std::optional<int> picked;
     };
 
-    // The value of the shadows' line, or none for no such line.
-    using ShadowsRead = std::optional<game::Shadows>;
+    void TakeGraphics(std::string_view name, std::string_view value,
+                      game::Graphics& graphics) {
+      const game::Graphics first;
+      if (name == "graphics") {
+        graphics.surroundings =
+            Within(value, 0, game::Graphics::SURROUNDINGS - 1)
+                .value_or(first.surroundings);
+      } else if (name == "smooth") {
+        graphics.smoothing =
+            PlaceIn(SMOOTHINGS, value).value_or(first.smoothing);
+      } else if (name == "glow") {
+        graphics.glow = ReadOnOrOff(value).value_or(first.glow);
+      } else if (name == "textures") {
+        const auto textures = PlaceIn(TEXTURES, value);
+        graphics.enlargedTextures =
+            textures ? *textures == 1 : first.enlargedTextures;
+      } else if (name == "skylight") {
+        graphics.skyLight = ReadOnOrOff(value).value_or(first.skyLight);
+      } else if (name == "reflections") {
+        graphics.reflections = ReadOnOrOff(value).value_or(first.reflections);
+      } else if (name == "shadows") {
+        const auto kind = PlaceIn(SHADOWS, value);
+        graphics.shadows =
+            kind ? static_cast<game::Shadows>(*kind) : first.shadows;
+      }
+    }
 
     void TakeScreen(std::string_view name, std::string_view value,
-                    game::Options& options, SizesRead& sizes,
-                    ShadowsRead& shadows) {
+                    game::Options& options, SizesRead& sizes) {
       const game::Options first;
-      if (name == "graphics") {
-        options.graphics = Within(value, 0, game::Options::GRAPHICS_LEVELS - 1)
-                               .value_or(first.graphics);
-      } else if (name == "glow") {
-        options.glow = ReadOnOrOff(value).value_or(first.glow);
-      } else if (name == "wide") {
+      if (name == "wide") {
         options.widePicture = ReadOnOrOff(value).value_or(first.widePicture);
       } else if (name == "size") {
         sizes.size = PlaceIn(SIZES, value);
@@ -194,17 +224,8 @@ namespace ace::assets {
       } else if (name == "maximized") {
         options.startsMaximized =
             ReadOnOrOff(value).value_or(first.startsMaximized);
-      } else if (name == "smooth") {
-        options.smoothing =
-            PlaceIn(SMOOTHINGS, value).value_or(first.smoothing);
       } else if (name == "map") {
         options.showsMap = ReadOnOrOff(value).value_or(first.showsMap);
-      } else if (name == "look") {
-        const auto look = PlaceIn(LOOKS, value);
-        options.newLook = look ? *look == 1 : first.newLook;
-      } else if (name == "shadows") {
-        const auto kind = PlaceIn(SHADOWS, value);
-        shadows = kind ? static_cast<game::Shadows>(*kind) : first.shadows;
       }
     }
 
@@ -223,41 +244,60 @@ namespace ace::assets {
       }
     }
 
+    // Calls take with the section, the name and the value of each setting, all
+    // in small letters.
+    void ForEachLine(std::string_view text, const auto& take) {
+      TextLines lines(text, "settings.ini");
+      std::string section;
+      while (lines.Next()) {
+        const std::string_view line = lines.Line();
+        if (line.starts_with('[') && line.ends_with(']')) {
+          section = Lower(Trim(line.substr(1, line.size() - 2)));
+          continue;
+        }
+        const std::size_t equals = line.find('=');
+        if (equals != std::string_view::npos) {
+          take(section, Lower(Trim(line.substr(0, equals))),
+               Lower(Trim(line.substr(equals + 1))));
+        }
+      }
+    }
+
   }  // namespace
 
   Settings ReadSettings(std::string_view text) {
     Settings settings;
-    TextLines lines(text, "settings.ini");
-    std::string section;
     SizesRead sizes;
-    ShadowsRead shadows;
     game::Options& options = settings.options;
-    while (lines.Next()) {
-      const std::string_view line = lines.Line();
-      if (line.starts_with('[') && line.ends_with(']')) {
-        section = Lower(Trim(line.substr(1, line.size() - 2)));
-        continue;
+    ForEachLine(text, [&](std::string_view section, std::string_view name,
+                          std::string_view value) {
+      // Older files have one line for all of the look, and none for its parts.
+      if (section == "screen" && name == "look" && value == "original") {
+        options.graphics.enlargedTextures = false;
+        options.graphics.skyLight = false;
+        options.graphics.reflections = false;
+        options.graphics.shadows = game::Shadows::LEGACY;
       }
-      const std::size_t equals = line.find('=');
-      if (equals == std::string_view::npos) {
-        continue;
-      }
-      const std::string name = Lower(Trim(line.substr(0, equals)));
-      const std::string value = Lower(Trim(line.substr(equals + 1)));
+    });
+    ForEachLine(text, [&](std::string_view section, std::string_view name,
+                          std::string_view value) {
       if (section == "sound") {
         TakeSound(name, value, options);
       } else if (section == "screen") {
-        TakeScreen(name, value, options, sizes, shadows);
+        TakeScreen(name, value, options, sizes);
+        TakeGraphics(name, value, options.graphics);
+      } else if (section == "custom") {
+        if (!options.ownGraphics) {
+          options.ownGraphics.emplace();
+        }
+        TakeGraphics(name, value, *options.ownGraphics);
       } else if (section == "controls" && name == "vibration") {
         options.vibration =
             ReadOnOrOff(value).value_or(game::Options{}.vibration);
       } else if (section == "menu") {
         TakeMenu(name, value, settings.lastRace);
       }
-    }
-    // Older settings have none: the original's look had the original's.
-    options.shadows = shadows.value_or(options.newLook ? options.shadows
-                                                       : game::Shadows::LEGACY);
+    });
     if (sizes.size) {
       options.ownSize.reset();
     }
@@ -274,23 +314,24 @@ namespace ace::assets {
   std::string WriteSettings(const Settings& settings) {
     const game::Options& options = settings.options;
     const game::RaceSetup& race = settings.lastRace;
+    // The player's own graphics, while a preset is on.
+    const std::string custom =
+        options.ownGraphics
+            ? std::format("[custom]\n{}\n", GraphicsLines(*options.ownGraphics))
+            : "";
     return std::format(
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
-        "[screen]\ngraphics = {}\nglow = {}\nwide = {}\nsmooth = "
-        "{}\n{}fullscreen = {}\n"
-        "maximized = {}\nmap = {}\nlook = {}\nshadows = {}\n\n"
+        "[screen]\n{}wide = {}\n{}fullscreen = {}\nmaximized = {}\n"
+        "map = {}\n\n"
+        "{}"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
         HEADING, OnOrOffText(options.music), OnOrOffText(options.soundEffects),
-        options.graphics, OnOrOffText(options.glow),
-        OnOrOffText(options.widePicture),
-        SMOOTHINGS.at(static_cast<std::size_t>(options.smoothing)),
+        GraphicsLines(options.graphics), OnOrOffText(options.widePicture),
         SizeLines(options), OnOrOffText(options.fullscreen),
         OnOrOffText(options.startsMaximized), OnOrOffText(options.showsMap),
-        LOOKS.at(options.newLook ? 1 : 0),
-        SHADOWS.at(static_cast<std::size_t>(options.shadows)),
-        OnOrOffText(options.vibration),
+        custom, OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

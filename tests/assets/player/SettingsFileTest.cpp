@@ -18,6 +18,7 @@ using ace::assets::Settings;
 using ace::assets::StoreSettings;
 using ace::assets::WithSettings;
 using ace::assets::WriteSettings;
+using ace::game::Graphics;
 using ace::game::Options;
 using ace::game::RaceMode;
 using ace::game::RaceSetup;
@@ -31,7 +32,16 @@ namespace {
     return {
         .options =
             {
-                .graphics = 5,
+                .graphics =
+                    {
+                        .surroundings = 5,
+                        .smoothing = 2,
+                        .glow = false,
+                        .enlargedTextures = false,
+                        .skyLight = false,
+                        .reflections = false,
+                        .shadows = Shadows::SOFT,
+                    },
                 .music = false,
                 .soundEffects = false,
                 .screenSize = 2,
@@ -40,11 +50,7 @@ namespace {
                 .widePicture = false,
                 .fullscreen = true,
                 .startsMaximized = true,
-                .smoothing = 2,
-                .glow = false,
                 .showsMap = false,
-                .newLook = false,
-                .shadows = Shadows::SOFT,
             },
         .lastRace =
             {
@@ -65,17 +71,19 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "\n"
                                          "[screen]\n"
                                          "graphics = 5\n"
-                                         "glow = off\n"
-                                         "wide = off\n"
                                          "smooth = 4x\n"
+                                         "glow = off\n"
+                                         "textures = original\n"
+                                         "skylight = off\n"
+                                         "reflections = off\n"
+                                         "shadows = soft\n"
+                                         "wide = off\n"
                                          "size = 800x600\n"
                                          "window =\n"
                                          "picked =\n"
                                          "fullscreen = on\n"
                                          "maximized = on\n"
                                          "map = off\n"
-                                         "look = original\n"
-                                         "shadows = soft\n"
                                          "\n"
                                          "[controls]\n"
                                          "vibration = off\n"
@@ -88,10 +96,13 @@ TEST_CASE("the settings are written in sections, a line each") {
   const std::string first = WriteSettings({});
   CHECK(first.starts_with('#'));
   CHECK(first.find("music = on\neffects = on\n") != std::string::npos);
-  CHECK(first.find("graphics = 0\nglow = on\nwide = on\nsmooth = 2x\nsize = "
-                   "640x480\nwindow =\npicked =\n"
-                   "fullscreen = off\nmaximized = off\nmap = on\n") !=
+  CHECK(first.find("graphics = 0\nsmooth = 2x\nglow = on\n"
+                   "textures = enlarged\nskylight = on\nreflections = on\n"
+                   "shadows = machines\nwide = on\nsize = 640x480\nwindow =\n"
+                   "picked =\nfullscreen = off\nmaximized = off\nmap = on\n") !=
         std::string::npos);
+  // Only who has some while a preset is on has a section for them.
+  CHECK(first.find("[custom]") == std::string::npos);
   CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
   CHECK(first.ends_with("mode = racing\nmachine = 1\nstage = 1\ncourse = 1\n"));
 }
@@ -103,9 +114,10 @@ TEST_CASE("the settings read back as they were written") {
 
 TEST_CASE("the smoothing is kept, off too") {
   Settings settings;
-  settings.options.smoothing = GENERATE(0, 1, 2);
+  settings.options.graphics.smoothing = GENERATE(0, 1, 2);
   CHECK(ReadSettings(WriteSettings(settings)) == settings);
-  CHECK(ReadSettings("[screen]\nsmooth = off\n").options.smoothing == 0);
+  CHECK(ReadSettings("[screen]\nsmooth = off\n").options.graphics.smoothing ==
+        0);
 }
 
 TEST_CASE("each kind of shadows has its name in the file") {
@@ -117,23 +129,56 @@ TEST_CASE("each kind of shadows has its name in the file") {
       {Shadows::EVERYTHING, "everything"},
   }));
   Settings settings;
-  settings.options.shadows = kind;
+  settings.options.graphics.shadows = kind;
   const std::string text = WriteSettings(settings);
   CHECK(text.find(std::format("shadows = {}\n", name)) != std::string::npos);
   CHECK(ReadSettings(text) == settings);
 }
 
-TEST_CASE("who had the original's look keeps its shadows") {
-  // From before there was a line for them.
+TEST_CASE("each part of the look is kept by itself") {
+  Settings settings;
+  bool Graphics::* const part = GENERATE(
+      &Graphics::enlargedTextures, &Graphics::skyLight, &Graphics::reflections);
+  settings.options.graphics.*part = false;
+  CHECK(ReadSettings(WriteSettings(settings)) == settings);
+}
+
+TEST_CASE("the player's own graphics are kept beside a preset") {
+  Settings settings;
+  settings.options.ownGraphics = Changed().options.graphics;
+  const std::string text = WriteSettings(settings);
+  CHECK(text.find("[custom]\ngraphics = 5\nsmooth = 4x\nglow = off\n") !=
+        std::string::npos);
+  CHECK(ReadSettings(text) == settings);
+  // A damaged one of them has its first value, and changes nothing of those
+  // that are on.
+  const Options read =
+      ReadSettings("[custom]\nglow = off\nsmooth = 9x\n").options;
+  CHECK(read.graphics == Graphics{});
+  CHECK(read.ownGraphics == Graphics{.glow = false});
+}
+
+TEST_CASE("who had the original's look in an older file keeps all of it") {
   const auto read = [](std::string_view lines) {
-    return ReadSettings(std::format("[screen]\n{}", lines)).options.shadows;
+    return ReadSettings(std::format("[screen]\n{}", lines)).options.graphics;
   };
-  CHECK(read("look = original\n") == Shadows::LEGACY);
-  CHECK(read("look = new\n") == Options{}.shadows);
-  CHECK(read("") == Options{}.shadows);
-  // A line of their own counts, wherever it stands.
-  CHECK(read("look = original\nshadows = off\n") == Shadows::OFF);
-  CHECK(read("shadows = off\nlook = original\n") == Shadows::OFF);
+  const Graphics old = read("smooth = 4x\nlook = original\n");
+  CHECK_FALSE(old.enlargedTextures);
+  CHECK_FALSE(old.skyLight);
+  CHECK_FALSE(old.reflections);
+  CHECK(old.shadows == Shadows::LEGACY);
+  CHECK(old.smoothing == 2);
+  CHECK(read("look = new\n") == Graphics{});
+  // A line of its own counts, wherever it stands.
+  for (const std::string_view lines : {
+           "look = original\nshadows = off\nskylight = on\n",
+           "shadows = off\nskylight = on\nlook = original\n",
+       }) {
+    const Graphics graphics = read(lines);
+    CHECK(graphics.shadows == Shadows::OFF);
+    CHECK(graphics.skyLight);
+    CHECK_FALSE(graphics.reflections);
+  }
 }
 
 TEST_CASE("the size chosen is the size at the next start") {
@@ -190,10 +235,12 @@ TEST_CASE("older settings, without the wide picture's, have the first ones") {
   CHECK(read.widePicture);
   CHECK(read.fullscreen);
   CHECK(!read.startsMaximized);
-  CHECK(read.smoothing == 1);
-  CHECK(read.glow);
+  CHECK(read.graphics.smoothing == 1);
+  CHECK(read.graphics.glow);
   CHECK(read.showsMap);
-  CHECK(read.newLook);
+  CHECK(read.graphics.enlargedTextures);
+  CHECK(read.graphics.skyLight);
+  CHECK(read.graphics.reflections);
   CHECK(read.chosenScreenSize == 0);
 }
 
@@ -218,6 +265,7 @@ TEST_CASE("a setting that can't be read keeps its first value") {
             "[screen]\ngraphics = 8\nsize = 1024x768\n"
             "glow = 1\nfullscreen = 1\nwide = 16:9\nsmooth = 8x\nmaximized = "
             "yes\npicked = 1\nmap = small\nlook = on\nshadows = 3\n"
+            "textures = new\nskylight = 1\nreflections = maybe\n"
             "[controls]\nvibration = strong\n"
             "[menu]\nmode = sailing\nmachine = 0\nstage = 7\n"
             "course = x\n"
@@ -241,7 +289,7 @@ TEST_CASE("the settings are read however they are written by hand") {
 TEST_CASE("a game takes the settings' options, or an older save's") {
   SaveData save;
   save.Keep(2, ace::game::Rank::B);
-  save.options.graphics = 3;
+  save.options.graphics.surroundings = 3;
   save.options.music = false;
   // No settings.ini yet: the options the save still has.
   CHECK(WithSettings(save, std::nullopt) == save);

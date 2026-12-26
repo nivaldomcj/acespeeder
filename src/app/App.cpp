@@ -182,7 +182,7 @@ namespace ace::app {
         gpu(StartVideo()),
         window(gpu, game.Saved().options),
         renderer(gpu, window.Get().ColorFormat(),
-                 SmoothingOf(game.Saved().options)),
+                 SmoothingOf(game.Saved().options.graphics)),
         startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
         touches(platform::IS_PHONE),
@@ -362,9 +362,9 @@ namespace ace::app {
       if (startMessage) {
         Draw(startMessage->Draw(Frame(), 0));
       }
-      pictures = std::make_unique<ScreenPictures>(gpu, data.Path(), texts,
-                                                  render::LoadTekturFont(),
-                                                  game.Saved().options.newLook);
+      pictures = std::make_unique<ScreenPictures>(
+          gpu, data.Path(), texts, render::LoadTekturFont(),
+          game.Saved().options.graphics.enlargedTextures);
       sound = std::make_unique<sound::SoundOutput>(data.Path());
       return;
     }
@@ -526,12 +526,12 @@ namespace ace::app {
   }
 
   void App::ReadyRenderer() {
-    const game::Options& options = game.Saved().options;
-    if (!AreThrown(options.shadows)) {
+    const game::Graphics& graphics = game.Saved().options.graphics;
+    if (!AreThrown(graphics.shadows)) {
       return;
     }
     try {
-      renderer.Set(SmoothingOf(options));
+      renderer.Set(SmoothingOf(graphics));
       renderer.ReadyShadows();
     } catch (const render::RenderError& error) {
       // The next picture tries it again.
@@ -541,7 +541,7 @@ namespace ace::app {
 
   void App::Draw(const render::Scene& scene) {
     try {
-      renderer.Set(SmoothingOf(game.Saved().options));
+      renderer.Set(SmoothingOf(game.Saved().options.graphics));
       if (renderer.DrawTo(window.Get(), scene)) {
         frameRate.Count(SDL_GetTicksNS());
       }

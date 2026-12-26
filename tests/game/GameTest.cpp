@@ -1,6 +1,7 @@
 #include "game/Game.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
+#include "game/player/Quality.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -217,14 +218,21 @@ TEST_CASE("the settings are saved when their page is left") {
       player.Tick();
     }
   };
-  player.Press(Control::DOWN);
+  // The graphics, and on their page the quality.
+  player.Press(Control::BUTTON);
+  wait();
   player.Press(Control::RIGHT);
   wait();
-  CHECK(!player.Played().Saved().options.glow);
+  CHECK(QualityOf(player.Played().Saved().options.graphics) ==
+        ace::game::Quality::ULTRA);
   CHECK(player.Played().SaveCount() == before);
   player.Press(Control::BACK);
   wait();
   CHECK(player.Played().SaveCount() == before + 1);
+  // And once more when all of them are left.
+  player.Press(Control::BACK);
+  wait();
+  CHECK(player.Played().SaveCount() == before + 2);
   CHECK(player.IsOn<MenuScreen>());
 }
 
@@ -234,8 +242,10 @@ TEST_CASE("a deleted saved game starts over, with the same settings") {
   played.Keep(CourseNumber{.stage = 2}, 60.0, 20.0);
   played.attractCourse = 7;
   played.attractMachine = 3;
-  played.options.newLook = false;
-  played.options.smoothing = 2;
+  played.options.graphics.enlargedTextures = false;
+  played.options.graphics.smoothing = 2;
+  // The player's own are a setting too.
+  played.options.ownGraphics = ace::game::Graphics{.glow = false};
   Player player(CourseSet{}.set(),
                 {.course = {.stage = 5, .course = 1}, .machine = 7}, played);
   REQUIRE(player.Played().Saved().HasMachine(7));

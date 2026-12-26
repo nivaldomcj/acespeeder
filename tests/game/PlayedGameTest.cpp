@@ -185,9 +185,14 @@ namespace {
       script.Press(Control::RIGHT).Wait(TURN);
     }
     script.Press(Control::BUTTON).Wait(PAGE);
-    script.Press(Control::RIGHT).Press(Control::DOWN).Press(Control::RIGHT);
-    script.Press(Control::DOWN).Press(Control::LEFT);
-    script.Press(Control::BACK).Wait(PAGE);
+    // Another quality, and then another texture by hand.
+    script.Press(Control::BUTTON).Wait(TURN).Press(Control::RIGHT);
+    script.Press(Control::DOWN).Press(Control::RIGHT);
+    script.Press(Control::BACK).Wait(TURN);
+    // Without sound effects.
+    script.Press(Control::UP).Press(Control::UP).Press(Control::BUTTON);
+    script.Wait(TURN).Press(Control::DOWN).Press(Control::LEFT);
+    script.Press(Control::BACK).Wait(TURN).Press(Control::BACK).Wait(PAGE);
     return script.Press(Control::BACK).Wait(PAGE);
   }
 
@@ -245,7 +250,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0x303C4DE860558386U);
+  CHECK(played.fingerprint == 0x7D6FED92DBE5ABC3U);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==
