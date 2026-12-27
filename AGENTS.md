@@ -58,7 +58,7 @@ The binary is read with REA (`reverse-engineer-anything`).
 
 ## Docs
 
-- `README.md`, this file, and in `docs/`: `original.md` (how the original works), `formats.md` (its file formats), `dev.md` (building and tools), `decisions.md` (one line per decision).
+- `README.md`, this file, and in `docs/`: `how-to-play.md` (for players), `original.md` (how the original works), `formats.md` (its file formats), `dev.md` (building and tools), `decisions.md` (one line per decision).
 - Nothing about our own machines (their security, network, VMs or accounts) goes in a committed file: it goes in `AGENTS.local.md`.
 - Write only what the code can't say. No per-step docs: progress and results go to `TODO.md`.
 - Markdown is never hard-wrapped: one paragraph per line.
