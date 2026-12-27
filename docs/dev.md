@@ -30,7 +30,9 @@ On Linux `build.sh` uses the system's own Clang. `scripts/build/linux-packages.s
 
 ## The game's data
 
-`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there. The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently, comments aside, or the build adds something else that the game needs (it does without the enlarged textures).
+`ace_extract` (`src/assets/extractor`) turns the installer into the data folder the game reads: models, textures, replays, sounds and music as they are in the installer, plus the courses and the on-screen texts as text files. With the remix's installer as well (`ace_extract <acespeeder.exe> <acespeederremix.exe> <folder>`) it adds the remix's courses, `courses/7-1.txt` to `9-4.txt`, and its replays; the manifest says whether they are there.
+
+The game looks for `data/` next to the program, or inside its app, and stops with a message when the folder is missing, unfinished, from another installer or of another version. Raise `DataFolder::VERSION` whenever the extractor writes something differently, comments aside, or the build adds something else that the game needs (it does without the enlarged textures).
 
 For a development build, make the folder once:
 
@@ -48,7 +50,14 @@ To make them you need a built game (`build/data`), uv and OpenAI's [Codex CLI](h
 uv run --group enlarge scripts/enlarge/enlarge.py --most 50
 ```
 
-It cuts the textures into tiles (`tiles.py` says how, and what each shows), has Codex draw each one sharper (`send`), measures how true the results are (`check`) and puts the textures together (`put`). Last it closes two of the skies (`skies`): the original's have a flat lid straight above, black in the evening, and there Codex paints clouds that continue those around it (`skies.py`); the game lays them on the sky's upper half (`src/render/course/SkyTop.cpp`). `--most` sends no more once that percent of the allowance is used; it looks before every six pictures, so a few can go over. It never sends a tile twice, so it can be stopped and started again; each step can also run alone, and for some tiles only. Then build the game again.
+It cuts the textures into tiles (`tiles.py` says how, and what each shows) and goes through four steps. Each can also run alone, the first three for some tiles only:
+
+1. `send` has Codex draw each tile sharper.
+2. `check` measures how true the results are.
+3. `put` puts the textures together.
+4. `skies` closes two of the skies. The original's have a flat lid straight above, black in the evening, and there Codex paints clouds that continue those around it (`skies.py`). The game lays them on the sky's upper half (`src/render/course/SkyTop.cpp`).
+
+`--most` sends no more once that percent of the allowance is used; it looks before every six pictures, so a few can go over. No tile is sent twice, so you can stop it and start it again. Then build the game again.
 
 The AI gives another picture every time. `check` marks a tile that moved, changed its colors or looks different; `sheet` puts tiles beside the original's to look at. To have one made again, delete its picture in `game-files/enlarged/raw`; `--model` takes another of Codex's models, which helped with a few that had moved. How much of the AI's detail a texture gets is in `tiles.py` (`strength`) and needs only `put`.
 
@@ -68,13 +77,24 @@ In the window, left and right go to the next model or course, M and C switch bet
 
 The music plays with GeneralUser GS 2.0.3, a free sound bank. `cmake/Dependencies.cmake` downloads it into `.cache/downloads`, pinned by its hash; the build scripts and the `data` target copy it into the game's data as `bank.sf2`. Without it the game has no music and says so in its log.
 
-`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen. A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/run/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
+`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen.
+
+A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/run/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
 
 The program carries its two fonts, so every system draws the same: the words in Tektur SemiBold (`render::LoadTekturFont`), the start message in VileR's Px437 IBM VGA 8x16 (`render::LoadVgaFont`). `cmake/Dependencies.cmake` downloads each into `.cache/downloads`, pinned by its hash, and `ace_carry_font` writes it as a table of its bytes into the build folder (`fonts/TekturFont.inc`, `fonts/VgaFont.inc`). A font added later goes the same way, and into `THIRD-PARTY-LICENSES.md`.
 
 ## The same game on every platform
 
-`scripts/dev/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator, where there is Wine (`brew install --cask wine-stable`) in the one for Windows, where Docker runs in the one for Linux and where there are virtual phones in the one for Android, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
+`scripts/dev/compare-builds.sh` plays the same games in several builds and compares fingerprints of every tick:
+
+- the development build;
+- an optimized build for Intel Macs, which Rosetta runs;
+- the one for the iPhone simulator;
+- the one for Windows, where there is Wine (`brew install --cask wine-stable`);
+- the one for Linux, where Docker runs;
+- the one for Android, where there are virtual phones.
+
+`scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta. It needs an iOS simulator, which Xcode downloads apart (Settings, Components).
 
 ## Shaders
 
@@ -171,7 +191,9 @@ scripts/run/linux.sh cmake --build --preset linux
 scripts/run/linux.sh xvfb-run -a ctest --preset linux
 ```
 
-On a Linux PC, use the same presets without the container, after installing the packages `build.sh` names. Where the system's CMake is older than 3.30, put the `bin` folder of the one that `build.sh` leaves in `.cache/tools` at the front of `PATH`. A build with the sanitizers is `cmake --preset linux -B build/asan -DCMAKE_BUILD_TYPE=Debug -DACE_SANITIZE=ON`. Its leak checker also finds what SDL's D-Bus and X11 keep until the end, once each: a file with `leak:SDL_DBus` and `leak:X11_`, given with `LSAN_OPTIONS=suppressions=<file>`, leaves them out.
+On a Linux PC, use the same presets without the container, after installing the packages `build.sh` names. Where the system's CMake is older than 3.30, put the `bin` folder of the one that `build.sh` leaves in `.cache/tools` at the front of `PATH`.
+
+A build with the sanitizers is `cmake --preset linux -B build/asan -DCMAKE_BUILD_TYPE=Debug -DACE_SANITIZE=ON`. Its leak checker also finds what SDL's D-Bus and X11 keep until the end, once each: a file with `leak:SDL_DBus` and `leak:X11_`, given with `LSAN_OPTIONS=suppressions=<file>`, leaves them out.
 
 For Android, run `./build.sh --android` once, which brings the compiler along after your yes to Google's license. `scripts/run/android.sh` starts virtual phones with Android 10, the oldest the game runs on, and 17, the newest, and runs programs, the tests or the game there:
 
@@ -186,7 +208,11 @@ To play there yourself, start it with `ACE_ANDROID_WINDOW=yes scripts/run/androi
 
 The virtual Android 17 has a motor that only keeps a list: after a race played by touch, `scripts/run/android.sh adb 17 shell dumpsys vibrator_manager` shows every vibration the game asked for, with its strength. The virtual Android 10 and the iPhone simulator have none, so an iPhone's motor (`src/platform/input/PhoneMotor.mm`) can be tried only on a real one.
 
-A plain program can't draw on Android, so `AceSpeederTests.apk` runs the tests that do as an app. `ANDROID_HOME` has to name a folder with Google's `emulator`, `platform-tools` and the two system images, `system-images/android-29/default/arm64-v8a` and `system-images/android-37.2/default/arm64-v8a`; Android Studio's SDK Manager gets them, or unpack them there from [Google's list](https://dl.google.com/android/repository/repository2-3.xml) and [its images](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). On a computer with an Intel or AMD processor they would have to be other images: the game is built for ARM only. The images with 16 KB pages have a license of their own; instead of a phone with such pages, `cmake/MakeAndroidApp.cmake` places the library for them and the linker aligns it.
+A plain program can't draw on Android, so `AceSpeederTests.apk` runs the tests that do as an app.
+
+`ANDROID_HOME` has to name a folder with Google's `emulator`, `platform-tools` and the two system images, `system-images/android-29/default/arm64-v8a` and `system-images/android-37.2/default/arm64-v8a`; Android Studio's SDK Manager gets them, or unpack them there from [Google's list](https://dl.google.com/android/repository/repository2-3.xml) and [its images](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml).
+
+On a computer with an Intel or AMD processor they would have to be other images: the game is built for ARM only. The images with 16 KB pages have a license of their own; instead of a phone with such pages, `cmake/MakeAndroidApp.cmake` places the library for them and the linker aligns it.
 
 With the `ios` preset, `cmake --build --preset ios-simulator` and `--preset ios-device` (unsigned) build the Xcode project. Its first setup takes about four minutes, because SDL tries out the system with a small Xcode build for each question.
 
@@ -223,7 +249,7 @@ The procedures that agents follow come from a skill kit, the private repository 
 - `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
 - `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy; `RemixCourses()` does so with the remix's 12.
 - `tests/game/Scout.hpp` drives the real courses, looking a little ahead; `StageTest.cpp` finishes every stage with it, from the menu to the closing.
-- `scripts/dev/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel, in one for the iPhone simulator, with Wine in the one for Windows, with Docker in the one for Linux and on a virtual phone in the one for Android, and compares them. `scripts/check.sh` runs it.
+- `scripts/dev/compare-builds.sh` plays the same games in the builds listed under "The same game on every platform" above, and compares them.
 - A test tagged `[.fingerprints]` prints what `compare-builds.sh` compares. Pictures between two ticks come from `Motion::At`; every tick calls `MoveTo` or `JumpTo` on everything that moves.
 - The allowed math functions are listed in `AGENTS.md`, "Code".
 
@@ -251,7 +277,13 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - **The small light.** A scene can have one point light. It falls on the meshes whose look catches it (`Look::catchesLight`); one out of its reach pays nothing for it, while on one in reach every pixel is worked out for it, a whole piece of road at a time. So only the player's flame is one; the others' cast a soft spot that lies on the road (`AddFlameSpot`), as wide as the road leaves room for.
 - **The sky's light.** `LightsOf` works two lights out of a sky's picture: `Scene::light` for what is lit in the original (the machines, the start sign), and `Scene::skyLight` for what is unlit there but stands under the sky (`Look::isUnderSky`: the road, gates, buildings, the ground). Both are worked out at a mesh's corners, so a mesh under the sky needs normals: `BuildRoad` makes the road's. What shines by itself, the sky and the tunnels aren't under it. The doors stand before the course and keep the original's light (`Scene::frontLight`), or they would change color from one screen to the next. Without it (Sky Light in the settings) nothing is under the sky, and the picture is the same to the last bit.
 - **The mirrored sky.** `MirroredSky` follows a line from the middle of the sky's model out to every side and puts what it meets into one round picture (`Scene::surroundings`): straight above is its middle, straight below all of its rim. So a mirror needs a single look at one small texture, without a seam. A lit mesh with a `Look::mirror` is drawn with shaders of its own (`Mirror.vert.hlsl`, `Mirror.frag.hlsl`), so nothing else pays for it, and nothing changes in a scene without surroundings. The size of the picture that is read comes from how fast the mirrored way changes, not from the place in the picture, which jumps from one side to the other straight below. `SkyOver` says how much of the sky is over a machine: none in a tunnel.
-- **Shadows.** The soft one under a machine is a picture on the road that takes light away (`Blend::SHADE`), made from the machine's own shadow model (`SoftShadowOf`). The thrown ones (`Scene::shadows`) need the scene from the light's side first: `ShadowMap` draws the casters into two or three square pictures that only keep how far away they are, for 330, 1,650 and 12,000 units around, and what is farther from the light than those say lies in a shadow. Four things keep them cheap enough for a weak chip, measured on a laptop's Intel one: emptying those pictures costs it more than drawing into them, so the machines' have 1,024 pixels a side and the whole course's 1,536; a mesh that no caster's shadow can reach keeps its old shader (`ShadowMap::PlaceOn`), and the others learn where on them one can fall; five reads tell most places that lie in the light or the shadow altogether, and only the edges take nine more; and all that stands still is one mesh (`CastersOf`), as each draw costs the processor. The pictures move by whole pixels, or edges would tremble. With MACHINES the road is no caster, so a machine's shadow ends a little below it (`Caster::reach`), or it would show again on the ground. The shaders and pipelines are made when shadows are first wanted, before the clock starts for a course (`Renderer::ReadyShadows`): the first time on a computer macOS takes 1.25 seconds for them, later 5 milliseconds. A surface knows how much farther from the light its next pixel is, so it doesn't darken itself, however it leans. The light stands at least 45 degrees high for them, or a machine's shadow would lie far from it. In a tunnel, which has no sky, there is only the soft one.
+- **Shadows.** The soft one under a machine is a picture on the road that takes light away (`Blend::SHADE`), made from the machine's own shadow model (`SoftShadowOf`). The thrown ones (`Scene::shadows`) need the scene from the light's side first: `ShadowMap` draws the casters into two or three square pictures that only keep how far away they are, for 330, 1,650 and 12,000 units around, and what is farther from the light than those say lies in a shadow. Four things keep them cheap enough for a weak chip, measured on a laptop's Intel one:
+  - Emptying those pictures costs it more than drawing into them, so the machines' have 1,024 pixels a side and the whole course's 1,536.
+  - A mesh that no caster's shadow can reach keeps its old shader (`ShadowMap::PlaceOn`), and the others learn where on them one can fall.
+  - Five reads tell most places that lie in the light or the shadow altogether, and only the edges take nine more.
+  - All that stands still is one mesh (`CastersOf`), as each draw costs the processor.
+- **Shadows, their edges.** The pictures move by whole pixels, or edges would tremble. With MACHINES the road is no caster, so a machine's shadow ends a little below it (`Caster::reach`), or it would show again on the ground. A surface knows how much farther from the light its next pixel is, so it doesn't darken itself, however it leans. The light stands at least 45 degrees high for them, or a machine's shadow would lie far from it. In a tunnel, which has no sky, there is only the soft one.
+- **Shadows, when they are made.** The shaders and pipelines are made when shadows are first wanted, before the clock starts for a course (`Renderer::ReadyShadows`): the first time on a computer macOS takes 1.25 seconds for them, later 5 milliseconds.
 - **The road's rows.** The game drives on a smooth curve (`PositionInWorld`), and the original's rows of triangles only touch it at their corners. `BuildRoad` and `BuildPads` take how far off they may be: any distance gives the original's rows, a unit divides those that need it (`PartsWithin`), all lanes at the same places, about six times as many triangles. What lies on the road or just over it has to be measured against the drawn road, not the curve.
 - **The smear.** With `Scene::rush`, how far the viewer goes while the picture is taken, the scene is drawn into a texture of its own first, and a second pass (`Rush.frag.hlsl`) mixes each pixel with those along the way it goes past. How near a pixel is stands in the picture's fourth number, which only meshes with `Look::rushesPast` lower: the machines and the sky keep it at 1 and stay sharp, and leave nothing in what is smeared around them. Added light raises it again (`MAX` in its blending), or a flame's texture would be wiped away with the road behind it. The display goes over the smeared picture, in the second pass, which has no samples: that halves its cost on a weak chip. The doors have edges to be smoothed, so nothing is smeared behind them.
 - **What a mesh costs.** On a weak computer the time from a picture's start to the graphics processor's end has to fit into one step of the screen, and Windows slows that processor down until it is just fast enough: then less work for the processor that sends the pictures counts more than less for the one that draws them. So what is out of sight is left out, a pipeline or texture is set only when it is another (`PassState`), an unlit mesh has shaders without all that a lit one needs (`Plain.vert.hlsl`, `Plain.frag.hlsl`), and what is the same for a whole pass is pushed once, to a slot of its own: Direct3D 12 pads each push to 256 bytes.

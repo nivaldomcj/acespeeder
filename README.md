@@ -4,10 +4,10 @@
 
 This is a port of it (version 1.00, the 2005 Windows rebuild) to macOS, iOS/iPadOS, Windows, Linux and Android, written from scratch in C++20 with SDL3. It aims to play like the original, responsive and with the same feel; it is not a 1:1 copy.
 
-- **36 courses** in six stages, and 12 more in three stages if you also have AceSpeeder! Remix
-- **Eight machines** to pick from, and seven opponents in every race
-- **Three ways to play:** Racing, a whole stage in a row for a rank; Practice, one course; and Replay, to watch the best runs
-- **Keyboard, gamepad or touch,** on a computer, a phone or a tablet
+- 36 courses in six stages, and 12 more in three stages if you also have AceSpeeder! Remix
+- Eight machines to pick from, and seven opponents in every race
+- Three ways to play: Racing, a whole stage in a row for a rank; Practice, one course; and Replay, to watch the best runs
+- Keyboard, gamepad or touch, on a computer, a phone or a tablet
 
 The port is finished and plays on all five systems. It is a personal project, not affiliated with AceSpeeder's authors, and you need your own copy of the game to build and play it.
 
@@ -28,18 +28,19 @@ The port is finished and plays on all five systems. It is a personal project, no
 
 ## Improvements over the original
 
-The racing itself is the original's: the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. Around it, some things are new:
+The racing is the original's. It has the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. These things around it are new:
 
 ### What you see
 
-- The picture fills your window or screen, however wide it is, at its full resolution, and the words and the race's numbers are sharp at every size, with a dark edge that keeps them readable before any sky. The original shows 4:3, at 800 x 600 at most.
+- The picture fills your window or screen, however wide it is, at its full resolution. The original shows 4:3, at 800 x 600 at most.
+- Words and the race's numbers are sharp at every size, with a dark edge that keeps them readable before any sky.
 - Motion is as smooth as your screen allows, also at 165 pictures a second; the original shows about 30.
 - Edges are smooth, and the road no longer flickers in the distance.
 - You see the whole course, with a light haze far away, where the original lets towers and pieces of road pop up in front of you.
 - Flames, boost pads and the tunnels' lamps have a soft glow, and the flames light the road.
 - The road, the buildings and the machines stand in the light of their sky, warm at sunset and cold at night, with a bright and a shaded side; in the original they look the same under every sky.
 - The machines' paint mirrors the sky and its clouds, and the light glides over it as a bright spot, where in the original whole panels turn white.
-- Every machine has a shadow, not only yours, and it lies on the road, with a soft edge. On the side away from the sky's light machines throw a second one in their own shape, and if you like, so do the buildings, the gates and the walls.
+- Every machine has a shadow, where the original gives one only to yours. It lies on the road, with a soft edge. On the side away from the sky's light machines throw a second one in their own shape, and if you like, so do the buildings, the gates and the walls.
 - The searchlights no longer shine through the road, and their beams have soft edges.
 - You feel the speed: the road blurs as it rushes past, and on a boost your view opens a little and the flames grow.
 - A small map in the corner shows the course and where every machine is on it.
@@ -60,11 +61,13 @@ The racing itself is the original's: the same courses, machines, opponents and r
 - The music sounds the same on every system, played with one free sound bank.
 - A counter shows how many pictures a second you get, if you like.
 
-The glow, the smooth edges, the shadows, the speed effects, the enlarged textures, the sky's light, its reflection, the wide picture, the map and the vibration can each be turned off in the settings, and one row there, Quality, brings back all of the graphics of 2005 at once.
+You can turn each of these off in the settings: the glow, the smooth edges, the shadows, the speed effects, the enlarged textures, the sky's light, its reflection, the wide picture, the map and the vibration. One row there, Quality, brings back all of the graphics of 2005 at once.
 
 ## No game files here
 
-This repository holds only our own code and notes. It contains no part of the game: no executables, graphics, models, sounds, music, replays or data, and nothing extracted or converted from them. To build and play you need your own copy of the game (its installer, `acespeeder.exe`); the build reads the game's files from it on your machine.
+To build and play you need your own copy of the game (its installer, `acespeeder.exe`). The build reads the game's files from it on your machine.
+
+This repository holds only our own code and notes. It contains no part of the game: no executables, graphics, models, sounds, music, replays or data, and nothing extracted or converted from them.
 
 ## Building
 
@@ -167,10 +170,10 @@ Steer with Left and Right, push with Enter and pause with Esc, or play with a ga
 
 First and above all, thank you to the people who made AceSpeeder! Twenty years on, their game is still a joy to race, and this port exists only because of it:
 
-- **Takahiro Nakatani** (RAINGRAPH), who created and directed it
-- **Wataru Kawakami**, for its graphics and its machines
-- **Kazumasa Kohara**, for its sound effects and music
-- **T.Phuta**, for its music
+- Takahiro Nakatani (RAINGRAPH), who created and directed it
+- Wataru Kawakami, for its graphics and its machines
+- Kazumasa Kohara, for its sound effects and music
+- T.Phuta, for its music
 
 And thank you to everyone behind the open-source projects it is built on and with. [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) names those that the build uses, from [SDL](https://www.libsdl.org/) and [FluidSynth](https://www.fluidsynth.org/) to the fonts and the music's instruments. [Ghidra](https://github.com/NationalSecurityAgency/ghidra), [REA](https://github.com/morluto/rea) and [Unicorn](https://www.unicorn-engine.org/) helped to understand the original.
 

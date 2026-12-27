@@ -50,8 +50,41 @@ Static, from `AceSpeeder_window.exe` (the code that sets the defaults, reads and
 - Without a file the game uses its defaults (no times, no ranks, all options on, 640 × 480) and writes them out. The reader doesn't check what it reads. At start-up the game loads the file once before setting the defaults and then writes it back, so the fields a short file lacks end up as 0 (no best time can be beaten, missing stage ranks become rank A, sound and music off, 320 × 240), and are saved that way.
 - Each whole number is read into a field of two bytes with a store of four, so each store spills into the next field. Because the attract mode's course is read after its machine and right before it in memory, the machine always loads as 0. Nothing else is lost.
 - The full-game flag and the password of the shareware edition are not saved; the reader always sets the flag.
-- The port writes only the first 80 lines, the progress. The options, with the port's own settings, are in `settings.ini` beside it, an INI file of the port's: `[sound]` (music, effects), `[screen]` (graphics, glow, wide, smooth, size, window, picked, fullscreen, maximized, camera, map, textures, skylight, reflections, shadows, speed), `[custom]` (the player's own graphics while a preset is on, with the same lines as the graphics have in `[screen]`: graphics, smooth, glow, textures, skylight, reflections, shadows, speed), `[controls]` (vibration) and `[menu]` (the race picked last), one `name = value` line each. When there is no `settings.ini` yet, the options come from the six last lines of a save that has them, the original's or an older port's. The glow, the vibration, the wide picture, the smooth edges (`smooth`: off, 2x or 4x), the textures (`textures`: enlarged or original), the sky's light and its reflection (`skylight`, `reflections`), the shadows (`shadows`: off, legacy, soft, machines or everything), the speed effects (`speed`: off, soft or strong), the camera's view (`camera`: near, normal, far or very far) and the map in a race (`map`) are the port's own and in no save: without its line each is on, the edges at 2x, the shadows at machines and the camera at normal. Without the line for the speed effects, a preset stays the preset it is, the original's look has none, and any other graphics have them at soft. The settings' Quality has no line, as it follows from the others. Until 2026-12-25 one line, `look`, stood for all of the look: `look = original` still means the original's textures, light and shadows, where those have no lines of their own. Other lines are skipped, such as the `fps` of an older file. `graphics` keeps the original's numbers, 0 to 7, which stand for the sky, the scenery and the searchlights together; the settings have a row for each. `size` is the picked one of the original's three, by its 4:3 name also when the picture is wide; it is empty once the player has pulled the window to another size or maximized it. Then `window` has the size it opens with, such as `window = 1100x640`, and `picked` the one picked before; both are empty otherwise. Fullscreen changes none of the three. `maximized` is whether the game starts so, not whether it was left so. A picked stage of the remix is written as the menu names it, `stage = remix 2`.
+- The port writes only the first 80 lines, the progress. The options, with the port's own settings, are in `settings.ini` beside it (below). When there is no `settings.ini` yet, the options come from the six last lines of a save that has them, the original's or an older port's.
 - The remix keeps a file of its own, `savedata_remix.dat`, with the same 86 lines. Of the 36 pairs it uses the first four of each six in the first 18, and of the ranks the first three; the attract mode's course is 0 to 11, stage × 4 + course (static, from its windowed program, 2026-12-22). The port keeps the remix's progress in the same file and layout, the first 80 lines, and only touches it when its data has the remix, or when the player deletes the saved game, which removes it.
+
+### The port's settings
+
+`settings.ini` is an INI file of the port's, one `name = value` line each.
+
+| Part | Lines |
+|---|---|
+| `[sound]` | music, effects |
+| `[screen]` | graphics, glow, wide, smooth, size, window, picked, fullscreen, maximized, camera, map, textures, skylight, reflections, shadows, speed |
+| `[custom]` | the player's own graphics while a preset is on, with the same lines as the graphics have in `[screen]`: graphics, smooth, glow, textures, skylight, reflections, shadows, speed |
+| `[controls]` | vibration |
+| `[menu]` | the race picked last |
+
+These are the port's own and in no save:
+
+| Line | Values | Without the line |
+|---|---|---|
+| `glow`, `wide` (the wide picture) and `vibration` | on or off | on |
+| `smooth`, the smooth edges | off, 2x or 4x | 2x |
+| `textures` | enlarged or original | enlarged |
+| `skylight` and `reflections`, the sky's light and its reflection | on or off | on |
+| `shadows` | off, legacy, soft, machines or everything | machines |
+| `speed`, the speed effects | off, soft or strong | a preset stays the preset it is, the original's look has none, and any other graphics have them at soft |
+| `camera`, its view | near, normal, far or very far | normal |
+| `map`, the map in a race | on or off | on |
+
+- The settings' Quality has no line, as it follows from the others.
+- `graphics` keeps the original's numbers, 0 to 7, which stand for the sky, the scenery and the searchlights together; the settings have a row for each.
+- `size` is the picked one of the original's three, by its 4:3 name also when the picture is wide. It is empty once the player has pulled the window to another size or maximized it. Then `window` has the size it opens with, such as `window = 1100x640`, and `picked` the one picked before; both are empty otherwise. Fullscreen changes none of the three.
+- `maximized` is whether the game starts so, not whether it was left so.
+- A picked stage of the remix is written as the menu names it, `stage = remix 2`.
+- Until 2026-12-25 one line, `look`, stood for all of the look: `look = original` still means the original's textures, light and shadows, where those have no lines of their own.
+- Other lines are skipped, such as the `fps` of an older file.
 
 ## Courses
 
