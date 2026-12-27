@@ -294,7 +294,7 @@ TEST_CASE("another input or another seed gives another fingerprint") {
   CHECK(Play(other, Straight, TICK_LENGTH).fingerprint != one);
 }
 
-// The next three are for scripts/compare-builds.sh, which compares what two
+// The next three are for scripts/dev/compare-builds.sh, which compares what two
 // builds print.
 TEST_CASE("print the fingerprint of every screen", "[.fingerprints]") {
   std::cout << "every screen, on a made-up course: " << std::hex

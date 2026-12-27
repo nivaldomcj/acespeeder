@@ -18,7 +18,7 @@ It prints `can't find package.cab`, which is harmless (see `docs/formats.md`). T
 
 `./build.sh` makes the whole game on a Mac: it compiles the release build and runs the extractor on `originals/acespeeder.exe` (or the installer you name) and on an `acespeederremix.exe` in the same folder, which leaves the game's data in `build/data` and its icon in `build/AppIcon.icon`. Next it adds the sound bank that plays the music, which CMake has downloaded. Last it puts the program, the data and the icon into an app, `build/AceSpeeder.app`, and signs it, so nothing in the app may change after that.
 
-The icon is the original's own, read from the program in the installer and written as shapes in a light and a dark look. `scripts/fill-app.sh` puts data and icon into an app, the Mac's and the iPhone's alike.
+The icon is the original's own, read from the program in the installer and written as shapes in a light and a dark look. `scripts/build/fill-app.sh` puts data and icon into an app, the Mac's and the iPhone's alike.
 
 With `--ios` it makes the app for iPhones and iPads instead: Xcode signs it for the team of the Mac's own certificate, or the one given with `--team` (kept in `build/iphone` only), makes each connected device known to that team and installs the game there. The app's ID ends with the team's, because no two teams can share one.
 
@@ -26,7 +26,7 @@ With `--android` (`-Android` on Windows) it makes the app for Android instead, `
 
 `build.cmd` is the same for Windows: it starts `build.ps1`, which brings CMake, Ninja and the compiler along, each pinned by its hash, into `.cache/tools`, so a PC needs nothing installed. The result is the folder `build/AceSpeeder`. `build.ps1` has to run in the PowerShell 5.1 that comes with Windows and to stay in ASCII, which that one reads without a mark at the start.
 
-On Linux `build.sh` uses the system's own Clang. `scripts/linux-packages.sh` names what has to be installed on Debian, Fedora, Arch and their relatives, and `build.sh` shows the one command that installs what is missing; it never asks for a password itself. Where the system's CMake is older than 3.30 it brings a newer one along into `.cache/tools`. The result is the folder `build/AceSpeeder`, with the icon as `AceSpeeder.png` (`ace_extract --icon <name>.png`) and `add-to-menu.sh`, which writes the entry for the desktop's list of programs and takes it out again with `--remove`.
+On Linux `build.sh` uses the system's own Clang. `scripts/build/linux-packages.sh` names what has to be installed on Debian, Fedora, Arch and their relatives, and `build.sh` shows the one command that installs what is missing; it never asks for a password itself. Where the system's CMake is older than 3.30 it brings a newer one along into `.cache/tools`. The result is the folder `build/AceSpeeder`, with the icon as `AceSpeeder.png` (`ace_extract --icon <name>.png`) and `add-to-menu.sh`, which writes the entry for the desktop's list of programs and takes it out again with `--remove`.
 
 ## The game's data
 
@@ -40,7 +40,7 @@ cmake --build --preset dev --target data
 
 ## The enlarged textures
 
-With Textures in the settings at ENLARGED the game has textures four times as large as the original's, made with AI from the player's own copy of the game. Like the game's files they are never committed; without them the game plays the same, with the original's. A build takes along what lies in `game-files/enlarged/textures` (`scripts/enlarged.sh`, and `build.ps1` on Windows) and says how many there are. `game-files` is git-ignored: a folder, or a link to one kept elsewhere.
+With Textures in the settings at ENLARGED the game has textures four times as large as the original's, made with AI from the player's own copy of the game. Like the game's files they are never committed; without them the game plays the same, with the original's. A build takes along what lies in `game-files/enlarged/textures` (`scripts/build/enlarged.sh`, and `build.ps1` on Windows) and says how many there are. `game-files` is git-ignored: a folder, or a link to one kept elsewhere.
 
 To make them you need a built game (`build/data`), uv and OpenAI's [Codex CLI](https://github.com/openai/codex), signed in. **This sends the game's textures to OpenAI** and uses some of your plan's allowance: all of them took about 1 % of a week here.
 
@@ -68,17 +68,17 @@ In the window, left and right go to the next model or course, M and C switch bet
 
 The music plays with GeneralUser GS 2.0.3, a free sound bank. `cmake/Dependencies.cmake` downloads it into `.cache/downloads`, pinned by its hash; the build scripts and the `data` target copy it into the game's data as `bank.sf2`. Without it the game has no music and says so in its log.
 
-`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen. A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
+`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen. A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/run/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
 
 The program carries its two fonts, so every system draws the same: the words in Tektur SemiBold (`render::LoadTekturFont`), the start message in VileR's Px437 IBM VGA 8x16 (`render::LoadVgaFont`). `cmake/Dependencies.cmake` downloads each into `.cache/downloads`, pinned by its hash, and `ace_carry_font` writes it as a table of its bytes into the build folder (`fonts/TekturFont.inc`, `fonts/VgaFont.inc`). A font added later goes the same way, and into `THIRD-PARTY-LICENSES.md`.
 
 ## The same game on every platform
 
-`scripts/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator, where there is Wine (`brew install --cask wine-stable`) in the one for Windows, where Docker runs in the one for Linux and where there are virtual phones in the one for Android, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
+`scripts/dev/compare-builds.sh` plays the same games in the development build, in an optimized build for Intel Macs, which Rosetta runs, in one for the iPhone simulator, where there is Wine (`brew install --cask wine-stable`) in the one for Windows, where Docker runs in the one for Linux and where there are virtual phones in the one for Android, and compares fingerprints of every tick. `scripts/check.sh` runs it on a Mac with an Apple processor and Rosetta; it needs an iOS simulator, which Xcode downloads apart (Settings, Components).
 
 ## Shaders
 
-The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/shaders.sh` and commit `src/render/shaders/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac).
+The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/dev/shaders.sh` and commit `src/render/shaders/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac).
 
 To see the Vulkan version on a Mac (`brew install molten-vk vulkan-loader`):
 
@@ -100,6 +100,19 @@ scripts/setup.sh
 ```
 
 It installs the pinned development tools into `.venv` (versions in `pyproject.toml` and `uv.lock`: clang-format, clang-tidy, ruff, rumdl, shellcheck, shfmt) and the git hook.
+
+## Scripts
+
+| Where | What |
+|---|---|
+| `build.sh`, `build.cmd` | the player's build, on a Mac or Linux and on Windows |
+| `scripts/setup.sh` | sets up a new clone, once |
+| `scripts/check.sh` | every check; `scripts/guard.sh` is its first, the one that keeps game files out of git |
+| `scripts/build/` | parts of the player's build: `enlarged.sh`, `fill-app.sh`, `linux-packages.sh`, and `add-to-menu.sh`, which goes along with the game on Linux |
+| `scripts/run/` | run a program somewhere else: `wine.sh` in Windows' place, `linux.sh` in a container, `android.sh` on a virtual phone |
+| `scripts/dev/` | `shaders.sh` compiles the shaders, `compare-builds.sh` plays the same games in the builds for the other systems and compares them |
+| `scripts/enlarge/` | makes the enlarged textures |
+| `scripts/hooks/` | the git hook that `setup.sh` installs |
 
 ## Checks
 
@@ -147,31 +160,31 @@ What the simulator can't tell is how fast a real device draws.
 For Windows the compiler is Clang too: llvm-mingw, which `cmake/WindowsToolchain.cmake` downloads once for the system that builds. The programs need no DLLs but Windows' own. On Windows, `cmake --preset windows`, `cmake --build --preset windows` and `ctest --preset windows` work as on a Mac, with CMake and Ninja from `.cache/tools`, where `build.cmd` leaves them, or your own. A Mac builds the Windows programs as well, so a change that breaks them shows at once, and runs those that open no window in Wine:
 
 ```sh
-scripts/wine.sh build/windows/ace_game_tests.exe
+scripts/run/wine.sh build/windows/ace_game_tests.exe
 ```
 
-A Mac builds and tests for Linux in a Docker container, which `scripts/linux.sh` makes the first time: Ubuntu with the packages a player installs, a graphics processor made of software and a screen nobody sees. It runs any command there, in this same folder:
+A Mac builds and tests for Linux in a Docker container, which `scripts/run/linux.sh` makes the first time: Ubuntu with the packages a player installs, a graphics processor made of software and a screen nobody sees. It runs any command there, in this same folder:
 
 ```sh
-scripts/linux.sh cmake --preset linux
-scripts/linux.sh cmake --build --preset linux
-scripts/linux.sh xvfb-run -a ctest --preset linux
+scripts/run/linux.sh cmake --preset linux
+scripts/run/linux.sh cmake --build --preset linux
+scripts/run/linux.sh xvfb-run -a ctest --preset linux
 ```
 
 On a Linux PC, use the same presets without the container, after installing the packages `build.sh` names. Where the system's CMake is older than 3.30, put the `bin` folder of the one that `build.sh` leaves in `.cache/tools` at the front of `PATH`. A build with the sanitizers is `cmake --preset linux -B build/asan -DCMAKE_BUILD_TYPE=Debug -DACE_SANITIZE=ON`. Its leak checker also finds what SDL's D-Bus and X11 keep until the end, once each: a file with `leak:SDL_DBus` and `leak:X11_`, given with `LSAN_OPTIONS=suppressions=<file>`, leaves them out.
 
-For Android, run `./build.sh --android` once, which brings the compiler along after your yes to Google's license. `scripts/android.sh` starts virtual phones with Android 10, the oldest the game runs on, and 17, the newest, and runs programs, the tests or the game there:
+For Android, run `./build.sh --android` once, which brings the compiler along after your yes to Google's license. `scripts/run/android.sh` starts virtual phones with Android 10, the oldest the game runs on, and 17, the newest, and runs programs, the tests or the game there:
 
 ```sh
 cmake --preset android && cmake --build --preset android
-scripts/android.sh run 10 build/android/ace_game_tests
-scripts/android.sh test 17 build/android/AceSpeederTests.apk
-scripts/android.sh install 17 build/android/AceSpeeder.apk
+scripts/run/android.sh run 10 build/android/ace_game_tests
+scripts/run/android.sh test 17 build/android/AceSpeederTests.apk
+scripts/run/android.sh install 17 build/android/AceSpeeder.apk
 ```
 
-To play there yourself, start it with `ACE_ANDROID_WINDOW=yes scripts/android.sh start 17`.
+To play there yourself, start it with `ACE_ANDROID_WINDOW=yes scripts/run/android.sh start 17`.
 
-The virtual Android 17 has a motor that only keeps a list: after a race played by touch, `scripts/android.sh adb 17 shell dumpsys vibrator_manager` shows every vibration the game asked for, with its strength. The virtual Android 10 and the iPhone simulator have none, so an iPhone's motor (`src/platform/input/PhoneMotor.mm`) can be tried only on a real one.
+The virtual Android 17 has a motor that only keeps a list: after a race played by touch, `scripts/run/android.sh adb 17 shell dumpsys vibrator_manager` shows every vibration the game asked for, with its strength. The virtual Android 10 and the iPhone simulator have none, so an iPhone's motor (`src/platform/input/PhoneMotor.mm`) can be tried only on a real one.
 
 A plain program can't draw on Android, so `AceSpeederTests.apk` runs the tests that do as an app. `ANDROID_HOME` has to name a folder with Google's `emulator`, `platform-tools` and the two system images, `system-images/android-29/default/arm64-v8a` and `system-images/android-37.2/default/arm64-v8a`; Android Studio's SDK Manager gets them, or unpack them there from [Google's list](https://dl.google.com/android/repository/repository2-3.xml) and [its images](https://dl.google.com/android/repository/sys-img/android/sys-img2-3.xml). On a computer with an Intel or AMD processor they would have to be other images: the game is built for ARM only. The images with 16 KB pages have a license of their own; instead of a phone with such pages, `cmake/MakeAndroidApp.cmake` places the library for them and the linker aligns it.
 
@@ -200,7 +213,7 @@ The procedures that agents follow come from a skill kit, the private repository 
 ### feel-check
 
 - The feel list, how each item was measured in the original and its tolerance are in `docs/original.md`, "Feel".
-- `build/dev/ace_game_tests "[feel]"` measures the port the same way (`tests/game/FeelTest.cpp`); a row out of tolerance says OUT. The cameras in motion, the menu's pages and the steps of the results are in the tests it names at its top: run the whole of `ace_game_tests`. `scripts/compare-builds.sh` runs it on the other builds.
+- `build/dev/ace_game_tests "[feel]"` measures the port the same way (`tests/game/FeelTest.cpp`); a row out of tolerance says OUT. The cameras in motion, the menu's pages and the steps of the results are in the tests it names at its top: run the whole of `ace_game_tests`. `scripts/dev/compare-builds.sh` runs it on the other builds.
 
 ### simulation-tests
 
@@ -210,7 +223,7 @@ The procedures that agents follow come from a skill kit, the private repository 
 - `tests/game/GamePlayer.hpp`: a `Script` of controls, tick by tick, and `Play`, which runs it through a `GameRunner` at a given frame length and returns one fingerprint of the state before every tick, and the kinds of screen it came to.
 - `tests/game/PlayedGameTest.cpp` holds the recorded game. `tests/game/MadeCourse.hpp` is a course of our own; `PlayerCourses()` reads the 36 real ones and skips without the player's copy; `RemixCourses()` does so with the remix's 12.
 - `tests/game/Scout.hpp` drives the real courses, looking a little ahead; `StageTest.cpp` finishes every stage with it, from the menu to the closing.
-- `scripts/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel, in one for the iPhone simulator, with Wine in the one for Windows, with Docker in the one for Linux and on a virtual phone in the one for Android, and compares them. `scripts/check.sh` runs it.
+- `scripts/dev/compare-builds.sh` plays the same games in the debug build on the Mac's own processor, in an optimized build for Intel, in one for the iPhone simulator, with Wine in the one for Windows, with Docker in the one for Linux and on a virtual phone in the one for Android, and compares them. `scripts/check.sh` runs it.
 - A test tagged `[.fingerprints]` prints what `compare-builds.sh` compares. Pictures between two ticks come from `Motion::At`; every tick calls `MoveTo` or `JumpTo` on everything that moves.
 - The allowed math functions are listed in `AGENTS.md`, "Code".
 
@@ -226,7 +239,7 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 
 ### gpu-shaders
 
-- The shaders are in `src/render/shaders`; `scripts/shaders.sh` compiles them into `src/render/shaders/Shaders.inc`, a file `<Name>.vert.hlsl` into the constants `<NAME>_VERT_SPIRV`, `<NAME>_VERT_MSL` and `<NAME>_VERT_DXIL`. "Shaders" above says what it needs.
+- The shaders are in `src/render/shaders`; `scripts/dev/shaders.sh` compiles them into `src/render/shaders/Shaders.inc`, a file `<Name>.vert.hlsl` into the constants `<NAME>_VERT_SPIRV`, `<NAME>_VERT_MSL` and `<NAME>_VERT_DXIL`. "Shaders" above says what it needs.
 - To look at a picture: `build/dev/ace_viewer 1-1 --picture view.png`; through Vulkan as "Shaders" above says. On Windows `ace_tests` draws the small scenes of `tests/render` with Direct3D 12 and, with `SDL_GPU_DRIVER=vulkan`, with Vulkan.
 - The game's axes are left-handed (x right, y up, z forward), and a face's front has its corners clockwise. Debug builds turn on SDL's debug mode and Metal's validation.
 - **Lettering upside down or mirrored.** The textures that `.x` files name are stored with the bottom row first, so `DrawnModel` turns their v around. The road's textures and those the game gives its effects are upright. Find out which kind a new texture is before touching the shader.

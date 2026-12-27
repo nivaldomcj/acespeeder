@@ -1,5 +1,5 @@
-// Made by scripts/shaders.sh from src/render/shaders. Do not edit.
-// Sources: 1584e5d77d8e53a74c3b7ee80233d8115c192813bd082c5a2782172077667c5f
+// Made by scripts/dev/shaders.sh from src/render/shaders. Do not edit.
+// Sources: 017065e880fa64be4f93da1a693794f715ee5d941547dec7083ff6fb37eaa048
 
 constexpr std::string_view BLUR_FRAG_MSL = R"MSL(
 #pragma clang diagnostic ignored "-Wmissing-prototypes"

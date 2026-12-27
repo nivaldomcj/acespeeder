@@ -225,7 +225,7 @@ if(NOT ACE_PHONE)
   )
   if(NOT CMAKE_HOST_WIN32)
     add_custom_command(TARGET data POST_BUILD
-      COMMAND ${CMAKE_SOURCE_DIR}/scripts/enlarged.sh
+      COMMAND ${CMAKE_SOURCE_DIR}/scripts/build/enlarged.sh
         $<TARGET_FILE_DIR:acespeeder>/data
       VERBATIM
     )
@@ -345,7 +345,7 @@ if(IOS)
     # Xcode signs the app after this, but only when it has linked or copied
     # something itself: build.sh deletes the app before each build.
     add_custom_command(TARGET acespeeder POST_BUILD
-      COMMAND ${CMAKE_SOURCE_DIR}/scripts/fill-app.sh
+      COMMAND ${CMAKE_SOURCE_DIR}/scripts/build/fill-app.sh
         $<TARGET_BUNDLE_CONTENT_DIR:acespeeder>
         $<IF:$<BOOL:${ACE_SIMULATOR}>,iphonesimulator,iphoneos>
       VERBATIM
@@ -399,7 +399,7 @@ endif()
 
 if(ACE_TESTS)
   enable_testing()
-  # The simulation's tests, without SDL: scripts/compare-builds.sh builds
+  # The simulation's tests, without SDL: scripts/dev/compare-builds.sh builds
   # them for another processor and for the iOS simulator too.
   set(testPrograms ace_game_tests)
   add_executable(ace_game_tests
@@ -562,7 +562,7 @@ if(ACE_TESTS)
   # Where the tests look for the player's copy; they skip without it.
   set(ACE_TEST_FILES ${CMAKE_SOURCE_DIR})
   if(ANDROID)
-    # scripts/android.sh puts it there.
+    # scripts/run/android.sh puts it there.
     set(ACE_TEST_FILES /data/local/tmp/acespeeder)
   endif()
   foreach(tests ${testPrograms})

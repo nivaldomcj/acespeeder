@@ -4,12 +4,12 @@
 # a shader; it needs glslangValidator, spirv-cross and Microsoft's dxc, or
 # Wine to run the dxc it downloads (docs/dev.md).
 #
-#   scripts/shaders.sh          compile
-#   scripts/shaders.sh --check  fail if a shader changed since
-#   scripts/shaders.sh --check-staged  the same for what is about to be
-#                                      committed
+#   scripts/dev/shaders.sh          compile
+#   scripts/dev/shaders.sh --check  fail if a shader changed since
+#   scripts/dev/shaders.sh --check-staged  the same for what is about to be
+#                                          committed
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 readonly SOURCES=(src/render/shaders/*.hlsl)
 readonly OUTPUT=src/render/shaders/Shaders.inc
@@ -36,7 +36,7 @@ sources() {
 sourceHash() {
   local file
   {
-    content scripts/shaders.sh
+    content scripts/dev/shaders.sh
     while IFS= read -r file; do
       content "$file"
     done < <(sources)
@@ -45,8 +45,8 @@ sourceHash() {
 
 if [[ $mode == --check* ]]; then
   if ! content "$OUTPUT" | grep "^// Sources: $(sourceHash)$" >/dev/null; then
-    echo "shaders: $OUTPUT is out of date; run scripts/shaders.sh and stage" \
-      "what it changed" >&2
+    echo "shaders: $OUTPUT is out of date; run scripts/dev/shaders.sh and" \
+      "stage what it changed" >&2
     exit 1
   fi
   exit 0
@@ -73,7 +73,7 @@ runDxc() {
   if command -v dxc >/dev/null; then
     dxc "$@"
   else
-    scripts/wine.sh "$DXC/bin/x64/dxc.exe" "$@"
+    scripts/run/wine.sh "$DXC/bin/x64/dxc.exe" "$@"
   fi
 }
 
@@ -85,7 +85,7 @@ numbers() {
 getDxc
 
 {
-  echo "// Made by scripts/shaders.sh from src/render/shaders. Do not edit."
+  echo "// Made by scripts/dev/shaders.sh from src/render/shaders. Do not edit."
   echo "// Sources: $(sourceHash)"
   for source in "${SOURCES[@]}"; do
     # Scene.vert.hlsl: stage vert, names SCENE_VERT_...

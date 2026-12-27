@@ -3,9 +3,9 @@
 # folder, for the settings' new look, if there are any (docs/dev.md). The game
 # has the original's for all that aren't there.
 #
-#   scripts/enlarged.sh <data folder>
+#   scripts/build/enlarged.sh <data folder>
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 readonly FROM=game-files/enlarged/textures
 

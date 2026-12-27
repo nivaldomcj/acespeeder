@@ -7,7 +7,7 @@
 # there is one; then it compares their fingerprints.
 # It runs the simulation's tests in all the optimized ones as well.
 #
-#   scripts/compare-builds.sh
+#   scripts/dev/compare-builds.sh
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -44,7 +44,7 @@ if [[ -x ${ANDROID_HOME:-}/emulator/emulator &&
   -d $ANDROID_HOME/system-images/android-37.2/default/arm64-v8a &&
   -f .cache/tools/android/license-accepted ]]; then
   others+=(android)
-  scripts/android.sh adb 17 shell true >/dev/null 2>&1 || startsPhone=true
+  scripts/run/android.sh adb 17 shell true >/dev/null 2>&1 || startsPhone=true
 else
   echo "compare-builds: without a virtual phone (docs/dev.md), Android is left out"
 fi
@@ -52,7 +52,7 @@ fi
 for preset in dev "${others[@]}"; do
   from=()
   if [[ $preset == linux ]]; then
-    from=(scripts/linux.sh)
+    from=(scripts/run/linux.sh)
   fi
   ${from[@]+"${from[@]}"} cmake --preset "$preset" >/dev/null
   ${from[@]+"${from[@]}"} cmake --build --preset "$preset" \
@@ -69,10 +69,10 @@ run() {
       ;;
     windows)
       # Windows ends its lines in another way.
-      scripts/wine.sh build/windows/ace_game_tests.exe "$@" | tr -d '\r'
+      scripts/run/wine.sh build/windows/ace_game_tests.exe "$@" | tr -d '\r'
       ;;
-    linux) scripts/linux.sh build/linux/ace_game_tests "$@" ;;
-    android) scripts/android.sh run 17 build/android/ace_game_tests "$@" ;;
+    linux) scripts/run/linux.sh build/linux/ace_game_tests "$@" ;;
+    android) scripts/run/android.sh run 17 build/android/ace_game_tests "$@" ;;
     *) "build/$build/ace_game_tests" "$@" ;;
   esac
 }
@@ -94,7 +94,7 @@ fingerprints() {
 logs=$(mktemp -d)
 tidyUp() {
   rm -rf "$logs"
-  ! $startsPhone || scripts/android.sh stop 17
+  ! $startsPhone || scripts/run/android.sh stop 17
 }
 trap tidyUp EXIT
 running=()

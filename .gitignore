@@ -16,7 +16,7 @@ CLAUDE.local.md
 TODO.md
 
 # Build output, caches and tools
-build/
+/build/
 .cache/
 .venv/
 __pycache__/

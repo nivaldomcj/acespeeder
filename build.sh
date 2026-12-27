@@ -108,19 +108,19 @@ missingPackages() {
   local package
   case $1 in
     apt)
-      for package in $(scripts/linux-packages.sh apt); do
+      for package in $(scripts/build/linux-packages.sh apt); do
         [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null) == *" installed" ]] ||
           echo "$package"
       done
       ;;
     dnf)
-      for package in $(scripts/linux-packages.sh dnf); do
+      for package in $(scripts/build/linux-packages.sh dnf); do
         rpm -q --whatprovides "$package" >/dev/null 2>&1 || echo "$package"
       done
       ;;
     pacman)
       # shellcheck disable=SC2046 # One argument for each package.
-      pacman -T $(scripts/linux-packages.sh pacman) || true
+      pacman -T $(scripts/build/linux-packages.sh pacman) || true
       ;;
   esac
 }
@@ -238,7 +238,7 @@ else
 fi
 "$EXTRACT" "${installers[@]}" "$DATA"
 cp "$BANK" "$DATA/bank.sf2"
-scripts/enlarged.sh "$DATA"
+scripts/build/enlarged.sh "$DATA"
 if $android; then
   "$EXTRACT" --icon "$installer" build/AndroidIcon/res
 else
@@ -255,7 +255,7 @@ makeApp() {
   cp cmake/InfoPlist-macOS.strings \
     "$new/Contents/Resources/en.lproj/InfoPlist.strings"
   cp "build/$PRESET/acespeeder" "$new/Contents/MacOS/AceSpeeder"
-  scripts/fill-app.sh "$new/Contents/Resources" macosx
+  scripts/build/fill-app.sh "$new/Contents/Resources" macosx
   # Signed last: the signature covers the game's files too.
   local log
   if ! log=$(codesign --force --sign - "$new" 2>&1); then
@@ -273,7 +273,7 @@ makeFolder() {
   mkdir -p "$new"
   cp "build/$PRESET/acespeeder" "$new/AceSpeeder"
   cp -R "$DATA" "$new/data"
-  cp "$ICON" scripts/add-to-menu.sh "$new"
+  cp "$ICON" scripts/build/add-to-menu.sh "$new"
   rm -rf "$RESULT"
   mv "$new" "$RESULT"
 }

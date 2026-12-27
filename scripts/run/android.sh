@@ -2,13 +2,13 @@
 # Virtual Android phones on this computer, without a window and without a
 # way to the internet: starts them, runs a program or the game there.
 #
-#   scripts/android.sh start [10 | 17]      both when none is named
-#   scripts/android.sh run 10 | 17 <program> [its arguments]
-#   scripts/android.sh test 10 | 17 <AceSpeederTests.apk> [its arguments]
-#   scripts/android.sh install 10 | 17 <game.apk>
-#   scripts/android.sh picture 10 | 17 <file.png>
-#   scripts/android.sh adb 10 | 17 <arguments for adb>
-#   scripts/android.sh stop [10 | 17]       both when none is named
+#   scripts/run/android.sh start [10 | 17]      both when none is named
+#   scripts/run/android.sh run 10 | 17 <program> [its arguments]
+#   scripts/run/android.sh test 10 | 17 <AceSpeederTests.apk> [its arguments]
+#   scripts/run/android.sh install 10 | 17 <game.apk>
+#   scripts/run/android.sh picture 10 | 17 <file.png>
+#   scripts/run/android.sh adb 10 | 17 <arguments for adb>
+#   scripts/run/android.sh stop [10 | 17]       both when none is named
 #
 # ANDROID_HOME is a folder with Google's emulator, platform-tools and the
 # system images (docs/dev.md). When a phone starts, ACE_ANDROID_RATE is how
@@ -17,7 +17,7 @@
 # With ACE_ANDROID_WINDOW=yes it has a window and sound, to play on it: the
 # mouse is a finger, and the keyboard is the phone's.
 set -euo pipefail
-root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 readonly FOLDER=/data/local/tmp/acespeeder
 
 fail() {

@@ -3,10 +3,10 @@
 # the same name: Ubuntu with the packages that a player installs, and for the
 # tests a graphics processor made of software and a screen nobody sees.
 #
-#   scripts/linux.sh cmake --preset linux
-#   scripts/linux.sh xvfb-run -a ctest --preset linux
+#   scripts/run/linux.sh cmake --preset linux
+#   scripts/run/linux.sh xvfb-run -a ctest --preset linux
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 if (($# == 0)); then
   echo "usage: $0 <command> [its arguments]" >&2
@@ -17,7 +17,7 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-packages=$(scripts/linux-packages.sh apt | tr '\n' ' ')
+packages=$(scripts/build/linux-packages.sh apt | tr '\n' ' ')
 recipe="# Ubuntu 26.04.
 FROM ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \

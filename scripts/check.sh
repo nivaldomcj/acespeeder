@@ -107,9 +107,9 @@ step "ruff check" onFiles '*.py' -- $TOOLS/ruff check
 step "shfmt" onFiles "${SHELL_FILES[@]}" -- $TOOLS/shfmt -d
 step "shellcheck" onFiles "${SHELL_FILES[@]}" -- $TOOLS/shellcheck
 if [[ $mode == staged ]]; then
-  step "shaders" scripts/shaders.sh --check-staged
+  step "shaders" scripts/dev/shaders.sh --check-staged
 else
-  step "shaders" scripts/shaders.sh --check
+  step "shaders" scripts/dev/shaders.sh --check
 fi
 step "rumdl" onFiles '*.md' -- $TOOLS/rumdl check --no-cache
 
@@ -118,7 +118,7 @@ if [[ $mode == full ]]; then
   step "tests (dev)" ctest --preset dev -j "$JOBS"
   if [[ $(uname -sm) == "Darwin arm64" ]] &&
     arch -x86_64 /usr/bin/true 2>/dev/null; then
-    step "the same on other systems" scripts/compare-builds.sh
+    step "the same on other systems" scripts/dev/compare-builds.sh
   fi
   if [[ $(uname) == Darwin ]]; then
     step "build (Windows)" build windows

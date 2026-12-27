@@ -144,7 +144,7 @@ if (Test-Path -LiteralPath $remix -PathType Leaf) {
 }
 Invoke-Tool $extract ($installers + $data)
 Copy-Item $BANK "$data\bank.sf2" -Force
-# As scripts/enlarged.sh does on the other systems.
+# As scripts/build/enlarged.sh does on the other systems.
 if (Test-Path "$data\enlarged") { Remove-Item -Recurse -Force "$data\enlarged" }
 $textures = @(Get-ChildItem "game-files\enlarged\textures\*.bmp" -ErrorAction SilentlyContinue)
 if ($textures.Count -eq 0) {

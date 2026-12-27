@@ -10,7 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-/** Runs the tests where pictures can be drawn (scripts/android.sh). */
+/** Runs the tests where pictures can be drawn (scripts/run/android.sh). */
 public class TestActivity extends SDLActivity {
     @Override
     protected String[] getLibraries() {
@@ -25,8 +25,8 @@ public class TestActivity extends SDLActivity {
     @Override
     protected void main() {
         try {
-            // Where scripts/android.sh puts the files of the tests, and where
-            // they may put their own.
+            // Where scripts/run/android.sh puts the files of the tests, and
+            // where they may put their own.
             Os.setenv("ACE_TEST_FILES", getFilesDir().getPath(), true);
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
             int result = nativeRunMain(getMainSharedObject(), getMainFunction(), getArguments());

@@ -3,10 +3,10 @@
 # and its icon, which build.sh has made in build/. The app is signed after
 # this.
 #
-#   scripts/fill-app.sh <the app's folder for them> \
+#   scripts/build/fill-app.sh <the app's folder for them> \
 #     macosx | iphoneos | iphonesimulator
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 readonly DATA=build/data
 readonly ICON=build/AppIcon.icon

@@ -2,7 +2,7 @@
 # The packages that the game's build needs on Linux, one a line: a compiler
 # and what SDL talks to the desktop, the sound and the gamepads with.
 #
-#   scripts/linux-packages.sh apt | dnf | pacman
+#   scripts/build/linux-packages.sh apt | dnf | pacman
 set -euo pipefail
 
 case ${1:-} in
