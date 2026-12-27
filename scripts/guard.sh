@@ -16,7 +16,7 @@ readonly BLOCKED_DIRS='^(originals|extracted|analysis|captures|game-files|privat
 # The last one is any name as a CD's file system writes it (README.TXT;1).
 readonly BLOCKED_TYPES='(\.(exe|ex_|dll|cab|x|bmp|png|jpe?g|gif|webp|ico|wav|mid|midi|dat|sav)|\.rea-bundle\.json|;[0-9]+)$'
 
-readonly EXCEPTIONS='^docs/pictures/(race|macos)\.webp$'
+readonly EXCEPTIONS='^docs/pictures/(race|macos|touch)\.webp$'
 
 case "${1:-}" in
   --staged) mode=staged ;;
@@ -54,13 +54,14 @@ list=$(mktemp)
 trap 'rm -f "$list"' EXIT
 listFiles >"$list"
 
-shopt -s nocasematch
 problems=0
 while IFS= read -r -d '' file; do
   reason=""
-  if [[ $file =~ $EXCEPTIONS ]]; then
-    continue
-  elif [[ $file =~ $BLOCKED_DIRS ]]; then
+  # An exception is the very name, but what is refused, in any case.
+  shopt -u nocasematch
+  [[ ! $file =~ $EXCEPTIONS ]] || continue
+  shopt -s nocasematch
+  if [[ $file =~ $BLOCKED_DIRS ]]; then
     reason="folder for game material"
   elif [[ $file =~ $BLOCKED_TYPES ]]; then
     reason="file type of game material"
