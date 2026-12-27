@@ -11,6 +11,21 @@ This is a port of it (version 1.00, the 2005 Windows rebuild) to macOS, iOS/iPad
 
 The port is finished and plays on all five systems. It is a personal project, not affiliated with AceSpeeder's authors, and you need your own copy of the game to build and play it.
 
+## Contents
+
+- [Improvements over the original](#improvements-over-the-original)
+- [No game files here](#no-game-files-here)
+- [Building](#building)
+  - [Your copy of the game](#your-copy-of-the-game)
+  - [On a Mac](#on-a-mac)
+  - [On Windows](#on-windows)
+  - [On Linux](#on-linux)
+  - [On your iPhone or iPad](#on-your-iphone-or-ipad)
+  - [On your Android phone or tablet](#on-your-android-phone-or-tablet)
+- [How to play](#how-to-play)
+- [Thank you](#thank-you)
+- [License](#license)
+
 ## Improvements over the original
 
 The racing itself is the original's: the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. Around it, some things are new:
@@ -53,7 +68,26 @@ This repository holds only our own code and notes. It contains no part of the ga
 
 ## Building
 
-Put your copy of the installer into the folder `originals` (make it if it isn't there), so that it is `originals/acespeeder.exe`. If you also have the installer of AceSpeeder! Remix, put it beside it as `originals/acespeederremix.exe`: the game then has its three stages too, whichever device you build it for. Then build the game on your computer:
+### Your copy of the game
+
+Put your copy of the installer into the folder `originals` (make it if it isn't there), so that it is `originals/acespeeder.exe`. If you also have the installer of AceSpeeder! Remix, put it beside it as `originals/acespeederremix.exe`: the game then has its three stages too, whichever device you build it for.
+
+The build knows these two files by their SHA-256, a fingerprint of what is in them, and stops when it finds another version:
+
+| File | Size in bytes | SHA-256 |
+|---|---|---|
+| `acespeeder.exe` | 2,616,058 | `691399f076f114b76185c9560719e36db3246f8f3cece33ac168e45226533f73` |
+| `acespeederremix.exe` | 2,710,580 | `03c992c847712a63a8399ae666cfb3ef507acc4b74b469269200aa4af46f6390` |
+
+To see the SHA-256 of yours, open a terminal in this folder and run the command for your system. For the remix's, write `acespeederremix.exe` in it instead.
+
+| System | Command |
+|---|---|
+| Mac | `shasum -a 256 originals/acespeeder.exe` |
+| Windows | `certutil -hashfile originals\acespeeder.exe SHA256` |
+| Linux | `sha256sum originals/acespeeder.exe` |
+
+Then build the game on your computer.
 
 ### On a Mac
 
