@@ -79,7 +79,7 @@ The music plays with GeneralUser GS 2.0.3, a free sound bank. `cmake/Dependencie
 
 `src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen.
 
-A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/run/android.sh` and that test; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
+A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/run/android.sh` and `tests/sound/MusicBank.hpp`; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
 
 The program carries its two fonts, so every system draws the same: the words in Tektur SemiBold (`render::LoadTekturFont`), the start message in VileR's Px437 IBM VGA 8x16 (`render::LoadVgaFont`). `cmake/Dependencies.cmake` downloads each into `.cache/downloads`, pinned by its hash, and `ace_carry_font` writes it as a table of its bytes into the build folder (`fonts/TekturFont.inc`, `fonts/VgaFont.inc`). A font added later goes the same way, and into `THIRD-PARTY-LICENSES.md`.
 

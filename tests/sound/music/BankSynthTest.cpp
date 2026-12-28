@@ -2,6 +2,7 @@
 #include "assets/files/DataError.hpp"
 #include "assets/files/Files.hpp"
 #include "sound/LoudnessMeter.hpp"
+#include "sound/MusicBank.hpp"
 #include "sound/music/BankSynth.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -18,16 +19,12 @@
 
 using ace::assets::MidiEvent;
 using ace::sound::BankSynth;
+using ace::tests::BankPath;
 using ace::tests::LoudnessMeter;
 
 namespace {
 
   constexpr int RATE = 48'000;
-
-  // The build downloads it.
-  std::filesystem::path BankPath() {
-    return ace::tests::LocalPath(".cache/downloads/GeneralUser-GS-2.0.3.sf2");
-  }
 
   std::vector<float> Render(BankSynth& synth, double seconds) {
     std::vector<float> stereo(static_cast<std::size_t>(seconds * RATE) * 2);

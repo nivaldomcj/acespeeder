@@ -36,9 +36,9 @@ namespace ace::sound {
     void Follow(const game::TickSounds& sounds,
                 const std::optional<game::Tune>& tune);
 
-    // The effects go quiet, though they go on, while another window has the
-    // player's attention; the music doesn't.
-    void SetEffectsHeard(bool isHeard);
+    // Nothing is heard, though all goes on, while another window has the
+    // player's attention.
+    void SetMuted(bool isMuted);
 
     // Holds everything where it is, or goes on.
     void SetPaused(bool isPaused);
@@ -61,7 +61,7 @@ namespace ace::sound {
     std::unique_ptr<BankSynth> synth;
     std::optional<SongPlayer> music;
     std::optional<game::Tune> playing;
-    bool hasEffects = true;
+    bool isSilent = false;
     bool isWaiting = true;
     // None without a device. The last, so that it stops before the rest
     // goes.

@@ -82,7 +82,7 @@ namespace ace::app {
     // While the game waits, nothing sounds or vibrates.
     void SetQuiet(bool isQuiet);
     // Whether the keys and buttons go to this window: another one's player
-    // hears no effects and feels nothing.
+    // hears and feels nothing.
     [[nodiscard]] bool HasFocus() const;
     // What the last tick sounds and feels like.
     void ShowTick();

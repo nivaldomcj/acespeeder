@@ -118,7 +118,7 @@ A phone or tablet doesn't have the first three rows.
 
 Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left.
 
-While the window can't be seen at all, the game and its sound wait. On Windows that is while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds. While another window has the focus, only the sound effects go quiet. When you come back to a PC with Windows or Linux that was locked or asleep, a race is in its pause.
+While the window can't be seen at all, the game and its sound wait. On Windows that is while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds. While another window has the focus, the game plays on without a sound. When you come back to a PC with Windows or Linux that was locked or asleep, a race is in its pause.
 
 ## Stages and machines
 

@@ -128,12 +128,12 @@ namespace ace::sound {
     playing = tune;
   }
 
-  void SoundOutput::SetEffectsHeard(bool isHeard) {
-    if (isHeard == hasEffects) {
+  void SoundOutput::SetMuted(bool isMuted) {
+    if (isMuted == isSilent) {
       return;
     }
     const Lock lock(stream.get());
-    hasEffects = isHeard;
+    isSilent = isMuted;
   }
 
   void SoundOutput::SetPaused(bool isPaused) {
@@ -166,20 +166,22 @@ namespace ace::sound {
   void SoundOutput::Mix(std::span<float> stereo) {
     std::ranges::fill(stereo, 0.0f);
     effects.AddTo(stereo);
-    const float loudness = hasEffects ? EFFECTS_LOUDNESS : 0.0f;
     for (float& sample : stereo) {
-      sample *= loudness;
+      sample *= EFFECTS_LOUDNESS;
     }
-    if (!music) {
-      return;
+    if (music) {
+      std::array<float, MOST> song{};
+      const auto samples = std::span(song).first(stereo.size());
+      music->Render(samples);
+      std::ranges::transform(stereo, samples, stereo.begin(),
+                             [](float effect, float note) {
+                               return std::clamp(effect + note, -1.0f, 1.0f);
+                             });
     }
-    std::array<float, MOST> song{};
-    const auto samples = std::span(song).first(stereo.size());
-    music->Render(samples);
-    std::ranges::transform(stereo, samples, stereo.begin(),
-                           [](float effect, float note) {
-                             return std::clamp(effect + note, -1.0f, 1.0f);
-                           });
+    // Only now, so that both have gone on when they are heard again.
+    if (isSilent) {
+      std::ranges::fill(stereo, 0.0f);
+    }
   }
 
 }  // namespace ace::sound

@@ -281,7 +281,7 @@ namespace ace::app {
       return SDL_APP_CONTINUE;
     }
     SetQuiet(false);
-    sound->SetEffectsHeard(HasFocus());
+    sound->SetMuted(!HasFocus());
     KeepAwake();
     touches.SetWindow(ShapeOf(window.Handle()), Frame().aspect);
     const std::uint64_t now = SDL_GetTicksNS();
