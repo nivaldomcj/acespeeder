@@ -21,6 +21,7 @@ namespace ace::render {
     // Around all of it.
     [[nodiscard]] const Ball& Around() const;
     [[nodiscard]] const Box& Bounds() const;
+    [[nodiscard]] std::uint32_t CornerCount() const;
 
   private:
     friend class Renderer;

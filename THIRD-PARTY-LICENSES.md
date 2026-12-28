@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Our own code is under the [MIT License](LICENSE). AceSpeeder! itself, its files and its name belong to their authors; it comes first here. Everything after that was made by others too. All of it but SPIRV-Cross's helpers and the two methods at the end is downloaded by the build, each piece pinned to its version and its hash, SHA-256 or, for Google's Android packages, the SHA-1 Google publishes (`cmake/Dependencies.cmake`, `cmake/WindowsToolchain.cmake`, `cmake/AndroidTools.cmake`, `build.sh`, `build.ps1`), and none of it is in this repository, but for two things. `cmake/PatchSdl.cmake` quotes the places in SDL's source that it changes, and `src/render/shaders/Shaders.inc` has the helpers that SPIRV-Cross writes. Those stay under their own licenses too, not ours. First what the game carries, then what the build puts into its data, then what only builds or tests it, last two methods that others published.
+Our own code is under the [MIT License](LICENSE). AceSpeeder! itself, its files and its name belong to their authors; it comes first here. Everything after that was made by others too. All of it but SPIRV-Cross's helpers and the two methods at the end is downloaded by the build, each piece pinned to its version and its hash, SHA-256 or, for Google's Android packages, the SHA-1 Google publishes (`cmake/Dependencies.cmake`, `cmake/WindowsToolchain.cmake`, `cmake/AndroidTools.cmake`, `build.sh`, `build.ps1`), and none of it is in this repository, but for two things. `cmake/PatchSdl.cmake` and `cmake/PatchImGui.cmake` quote the places in SDL's and Dear ImGui's source that they change, and `src/render/shaders/Shaders.inc` has the helpers that SPIRV-Cross writes. Those stay under their own licenses too, not ours. First what the game carries, then what the build puts into its data, then what only builds or tests it, last two methods that others published.
 
 ## The game itself
 
@@ -1702,6 +1702,7 @@ Thank you!
 None of these goes into the game.
 
 - [Catch2](https://github.com/catchorg/Catch2) 3.16.1, the tests: Boost Software License 1.0.
+- [Dear ImGui](https://github.com/ocornut/imgui) 1.93.1, by Omar Cornut, the panel of the viewer: MIT License. It carries parts of Sean Barrett's stb (MIT License or public domain) and the fonts ProggyClean and ProggyForever, by Tristan Grimmer and Disco Hello (MIT License). The build changes one line of it (`cmake/PatchImGui.cmake`).
 - [CMake](https://cmake.org/) 4.5.2, by Kitware, on Windows (`build.ps1`) and on a Linux whose own CMake is older than 3.30: BSD 3-Clause License.
 - [Ninja](https://ninja-build.org/) 1.13.2, on Windows (`build.ps1`): Apache License 2.0.
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20261215, by Martin Storsjö, the compiler for Windows: LLVM under the Apache License 2.0 with LLVM Exceptions, MinGW-w64 under its own licenses (its runtime's above).

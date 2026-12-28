@@ -20,7 +20,7 @@ IncludeBlocks: Regroup
 IncludeCategories:
   - Regex: '^"'
     Priority: 1
-  - Regex: '^<(SDL3|catch2)/'
+  - Regex: '^<(SDL3/|catch2/|imgui)'
     Priority: 2
   - Regex: '^<'
     Priority: 3

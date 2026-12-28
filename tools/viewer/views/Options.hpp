@@ -17,7 +17,8 @@ namespace ace::viewer {
       "  (1-1). Without one, the viewer starts with the first model.\n"
       "\n"
       "  --data <folder>     the game's data (default: next to the program)\n"
-      "  --size <w>x<h>      the window's or the picture's size (640x480)\n"
+      "  --size <w>x<h>      the window's size (1280x800) or the picture's\n"
+      "                      (640x480)\n"
       "  --picture <file>    write a picture (.png) instead of opening a\n"
       "                      window\n"
       "  --camera <9 numbers>  a course's camera, separated by commas: where\n"
@@ -31,17 +32,18 @@ namespace ace::viewer {
       "  --time <ticks>      how long what moves has been moving\n"
       "\n"
       "In the window: left and right change the model or course, M and C\n"
-      "switch between models and courses, Escape leaves. Drag to turn. The\n"
-      "wheel brings a model nearer. In a course, W, A, S, D, Q and E fly,\n"
-      "Shift flies faster and F follows the road.\n";
+      "switch between models and courses, Tab hides the panel, Escape leaves.\n"
+      "Drag to turn. The wheel brings a model nearer. In a course, W, A, S, "
+      "D,\n"
+      "Q and E fly, Shift flies faster and F follows the road.\n";
 
   struct Options {
     // Empty for the folder next to the program.
     std::filesystem::path data;
     // A model's file name or a course, as the player wrote it.
     std::string subject;
-    std::uint32_t width = 640;
-    std::uint32_t height = 480;
+    std::uint32_t width = 1280;
+    std::uint32_t height = 800;
     // Empty to open a window.
     std::filesystem::path picture;
     std::optional<render::Placement> camera;

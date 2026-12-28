@@ -5,11 +5,14 @@
 #include "game/base/Ticks.hpp"
 #include "game/course/Road.hpp"
 #include "render/course/Effects.hpp"
+#include "render/course/SkyMirror.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <span>
+#include <utility>
 
 namespace ace::viewer {
 
@@ -46,6 +49,27 @@ namespace ace::viewer {
       return lights;
     }
 
+    render::Box BoxAround(const game::Course& course) {
+      render::Box box{
+          .low = course.segments.front().start,
+          .high = course.segments.front().start,
+      };
+      for (const game::CourseSegment& segment : course.segments) {
+        const math::Vector3& at = segment.start;
+        box.low = {
+            .x = std::min(box.low.x, at.x),
+            .y = std::min(box.low.y, at.y),
+            .z = std::min(box.low.z, at.z),
+        };
+        box.high = {
+            .x = std::max(box.high.x, at.x),
+            .y = std::max(box.high.y, at.y),
+            .z = std::max(box.high.z, at.z),
+        };
+      }
+      return box;
+    }
+
   }  // namespace
 
   bool CourseView::IsCourse(std::string_view name) {
@@ -54,16 +78,17 @@ namespace ace::viewer {
            IsDigitUpTo(name.back(), game::CoursesIn(name.front() - '1'));
   }
 
-  CourseView::CourseView(const render::Gpu& gpu, const Options& options,
-                         std::string_view name)
-      : gpu(&gpu),
-        data(options.data),
-        models(gpu, options.data),
-        number{.stage = name.front() - '1', .course = name.back() - '1'},
-        ticks(options.time),
-        machine(options.machine),
-        machinePlacement(options.machinePlacement) {
-    Load(options.along);
+  CourseView::CourseView(Models& models, const Options& options,
+                         const ShownLook& look, std::string_view name)
+      : models(&models), look(look), ticks(options.time) {
+    if (options.machine != 0) {
+      placed = {
+          .number = options.machine,
+          .placement = options.machinePlacement,
+      };
+    }
+    Load({.stage = name.front() - '1', .course = name.back() - '1'},
+         options.along);
     if (options.camera) {
       following = false;
       position = options.camera->position;
@@ -71,41 +96,62 @@ namespace ace::viewer {
     }
   }
 
-  void CourseView::Load(float start) {
-    const std::string name =
-        assets::CourseFileName(number.stage, number.course);
-    course = assets::ReadCourse(assets::ReadTextFile(data / name), name);
-    // With the original's look, to compare it with that.
-    drawn = std::make_unique<render::DrawnCourse>(
-        *gpu, course, models, SomeSearchlights(course),
-        std::span<const render::TintedStretch>{},
-        game::Detail{
-            .skyLight = false,
-            .reflections = false,
-            .shadows = game::Shadows::LEGACY,
-        });
+  void CourseView::Load(const game::CourseNumber& next, float start) {
+    const std::string name = assets::CourseFileName(next.stage, next.course);
+    game::Course read =
+        assets::ReadCourse(assets::ReadTextFile(models->Data() / name), name);
+    drawn = Dress(read, look);
+    number = next;
+    course = std::move(read);
+    around = BoxAround(course);
     along = std::fmod(start, static_cast<float>(DrawnSegments(course)));
     following = true;
     FollowRoad();
   }
 
+  std::unique_ptr<render::DrawnCourse> CourseView::Dress(
+      const game::Course& bare, const ShownLook& next) {
+    return std::make_unique<render::DrawnCourse>(
+        models->Gpu(), bare, models->With(next.textures),
+        SomeSearchlights(bare), std::span<const render::TintedStretch>{},
+        next.detail);
+  }
+
+  void CourseView::Show(const ShownLook& next) {
+    // A machine isn't part of what is made once.
+    if (next.textures != look.textures || next.detail != look.detail) {
+      drawn = Dress(course, next);
+    }
+    look = next;
+  }
+
+  const ShownLook& CourseView::Look() const {
+    return look;
+  }
+
+  std::string CourseView::Subject() const {
+    return std::format("{}-{}", number.stage + 1, number.course + 1);
+  }
+
   std::string CourseView::Title() const {
-    return std::format("Course {}-{}", number.stage + 1, number.course + 1);
+    return "Course " + Subject();
   }
 
   void CourseView::Step(int by) {
     // The remix's stages leave some places free, and may not be there.
+    game::CourseNumber next = number;
     for (int place = 1; place <= game::COURSE_PLACES; ++place) {
-      number = game::CourseNumber::At(
-          (number.Index() + by + game::COURSE_PLACES) % game::COURSE_PLACES);
-      if (assets::Exists(data /
-                         assets::CourseFileName(number.stage, number.course))) {
+      next = game::CourseNumber::At((next.Index() + by + game::COURSE_PLACES) %
+                                    game::COURSE_PLACES);
+      if (assets::Exists(models->Data() /
+                         assets::CourseFileName(next.stage, next.course))) {
         break;
       }
     }
+    Load(next, 0.0f);
     ticks = 0.0f;
-    machine = 0;
-    Load(0.0f);
+    // It was meant for the course before.
+    placed.reset();
   }
 
   void CourseView::HandleEvent(const SDL_Event& event) {
@@ -120,6 +166,7 @@ namespace ace::viewer {
     }
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F) {
       following = !following;
+      isDriving = true;
     }
   }
 
@@ -159,31 +206,252 @@ namespace ace::viewer {
                               ToWorld(direction, orientation);
   }
 
-  void CourseView::Advance(float seconds) {
+  void CourseView::Advance(float seconds, bool hasKeys) {
     // Units a second; a machine reaches about 2,000.
     constexpr float ROAD_SPEED = 3000.0f;
-    ticks += seconds * game::TICKS_PER_SECOND;
-    Fly(seconds);
+    if (isTimeRunning) {
+      ticks += seconds * game::TICKS_PER_SECOND;
+    }
+    if (hasKeys) {
+      Fly(seconds);
+    }
     if (!following) {
       return;
     }
-    along = AlongRoad(course, along, seconds * ROAD_SPEED);
+    if (isDriving) {
+      along = AlongRoad(course, along, seconds * ROAD_SPEED);
+    }
     FollowRoad();
+  }
+
+  int CourseView::Machine() const {
+    return placed ? placed->number : look.machine;
+  }
+
+  void CourseView::AddMachineTo(render::Scene& scene) {
+    // How high a machine floats that drives, and how far below it the
+    // original's shadow lies.
+    constexpr float HEIGHT = 20.0f;
+    constexpr float SHADOW_BELOW = 2.0f;
+    render::Placement placement;
+    float skyOver = 1.0f;
+    if (placed) {
+      // The road is not looked for: the shadow lies where one would be.
+      placement = placed->placement;
+    } else {
+      const game::RoadPlace place =
+          game::PlaceOnRoad(along, game::ROAD_MIDDLE, HEIGHT);
+      const math::Pose pose = PoseOnRoad(course, place);
+      placement.position = pose.position;
+      placement.orientation = pose.orientation;
+      skyOver = render::SkyOver(course, place.segment, pose.position);
+    }
+    render::Placement shadow = placement;
+    shadow.position = shadow.position - SHADOW_BELOW * shadow.orientation.up;
+    render::ModelCache& cache = models->With(look.textures);
+    const render::Placement lowered = drawn->Lowered(placement);
+    drawn->AddShadow(scene, cache, Machine(), lowered, shadow, skyOver);
+    AddMachine(scene.items, cache, Machine(), lowered, 0.0f, ticks,
+               drawn->Haze(), skyOver);
   }
 
   render::Scene CourseView::MakeScene() {
     render::Scene scene = drawn->MakeScene(position, orientation, ticks);
-    if (machine != 0) {
-      // The road is not looked for: the shadow lies where one would be.
-      constexpr float SHADOW_BELOW = 2.0f;
-      render::Placement shadow = machinePlacement;
-      shadow.position = shadow.position - SHADOW_BELOW * shadow.orientation.up;
-      drawn->AddShadow(scene, models, machine, machinePlacement, shadow, 1.0f);
-      AddMachine(scene.items, models, machine, machinePlacement, 0.0f, ticks,
-                 drawn->Haze());
+    if (Machine() != 0) {
+      AddMachineTo(scene);
     }
     drawn->AddSearchlights(scene, ticks);
     return scene;
+  }
+
+  std::vector<ControlGroup> CourseView::MakeControls() {
+    return {
+        LookControls(),
+        RoadControls(),
+        TimeGroup(ticks, isTimeRunning),
+        CameraControls(),
+    };
+  }
+
+  ControlGroup CourseView::LookControls() {
+    const auto detailSwitch = [this](std::string name,
+                                     bool game::Detail::* part) {
+      return Switch{
+          .name = std::move(name),
+          .isOn = look.detail.*part,
+          .set =
+              [this, part](bool isOn) {
+                ShownLook next = look;
+                next.detail.*part = isOn;
+                Show(next);
+              },
+      };
+    };
+    std::vector<std::string> machines{"None"};
+    for (int each = 1; each <= game::MACHINES; ++each) {
+      machines.push_back(std::format("machine{}.x", each));
+    }
+    return {
+        .name = "Look",
+        .controls =
+            {
+                TexturesChoice(*models, look,
+                               [this](const ShownLook& next) { Show(next); }),
+                detailSwitch("Sky light", &game::Detail::skyLight),
+                detailSwitch("Reflections", &game::Detail::reflections),
+                detailSwitch("Glow", &game::Detail::glow),
+                Choice{
+                    .name = "Shadows",
+                    // As game::Shadows counts them and the game names them.
+                    .options =
+                        {
+                            "Off",
+                            "Legacy",
+                            "Soft",
+                            "Machines",
+                            "Everything",
+                        },
+                    .picked = static_cast<std::size_t>(look.detail.shadows),
+                    .set =
+                        [this](std::size_t picked) {
+                          ShownLook next = look;
+                          next.detail.shadows =
+                              static_cast<game::Shadows>(picked);
+                          Show(next);
+                        },
+                },
+                Choice{
+                    .name = "Machine",
+                    .options = std::move(machines),
+                    .picked = static_cast<std::size_t>(Machine()),
+                    .set =
+                        [this](std::size_t picked) {
+                          ShownLook next = look;
+                          next.machine = static_cast<int>(picked);
+                          Show(next);
+                          placed.reset();
+                        },
+                },
+            },
+    };
+  }
+
+  ControlGroup CourseView::RoadControls() {
+    const auto last = static_cast<float>(DrawnSegments(course));
+    return {
+        .name = "Road",
+        .controls =
+            {
+                Switch{
+                    .name = "Follow the road (F)",
+                    .isOn = following,
+                    .set = [this](bool isOn) { following = isOn; },
+                },
+                Switch{
+                    .name = "Drive along it",
+                    .isOn = following && isDriving,
+                    .set =
+                        [this](bool isOn) {
+                          isDriving = isOn;
+                          following = following || isOn;
+                        },
+                },
+                Slider{
+                    .name = "Segment",
+                    .value = along,
+                    .high = last,
+                    .digits = 2,
+                    .set =
+                        [this, last](float value) {
+                          // The end is the start again, but the slider stays
+                          // where it was pulled.
+                          along = std::clamp(value, 0.0f,
+                                             std::nextafter(last, 0.0f));
+                          isDriving = false;
+                          following = true;
+                          FollowRoad();
+                        },
+                },
+            },
+    };
+  }
+
+  ControlGroup CourseView::CameraControls() {
+    return {
+        .name = "Camera",
+        .controls =
+            {
+                PositionSlider("X", &math::Vector3::x),
+                PositionSlider("Y", &math::Vector3::y),
+                PositionSlider("Z", &math::Vector3::z),
+                AngleSlider("Heading", HALF_TURN, &CameraAngles::heading),
+                AngleSlider("Tilt", STEEPEST_TILT, &CameraAngles::tilt),
+                AngleSlider("Bank", HALF_TURN, &CameraAngles::bank),
+            },
+    };
+  }
+
+  Slider CourseView::PositionSlider(std::string name,
+                                    float math::Vector3::* axis) {
+    constexpr float BESIDE = 5000.0f;
+    return {
+        .name = std::move(name),
+        .value = position.*axis,
+        .low = around.low.*axis - BESIDE,
+        .high = around.high.*axis + BESIDE,
+        .set =
+            [this, axis](float value) {
+              position.*axis = value;
+              following = false;
+            },
+    };
+  }
+
+  Slider CourseView::AngleSlider(std::string name, float most,
+                                 float CameraAngles::* angle) {
+    return {
+        .name = std::move(name),
+        .value = AnglesOf(orientation).*angle,
+        .low = -most,
+        .high = most,
+        .digits = 1,
+        .set =
+            [this, angle](float value) {
+              CameraAngles angles = AnglesOf(orientation);
+              angles.*angle = value;
+              orientation = OrientationOf(angles);
+              following = false;
+            },
+    };
+  }
+
+  std::vector<UsedTexture> CourseView::ReadTextures() {
+    const int set = course.scenerySet + 1;
+    std::vector<std::string> names{
+        std::format("course{}.bmp", set),
+        std::format("sky{}.bmp", set),
+    };
+    render::ModelCache& cache = models->With(look.textures);
+    const std::string above = std::format("skytop{}.bmp", set);
+    if (cache.Textures().ReadAdded(above)) {
+      names.push_back(above);
+    }
+    std::vector<std::string> files{std::format("ground{}.x", set)};
+    for (const game::Gate& gate : course.gates) {
+      files.push_back(std::format("gate{}.x", gate.model + 1));
+    }
+    for (const game::Building& building : course.buildings) {
+      files.push_back(std::format("build{}.x", building.model + 1));
+    }
+    files.insert(files.end(), {"title.x", "titbar.x"});
+    std::ranges::sort(files);
+    files.erase(std::ranges::unique(files).begin(), files.end());
+    for (const std::string& file : files) {
+      std::ranges::move(TexturesOf(cache.Read(file), render::LookOfModel(file)),
+                        std::back_inserter(names));
+    }
+    names.insert(names.end(), {"jboard.bmp", "search.bmp"});
+    return models->Used(look.textures, names);
   }
 
 }  // namespace ace::viewer

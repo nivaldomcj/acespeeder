@@ -165,3 +165,35 @@ if(ACE_TESTS)
   FetchContent_MakeAvailable(Catch2)
   list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 endif()
+
+# The panel of ace_viewer, and of nothing else: not of the game. It comes
+# without a CMake project of its own.
+if(ACE_VIEWER)
+  ace_declare_archive(imgui imgui-1.93.1.tar.gz
+    https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz
+    ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af
+    PATCH_COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_LIST_DIR}/PatchImGui.cmake
+  )
+  FetchContent_MakeAvailable(imgui)
+  add_library(imgui STATIC EXCLUDE_FROM_ALL
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp
+    ${imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp
+  )
+  target_include_directories(imgui SYSTEM PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends
+    ${imgui_SOURCE_DIR}/misc/cpp
+  )
+  target_compile_definitions(imgui PUBLIC
+    IMGUI_DISABLE_DEMO_WINDOWS
+    IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+  )
+  # Its warnings are not ours.
+  target_compile_options(imgui PRIVATE -w)
+  target_link_libraries(imgui PUBLIC SDL3::SDL3)
+endif()

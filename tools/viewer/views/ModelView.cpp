@@ -1,75 +1,83 @@
 #include "viewer/views/ModelView.hpp"
 
 #include "assets/files/DataError.hpp"
-#include "assets/files/Files.hpp"
 #include "assets/formats/Model.hpp"
 #include "assets/formats/TextureFiles.hpp"
 #include "game/base/Ticks.hpp"
 #include "render/course/Effects.hpp"
+#include "viewer/views/CameraAngles.hpp"
+#include "viewer/views/Subjects.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
+#include <utility>
 
 namespace ace::viewer {
 
-  ModelView::ModelView(const render::Gpu& gpu, const Options& options,
-                       std::string_view name)
-      : gpu(&gpu),
-        textures(gpu, options.data / "textures"),
+  namespace {
+
+    // As steep, and as near and as far, as one can look at a model.
+    constexpr float STEEPEST = 1.5f;
+    constexpr float NEAREST = 0.5f;
+    constexpr float FARTHEST = 20.0f;
+
+  }  // namespace
+
+  ModelView::ModelView(Models& models, const Options& options,
+                       const ShownLook& look, std::string_view name)
+      : models(&models),
+        look(look),
+        files(SubjectsIn(models.Data()).models),
         ticks(options.time) {
-    for (const auto& entry :
-         std::filesystem::directory_iterator(options.data / "models")) {
-      // Not what a system leaves in folders, like macOS's .DS_Store.
-      if (entry.path().extension() == ".x") {
-        files.push_back(entry.path());
-      }
-    }
-    std::ranges::sort(files);
     const auto found =
-        std::ranges::find_if(files, [&](const std::filesystem::path& file) {
-          return name.empty() || file.filename() == name;
-        });
+        name.empty() ? files.begin() : std::ranges::find(files, name);
     if (found == files.end()) {
       throw assets::DataError("there is no model " + std::string(name));
     }
-    current = static_cast<std::size_t>(found - files.begin());
-    Load();
+    Load(static_cast<std::size_t>(found - files.begin()), look);
   }
 
-  void ModelView::Load() {
-    const std::filesystem::path& file = files.at(current);
-    const std::string name = file.filename().string();
-    const assets::Model read =
-        assets::ReadModel(assets::ReadTextFile(file), name);
-    const render::ModelLook look = render::LookOfModel(name);
-    model = std::make_unique<render::DrawnModel>(*gpu, read, look, textures);
-    effect = render::EffectModelIn(name);
-
-    missing.clear();
-    if (look.texture.empty()) {
-      const assets::TextureFiles known(file.parent_path().parent_path() /
-                                       "textures");
-      for (const std::string& texture : known.MissingFor(read)) {
-        missing += " (without " + texture + ")";
+  void ModelView::Load(std::size_t next, const ShownLook& nextLook) {
+    const std::string& name = files.at(next);
+    render::ModelCache& cache = models->With(nextLook.textures);
+    const render::DrawnModel& loaded = cache.Get(name);
+    std::string without;
+    if (render::LookOfModel(name).texture.empty()) {
+      const assets::TextureFiles known(models->Data() / "textures");
+      for (const std::string& texture : known.MissingFor(cache.Read(name))) {
+        without += " (without " + texture + ")";
       }
     }
+    current = next;
+    look = nextLook;
+    model = &loaded;
+    missing = std::move(without);
+    effect = render::EffectModelIn(name);
+  }
+
+  const ShownLook& ModelView::Look() const {
+    return look;
+  }
+
+  std::string ModelView::Subject() const {
+    return files.at(current);
   }
 
   std::string ModelView::Title() const {
-    return files.at(current).filename().string() + missing;
+    return Subject() + missing;
   }
 
   void ModelView::Step(int by) {
     const auto count = static_cast<int>(files.size());
-    current = static_cast<std::size_t>(
-        (static_cast<int>(current) + by + count) % count);
+    Load(static_cast<std::size_t>((static_cast<int>(current) + by + count) %
+                                  count),
+         look);
     ticks = 0.0f;
-    Load();
   }
 
   void ModelView::HandleEvent(const SDL_Event& event) {
     constexpr float RADIANS_PER_PIXEL = 0.01f;
-    constexpr float STEEPEST = 1.5f;
     if (event.type == SDL_EVENT_MOUSE_MOTION &&
         (event.motion.state & SDL_BUTTON_LMASK) != 0) {
       turning = false;
@@ -78,17 +86,19 @@ namespace ace::viewer {
                         STEEPEST);
     }
     if (event.type == SDL_EVENT_MOUSE_WHEEL) {
-      distance =
-          std::clamp(distance * (1.0f - 0.1f * event.wheel.y), 0.5f, 20.0f);
+      distance = std::clamp(distance * (1.0f - 0.1f * event.wheel.y), NEAREST,
+                            FARTHEST);
     }
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_SPACE) {
       turning = !turning;
     }
   }
 
-  void ModelView::Advance(float seconds) {
+  void ModelView::Advance(float seconds, bool /*hasKeys*/) {
     constexpr float RADIANS_PER_SECOND = 0.7f;
-    ticks += seconds * game::TICKS_PER_SECOND;
+    if (isTimeRunning) {
+      ticks += seconds * game::TICKS_PER_SECOND;
+    }
     if (turning) {
       turn += RADIANS_PER_SECOND * seconds;
     }
@@ -144,6 +154,79 @@ namespace ace::viewer {
       }
     }
     return scene;
+  }
+
+  std::vector<ControlGroup> ModelView::MakeControls() {
+    constexpr float RADIANS = std::numbers::pi_v<float> / HALF_TURN;
+    std::vector<ControlGroup> groups{
+        {
+            .name = "Look",
+            .controls =
+                {
+                    TexturesChoice(
+                        *models, look,
+                        [this](const ShownLook& next) { Load(current, next); }),
+                },
+        },
+        {
+            .name = "Camera",
+            .controls =
+                {
+                    Switch{
+                        .name = "Turn around (Space)",
+                        .isOn = turning,
+                        .set = [this](bool isOn) { turning = isOn; },
+                    },
+                    Slider{
+                        .name = "Turn",
+                        .value = std::remainder(turn / RADIANS, 2 * HALF_TURN),
+                        .low = -HALF_TURN,
+                        .high = HALF_TURN,
+                        .digits = 1,
+                        .set =
+                            [this](float value) {
+                              turn = value * RADIANS;
+                              turning = false;
+                            },
+                    },
+                    Slider{
+                        .name = "Tilt",
+                        .value = tilt / RADIANS,
+                        .low = -STEEPEST / RADIANS,
+                        .high = STEEPEST / RADIANS,
+                        .digits = 1,
+                        .set =
+                            [this](float value) {
+                              tilt = std::clamp(value * RADIANS, -STEEPEST,
+                                                STEEPEST);
+                            },
+                    },
+                    Slider{
+                        .name = "Distance",
+                        .value = distance,
+                        .low = NEAREST,
+                        .high = FARTHEST,
+                        .digits = 2,
+                        .set =
+                            [this](float value) {
+                              distance = std::clamp(value, NEAREST, FARTHEST);
+                            },
+                    },
+                },
+        },
+    };
+    // Nothing else of a model moves by itself.
+    if (effect != nullptr) {
+      groups.push_back(TimeGroup(ticks, isTimeRunning));
+    }
+    return groups;
+  }
+
+  std::vector<UsedTexture> ModelView::ReadTextures() {
+    const std::string& name = files.at(current);
+    return models->Used(look.textures,
+                        TexturesOf(models->With(look.textures).Read(name),
+                                   render::LookOfModel(name)));
   }
 
 }  // namespace ace::viewer

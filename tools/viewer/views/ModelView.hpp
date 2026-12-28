@@ -1,14 +1,12 @@
 #pragma once
 
-#include "render/gpu/Gpu.hpp"
 #include "render/models/DrawnModel.hpp"
 #include "render/models/EffectModel.hpp"
+#include "viewer/views/Models.hpp"
 #include "viewer/views/Options.hpp"
 #include "viewer/views/View.hpp"
 
 #include <cstddef>
-#include <filesystem>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -20,30 +18,38 @@ namespace ace::viewer {
   class ModelView : public View {
   public:
     // Starts with this model, or with the first one if the name is empty.
-    // Throws DataError when there is no such model.
-    ModelView(const render::Gpu& gpu, const Options& options,
+    // Throws DataError when there is no such model. The models must outlive
+    // it.
+    ModelView(Models& models, const Options& options, const ShownLook& look,
               std::string_view name);
 
+    [[nodiscard]] std::string Subject() const override;
     [[nodiscard]] std::string Title() const override;
     void Step(int by) override;
     void HandleEvent(const SDL_Event& event) override;
-    void Advance(float seconds) override;
+    void Advance(float seconds, bool hasKeys) override;
     [[nodiscard]] render::Scene MakeScene() override;
+    [[nodiscard]] std::vector<ControlGroup> MakeControls() override;
+    [[nodiscard]] const ShownLook& Look() const override;
+    [[nodiscard]] std::vector<UsedTexture> ReadTextures() override;
 
   private:
-    void Load();
+    // Shows this one of the files in this look. When it can't be read, the view
+    // stays as it was.
+    void Load(std::size_t next, const ShownLook& nextLook);
 
-    const render::Gpu* gpu;
-    std::vector<std::filesystem::path> files;
-    render::TextureCache textures;
+    Models* models;
+    ShownLook look;
+    std::vector<std::string> files;
     std::size_t current = 0;
-    std::unique_ptr<render::DrawnModel> model;
+    const render::DrawnModel* model = nullptr;
     // Added to the title: the textures the game doesn't have.
     std::string missing;
 
     // Null when the model is no effect.
     const render::EffectModel* effect = nullptr;
     float ticks = 0.0f;
+    bool isTimeRunning = true;
 
     float turn = 0.6f;
     float tilt = 0.35f;

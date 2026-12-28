@@ -2,10 +2,12 @@
 
 #include "assets/files/DataError.hpp"
 #include "assets/files/TextLines.hpp"
+#include "viewer/pictures/PictureFile.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace ace::viewer {
@@ -86,10 +88,22 @@ namespace ace::viewer {
           ReadPlacement("--machine", std::span(parts).subspan(1));
     }
 
+    // For a command line that names none.
+    Options WithUsualSize(Options options) {
+      if (!options.picture.empty()) {
+        // The original's own, to compare with it.
+        options.width = 640;
+        options.height = 480;
+      }
+      return options;
+    }
+
   }  // namespace
 
   Options ReadOptions(std::span<const std::string_view> arguments) {
     Options options;
+    const bool hasSize =
+        std::ranges::find(arguments, "--size") != arguments.end();
     while (!arguments.empty()) {
       const std::string_view name = arguments.front();
       arguments = arguments.subspan(1);
@@ -111,11 +125,11 @@ namespace ace::viewer {
       arguments = arguments.subspan(1);
       try {
         if (name == "--data") {
-          options.data = value;
+          options.data = PathOf(value);
         } else if (name == "--size") {
           ReadSize(value, options);
         } else if (name == "--picture") {
-          options.picture = value;
+          options.picture = PathOf(value);
         } else if (name == "--camera") {
           options.camera = ReadPlacement("--camera", Split(value, ','));
         } else if (name == "--machine") {
@@ -134,7 +148,7 @@ namespace ace::viewer {
         throw std::invalid_argument(error.what());
       }
     }
-    return options;
+    return hasSize ? options : WithUsualSize(std::move(options));
   }
 
 }  // namespace ace::viewer

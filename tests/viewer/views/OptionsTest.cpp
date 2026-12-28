@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,35 @@ TEST_CASE("the viewer's command line is read") {
   CHECK(options.machine == 5);
   CHECK(options.machinePlacement.position.z == 9.0f);
   CHECK(options.machinePlacement.orientation.right == Vector3{.z = -1.0f});
+}
+
+TEST_CASE("folders and files on the command line can have any letters") {
+  // SDL gives a program its arguments in UTF-8, on Windows too.
+  const Options options = ReadOptions(std::vector<std::string_view>{
+      "--data",
+      "S\xC3\xA3o",
+      "--picture",
+      "\xE6\x97\xA5.png",
+  });
+  CHECK(options.data == std::filesystem::path(u8"S\u00E3o"));
+  CHECK(options.picture == std::filesystem::path(u8"\u65E5.png"));
+}
+
+TEST_CASE("a picture is as large as the original's, a window larger") {
+  const Options window = ReadOptions({});
+  CHECK(window.width == 1280);
+  CHECK(window.height == 800);
+  const Options picture =
+      ReadOptions(std::vector<std::string_view>{"--picture", "out.png"});
+  CHECK(picture.width == 640);
+  CHECK(picture.height == 480);
+  const Options asked = ReadOptions(std::vector<std::string_view>{
+      "--size",
+      "1280x800",
+      "--picture",
+      "out.png",
+  });
+  CHECK(asked.width == 1280);
 }
 
 TEST_CASE("the viewer can say how it is used") {

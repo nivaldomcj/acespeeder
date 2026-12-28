@@ -25,6 +25,15 @@ set(ACE_ICON "" CACHE FILEPATH
 )
 option(ACE_SIMULATOR "Build for the iOS simulator, for tests only" OFF)
 
+if(IOS OR ANDROID)
+  set(ACE_PHONE ON)
+endif()
+# ace_viewer is for development, as the tests are: without them, as in the
+# player's build, there is none, nor the library that only it needs.
+if(ACE_TESTS AND NOT ACE_PHONE)
+  set(ACE_VIEWER ON)
+endif()
+
 include(cmake/ProjectOptions.cmake)
 include(cmake/Dependencies.cmake)
 
@@ -187,9 +196,6 @@ target_link_libraries(ace_sound
 # Makes the data folder from the player's installer, while the game is
 # built. It runs on the machine that builds: on a phone only the tests have a
 # use for it.
-if(IOS OR ANDROID)
-  set(ACE_PHONE ON)
-endif()
 if(ACE_TESTS OR NOT ACE_PHONE)
   add_library(ace_extractor STATIC
     src/assets/extractor/Installer.cpp
@@ -291,17 +297,29 @@ if(WIN32)
 endif()
 
 # For development: shows the game's models and courses. Not part of what
-# the player builds (docs/dev.md).
-if(NOT ACE_PHONE)
+# the player builds (docs/dev.md). The tests use all of it but the panel.
+set(viewerSources
+  tools/viewer/pictures/PictureFile.cpp
+  tools/viewer/views/CameraAngles.cpp
+  tools/viewer/views/Controls.cpp
+  tools/viewer/views/CourseView.cpp
+  tools/viewer/views/DrawnCount.cpp
+  tools/viewer/views/ModelView.cpp
+  tools/viewer/views/Models.cpp
+  tools/viewer/views/Options.cpp
+  tools/viewer/views/Subjects.cpp
+  tools/viewer/views/UsedTextures.cpp
+)
+if(ACE_VIEWER)
   add_executable(ace_viewer
     tools/viewer/Main.cpp
-    tools/viewer/views/CourseView.cpp
-    tools/viewer/views/ModelView.cpp
-    tools/viewer/views/Options.cpp
+    tools/viewer/panel/Interface.cpp
+    tools/viewer/panel/Panel.cpp
+    ${viewerSources}
   )
   target_include_directories(ace_viewer PRIVATE tools)
   target_link_libraries(ace_viewer
-    PRIVATE ace_platform ace_render ace_options
+    PRIVATE ace_platform ace_render ace_options imgui
   )
 endif()
 
@@ -543,8 +561,15 @@ if(ACE_TESTS)
       tests/sound/music/BankSynthTest.cpp
       tests/sound/music/InstrumentLoudnessTest.cpp
       tests/sound/music/SongPlayerTest.cpp
+      tests/viewer/pictures/PictureFileTest.cpp
+      tests/viewer/views/CameraAnglesTest.cpp
+      tests/viewer/views/CourseViewTest.cpp
+      tests/viewer/views/DrawnCountTest.cpp
+      tests/viewer/views/ModelViewTest.cpp
       tests/viewer/views/OptionsTest.cpp
-      tools/viewer/views/Options.cpp
+      tests/viewer/views/SubjectsTest.cpp
+      tests/viewer/views/UsedTexturesTest.cpp
+      ${viewerSources}
     )
     if(ANDROID)
       # Twice the same: a plain program, and an app, which alone can draw.

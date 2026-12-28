@@ -71,7 +71,13 @@ build/dev/ace_viewer 1-1              # a course; the remix's are 7-1 to 9-4
 build/dev/ace_viewer 1-1 --along 2.5 --picture view.png
 ```
 
+The panel at the window's left side has all models and courses with a search, and below them what can be changed of the one that is shown: its look (the textures, the sky's light, reflections, glow, shadows and a machine on the road), the place on the course, the time and the camera. Ctrl and a click (Cmd on a Mac) on a slider takes a number typed in. The details count what is drawn and list the textures, with their sizes and whether they are enlarged or missing. "Save picture" writes what the window shows, without the panel, and never over another file. Tab hides the panel.
+
+The viewer starts with the original's look but for the glow, so that window and command line show the same. In a development build the enlarged textures take some seconds when they are first picked.
+
 In the window, left and right go to the next model or course, M and C switch between models and courses, and dragging turns the view. In a course, F follows the road or stops, W, A, S, D, Q and E fly, and Shift flies faster. `--picture` writes a picture without opening a window; `--help` lists the rest, such as the exact camera and machine for a comparison with the original.
+
+The panel is made with [Dear ImGui](https://github.com/ocornut/imgui), which only this program has: CMake fetches it with the tests, not for a player's build. A view (`tools/viewer/views`) knows nothing of ImGui. It hands out its switches, choices and sliders (`Controls.hpp`), which the panel draws and the tests set.
 
 ## Music and words
 
@@ -218,7 +224,7 @@ With the `ios` preset, `cmake --build --preset ios-simulator` and `--preset ios-
 
 Tests that need your copy of the game, or our local notes taken from it, are skipped when those files are not there.
 
-CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmake/Dependencies.cmake`), into `.cache/downloads`; every build folder reuses them, and builds work offline after that.
+CMake downloads SDL3, Catch2 and the other libraries once, pinned to a release and its SHA-256 (`cmake/Dependencies.cmake`), into `.cache/downloads`; every build folder reuses them, and builds work offline after that.
 
 ## For the shared skills
 
@@ -314,3 +320,5 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 - On Android SDL asks only every three seconds which gamepads there are, so a race would go on that long after the player's is gone. Ours asks four times a second; Android keeps the list in the app, so it costs next to nothing.
 - With Metal, the samples that smooth the edges stay inside an Apple graphics processor, which averages them at the end of a picture; SDL gives them memory, some 350 MB on a 5120 x 2160 screen.
 - SDL refuses the iPhone simulator's graphics processor, which says it is of an older family than SDL asks for. The `simulator` preset takes that question out, for tests only.
+
+In Dear ImGui, `cmake/PatchImGui.cmake` changes one line the same way: its pipeline asks for depth that isn't clipped, which not every graphics processor can do, so our `Gpu` doesn't ask for it and SDL refuses the pipeline.

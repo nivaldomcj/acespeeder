@@ -247,6 +247,10 @@ namespace ace::render {
     return bounds;
   }
 
+  std::uint32_t Mesh::CornerCount() const {
+    return cornerCount;
+  }
+
   namespace {
 
     // The longest side a texture can have: what every graphics processor of a
