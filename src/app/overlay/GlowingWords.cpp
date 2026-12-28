@@ -221,7 +221,7 @@ namespace ace::app {
     };
   }
 
-  SheetPart MachineBar(int bar, float value) {
+  SheetPart MachineBar(int bar, int value) {
     constexpr float LEFT = 385.0f;
     const float top = 300.0f + static_cast<float>(bar) * 20.0f;
     return {
@@ -237,7 +237,7 @@ namespace ace::app {
             {
                 .left = LEFT,
                 .top = top,
-                .right = LEFT + std::trunc(value * 60.0f + 40.0f),
+                .right = LEFT + static_cast<float>(value),
                 .bottom = top + 16.0f,
             },
         .lean = 5.0f,

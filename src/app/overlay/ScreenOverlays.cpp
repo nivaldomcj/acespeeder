@@ -128,12 +128,13 @@ namespace ace::app {
 
     void AddMachinePage(Overlay& overlay, int machine, const GameText& texts) {
       // How fast each machine is, how well it steers and how far it jumps,
-      // as the page shows it. Original: 0x44c030, 0x44c050 and 0x44c070.
-      constexpr std::array<std::array<float, 8>, 3> VALUES{
+      // out of 100, as the page shows it; all of them really steer alike.
+      // Original: 0x44c030, 0x44c050 and 0x44c070, from 0 to 1.
+      constexpr std::array<std::array<int, game::MACHINES>, 3> VALUES{
           {
-              {0.8f, 0.4f, 0.6f, 1.0f, 0.3f, 0.7f, 0.5f, 0.9f},
-              {0.7f, 0.9f, 0.6f, 0.3f, 1.0f, 0.8f, 0.5f, 0.4f},
-              {0.7f, 0.4f, 0.8f, 0.6f, 0.9f, 0.3f, 0.5f, 1.0f},
+              {80, 40, 60, 100, 30, 70, 50, 90},
+              {70, 90, 60, 30, 100, 80, 50, 40},
+              {70, 40, 80, 60, 90, 30, 50, 100},
           },
       };
       constexpr Color GREY{.red = 0.9f, .green = 0.9f, .blue = 0.9f};
@@ -148,16 +149,23 @@ namespace ace::app {
       });
       constexpr int BARS = 3;
       for (int bar = 0; bar < BARS; ++bar) {
-        const float value = VALUES.at(static_cast<std::size_t>(bar))
-                                .at(static_cast<std::size_t>(machine));
+        const int value = VALUES.at(static_cast<std::size_t>(bar))
+                              .at(static_cast<std::size_t>(machine));
         overlay.pictures.push_back(MachineBar(bar, value));
-        overlay.lines.push_back({
+        const TextLine label{
             .text = texts.Get(Following(Text::MACHINE_SPEED, bar)),
             .x = 330.0f,
             .y = 300.0f + static_cast<float>(bar) * 20.0f,
             .size = 9.0f,
             .color = GREY,
-        });
+        };
+        overlay.lines.push_back(label);
+        // Ours: the original has the bar alone.
+        TextLine number = label;
+        number.text = std::format("{}", value);
+        number.x = 520.0f;
+        number.align = Align::RIGHT;
+        overlay.lines.push_back(number);
       }
     }
 

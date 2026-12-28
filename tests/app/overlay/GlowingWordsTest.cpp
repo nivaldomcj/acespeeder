@@ -78,12 +78,13 @@ TEST_CASE("the glowing words move as the original's") {
 }
 
 TEST_CASE("a machine's bar is as long as its value") {
-  const SheetPart bar = MachineBar(2, 0.5f);
+  const SheetPart bar = MachineBar(2, 50);
   CHECK(bar.to ==
         Rectangle{
-            .left = 385.0f, .top = 340.0f, .right = 455.0f, .bottom = 356.0f});
+            .left = 385.0f, .top = 340.0f, .right = 435.0f, .bottom = 356.0f});
   CHECK(bar.lean == 5.0f);
-  CHECK(MachineBar(0, 1.0f).to.right == 485.0f);
+  CHECK(MachineBar(0, 100).to.right == 485.0f);
+  CHECK(MachineBar(0, 30).to.right == 415.0f);
 }
 
 TEST_CASE("the last word comes from outside, however wide the picture is") {

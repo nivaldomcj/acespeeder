@@ -730,7 +730,7 @@ TEST_CASE("every page of the menu says what it is for") {
   menu.Press(Control::RIGHT);
   now = menu.Now();
   checkTitle("Machine Select");
-  CHECK(now.lines.size() == 6);
+  CHECK(now.lines.size() == 9);
   CHECK(Has(now, Text::MENU_MACHINE_HELP));
   CHECK(Has(now, Text::MACHINE_2));
   CHECK(Count(now, Sheet::BARS) == 3);
@@ -748,6 +748,49 @@ TEST_CASE("every page of the menu says what it is for") {
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {1}));
 }
 
+TEST_CASE("a number beside each of a machine's bars says how long it is") {
+  Menu menu;
+  menu.Press(Control::BUTTON);
+  menu.Press(Control::BUTTON);
+  // The speed, the steering and the jump of each, in the original's order.
+  for (const auto& numbers : std::vector<std::array<std::string, 3>>{
+           {"80", "70", "70"},
+           {"40", "90", "40"},
+           {"60", "60", "80"},
+           {"100", "30", "60"},
+           {"30", "100", "90"},
+           {"70", "80", "30"},
+           {"50", "50", "50"},
+           {"90", "40", "100"},
+       }) {
+    CAPTURE(menu.Screen().Setup().machine);
+    const Overlay now = menu.Now();
+    for (std::size_t row = 0; row < numbers.size(); ++row) {
+      const auto text =
+          static_cast<Text>(static_cast<int>(Text::MACHINE_SPEED) + row);
+      const TextLine label =
+          LineOf(now, Texts().Get(text)).value_or(TextLine{});
+      const auto number =
+          std::ranges::find_if(now.lines, [&](const TextLine& line) {
+            return line.y == label.y && line.x > label.x;
+          });
+      REQUIRE(number != now.lines.end());
+      CHECK(number->text == numbers.at(row));
+      const auto bar =
+          std::ranges::find_if(now.pictures, [&](const SheetPart& part) {
+            return part.sheet == Sheet::BARS && part.to.top == label.y;
+          });
+      REQUIRE(bar != now.pictures.end());
+      CHECK(bar->to.right - bar->to.left == std::stof(number->text));
+      // In one column, clear of the longest bar, which leans by 5.
+      const Rectangle ink = InkOf(*number);
+      CHECK(ink.left > 490.0f);
+      CHECK(ink.right < 530.0f);
+    }
+    menu.Press(Control::RIGHT);
+  }
+}
+
 TEST_CASE("a machine that isn't open says which stage opens it") {
   SaveData save;
   save.bestRanks.at(1) = ace::game::Rank::F;
@@ -760,15 +803,15 @@ TEST_CASE("a machine that isn't open says which stage opens it") {
     }
     return menu.Now();
   };
-  CHECK(turnTo(3).lines.size() == 6);
+  CHECK(turnTo(3).lines.size() == 9);
   Overlay now = turnTo(4);
-  CHECK(now.lines.size() == 7);
+  CHECK(now.lines.size() == 10);
   CHECK(Has(now, Text::MACHINE_5));
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {1}));
   // Stage 2 has a rank.
-  CHECK(turnTo(5).lines.size() == 6);
+  CHECK(turnTo(5).lines.size() == 9);
   now = turnTo(7);
-  CHECK(now.lines.size() == 7);
+  CHECK(now.lines.size() == 10);
   CHECK(Has(now, Text::MENU_STAGE_NEEDED, {4}));
 }
 

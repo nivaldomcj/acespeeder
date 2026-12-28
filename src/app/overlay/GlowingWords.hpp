@@ -21,7 +21,8 @@ namespace ace::app {
   SheetPart DemoName(float progress);
 
   // One of the three bars of the machines' page, from the top, for a value
-  // from 0 to 1. Original: 0x41ed40.
-  SheetPart MachineBar(int bar, float value);
+  // out of 100, a unit long for each. The original's are 40 units and 0.6
+  // for each, so its low ones look high. Original: 0x41ed40.
+  SheetPart MachineBar(int bar, int value);
 
 }  // namespace ace::app
