@@ -37,7 +37,7 @@ The racing is the original's. It has the same courses, machines, opponents and r
   <img src="docs/pictures/before-after.webp" alt="Moments of three races, each twice at once, before above and after below: two machines side by side at night, a bend at sunset and a tunnel with green lamps. Below, the flames light the road, the lamps glow, and machines and buildings throw soft shadows">
 </p>
 
-<p align="center">Moments of three races, drawn twice by this unofficial port, without the race's display: BEFORE with Quality set to ORIGINAL, close to the look of 2005, and AFTER with ULTRA. The game's graphics come from a player's own copy.</p>
+<p align="center"><sub>Moments of three races, drawn twice by this unofficial port, without the race's display: BEFORE with Quality set to ORIGINAL, close to the look of 2005, and AFTER with ULTRA. The game's graphics come from a player's own copy.</sub></p>
 
 - The picture fills your window or screen, however wide it is, at its full resolution. The original shows 4:3, at 800 x 600 at most.
 - Words and the race's numbers are sharp at every size, with a dark edge that keeps them readable before any sky.
@@ -60,7 +60,7 @@ The racing is the original's. It has the same courses, machines, opponents and r
   <img src="docs/pictures/touch.webp" alt="The game on an Android phone: arrows to steer at the bottom left, a large button to push at the bottom right, small ones for the camera and the pause above them, and a machine chasing another towards a boost pad at sunset">
 </p>
 
-<p align="center">A race by touch in this unofficial port, on an Android phone. The game's graphics come from a player's own copy.</p>
+<p align="center"><sub>A race by touch in this unofficial port, on an Android phone. The game's graphics come from a player's own copy.</sub></p>
 
 - It runs on phones and tablets, with touch controls made for them: two buttons to steer, a large one to push, and small ones for the camera and the pause.
 - Gamepads can be plugged in at any time; they and phones vibrate when you hit something, land or take a boost.
