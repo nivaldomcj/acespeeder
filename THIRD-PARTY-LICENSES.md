@@ -1,10 +1,10 @@
 # Third-party licenses
 
-Our own code is under the [MIT License](LICENSE). AceSpeeder! itself, its files and its name belong to their authors; it comes first here. Everything after that was made by others too: the build downloads each piece, pinned to its version and its hash, SHA-256 or, for Google's Android packages, the SHA-1 Google publishes (`cmake/Dependencies.cmake`, `cmake/WindowsToolchain.cmake`, `cmake/AndroidTools.cmake`, `build.sh`, `build.ps1`), and none of it is in this repository, but for the places in SDL's source that `cmake/PatchSdl.cmake` quotes and the helpers that SPIRV-Cross writes into the shaders for Metal. First what the game carries, then what the build puts into its data, last what only builds or tests it.
+Our own code is under the [MIT License](LICENSE). AceSpeeder! itself, its files and its name belong to their authors; it comes first here. Everything after that was made by others too. All of it but SPIRV-Cross's helpers and the two methods at the end is downloaded by the build, each piece pinned to its version and its hash, SHA-256 or, for Google's Android packages, the SHA-1 Google publishes (`cmake/Dependencies.cmake`, `cmake/WindowsToolchain.cmake`, `cmake/AndroidTools.cmake`, `build.sh`, `build.ps1`), and none of it is in this repository, but for two things. `cmake/PatchSdl.cmake` quotes the places in SDL's source that it changes, and `src/render/shaders/Shaders.inc` has the helpers that SPIRV-Cross writes. Those stay under their own licenses too, not ours. First what the game carries, then what the build puts into its data, then what only builds or tests it, last two methods that others published.
 
 ## The game itself
 
-AceSpeeder!, the game this port follows, isn't in this repository, and the build doesn't download it: it reads the player's own copy. Our license gives no rights to any of it.
+AceSpeeder!, the game this port follows, isn't in this repository, and the build doesn't download it: it reads the player's own copy. Only the two pictures in the [README](README.md) show its graphics, as the port draws them. Our license gives no rights to any of it.
 
 The game's manual names who holds the copyrights: Takahiro Nakatani (RAINGRAPH) for the program, Wataru Kawakami for the models of the machines, Kazumasa Kohara for music and the sound effects, and T.Phuta for music. The game is given away as freeware; the download is [on Vector](https://www.vector.co.jp/download/file/win95/game/fh666839.html), and its own terms are in the installer and the manual. This port is unofficial, and the game's authors have no part in it.
 
@@ -12,7 +12,7 @@ The game's manual names who holds the copyrights: Takahiro Nakatani (RAINGRAPH) 
 
 ### SDL 3.4.22
 
-Windows, sound, input and the graphics processor on every system, and on Android its Java part too. By Sam Lantinga and SDL's contributors, from [libsdl.org](https://www.libsdl.org/) (`SDL3-3.4.22.tar.gz`, from its GitHub releases). Under the zlib License, below. The build changes a few lines of its source, each named with its reason in `cmake/PatchSdl.cmake`. SDL holds some code by others, under permissive licenses that its source states.
+Windows, sound, input and the graphics processor on every system, and on Android its Java part too. By Sam Lantinga and SDL's contributors, from [libsdl.org](https://www.libsdl.org/) (`SDL3-3.4.22.tar.gz`, from its GitHub releases). Under the zlib License, below. The build changes a few lines of its source: `cmake/PatchSdl.cmake`, which is in this repository, quotes each of those places from SDL 3.4.22, puts ours in its stead and says why. What it quotes is SDL's, under the same license. SDL holds some code by others, under permissive licenses that its source states.
 
 ```text
 Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
@@ -1707,3 +1707,10 @@ None of these goes into the game.
 - [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) 20261215, by Martin Storsjö, the compiler for Windows: LLVM under the Apache License 2.0 with LLVM Exceptions, MinGW-w64 under its own licenses (its runtime's above).
 - Google's Android NDK r30, build tools 37, platform 37.2 and platform tools 37.0.3, for the Android app: the [Android Software Development Kit License Agreement](https://developer.android.com/studio/terms), which `build.sh` and `build.ps1` show and the player accepts first.
 - [Eclipse Temurin](https://adoptium.net/) 21.0.13.1, a Java for the Android app, only where the computer has no Java 17 or newer: GNU General Public License 2.0 with the Classpath Exception.
+
+## Methods by others
+
+Two of our shaders use methods, with their numbers, that others published:
+
+- The soft edge of the shadows (`src/render/shaders/Scene.frag.hlsl`): the filter that Ignacio Castaño made for The Witness, from his [Shadow Mapping Summary, Part 1](https://www.ludicon.com/castano/blog/articles/shadow-mapping-summary-part-1/) (2013).
+- The noise in the smear of what rushes past (`src/render/shaders/Rush.frag.hlsl`): Jorge Jimenez's interleaved gradient noise, from [Next Generation Post Processing in Call of Duty: Advanced Warfare](https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare/) (SIGGRAPH 2014).

@@ -135,7 +135,9 @@ float Shadow(float3 place, float3 normal) {
   if (quick > 4.999) {
     return 0.0;
   }
-  // A tent five pixels wide, in nine reads that blend four pixels each.
+  // A tent five pixels wide, in nine reads that blend four pixels each: Ignacio
+  // Castaño's filter for The Witness, with his weights ("Shadow Mapping Summary,
+  // Part 1", 2013).
   float2 corner = floor(pixel + 0.5);
   float2 in4 = pixel + 0.5 - corner;
   float3 weightX = float3(4.0 - 3.0 * in4.x, 7.0, 1.0 + 3.0 * in4.x);

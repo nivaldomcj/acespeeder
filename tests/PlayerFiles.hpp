@@ -19,7 +19,8 @@ namespace ace::tests {
 
   // A file outside the repository: the player's copy or our local notes
   // from it. path is relative to the repository. The test is skipped when
-  // the file is not there.
+  // the file is not there, so call this outside of a CHECK, which would count
+  // the skip as a failure.
   inline std::filesystem::path LocalPath(std::string_view path) {
     // An app on Android can't read where programs do.
     const char* const inApp = std::getenv("ACE_TEST_FILES");

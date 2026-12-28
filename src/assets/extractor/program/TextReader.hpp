@@ -6,7 +6,7 @@
 namespace ace::assets::extractor {
 
   // Reads the game's texts from AceSpeeder_window.exe: the English ones;
-  // the port has no Japanese (docs/decisions.md).
+  // the port has no Japanese.
   GameText ReadTexts(const ProgramMemory& program);
 
 }  // namespace ace::assets::extractor

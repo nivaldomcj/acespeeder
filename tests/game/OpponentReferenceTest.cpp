@@ -277,8 +277,9 @@ namespace {
 }  // namespace
 
 TEST_CASE("every course's grid is the original's") {
-  CHECK(CompareGrids(OriginalFile("grid.bin"), ace::tests::PlayerCourses()) ==
-        ace::game::COURSES);
+  const OriginalFile file("grid.bin");
+  const std::vector<Course> courses = ace::tests::PlayerCourses();
+  CHECK(CompareGrids(file, courses) == ace::game::COURSES);
 }
 
 TEST_CASE("in the recorded bumps all eight cars go as the original's") {
@@ -340,8 +341,8 @@ TEST_CASE("our own replays play back as in the original") {
 TEST_CASE("the remix's grids and races go as in the remix") {
   const std::vector<Course> courses = ace::tests::AllCourses();
   const std::string_view folder = "remix/car";
-  CHECK(CompareGrids(OriginalFile("grid.bin", folder), courses) ==
-        ace::game::REMIX_COURSES);
+  const OriginalFile grids("grid.bin", folder);
+  CHECK(CompareGrids(grids, courses) == ace::game::REMIX_COURSES);
   const auto replays =
       ace::tests::GameFiles(".dat", ace::tests::REMIX_INSTALLER);
   for (const RaceMode mode : {RaceMode::REPLAY, RaceMode::PRACTICE}) {

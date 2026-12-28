@@ -139,15 +139,15 @@ TEST_CASE("drums play on a second channel, the way two songs ask for") {
   CHECK(cymbal.crossings > 5 * guitar.crossings);
 }
 
-// How loud the 81 instruments and drums of the game's songs are, as they
-// were found right by ear, playing, on 2026-12-22. Then each part of the songs
-// was within 2 dB of Windows XP's synthesizer, 0.3 on average. Where another
+// How loud the 81 instruments and drums of the game's songs are, as they were
+// found right by ear, playing, on 2026-12-22. Then each part of the songs was
+// within 2 dB of Windows XP's synthesizer, 0.3 on average. Where another
 // version of the bank or of FluidSynth differs, the difference goes into
 // InstrumentLoudness.cpp.
-TEST_CASE("every instrument of the songs is as loud as approved") {
-  using Approved = std::tuple<int, int, double>;
+TEST_CASE("every instrument of the songs keeps its loudness") {
+  using Loudness = std::tuple<int, int, double>;
   // The program, the note the songs play most, and its level.
-  constexpr auto INSTRUMENTS = std::to_array<Approved>({
+  constexpr auto INSTRUMENTS = std::to_array<Loudness>({
       {0, 59, -38.8},  {2, 74, -34.5},   {7, 47, -36.8},   {10, 72, -32.7},
       {19, 64, -38.3}, {27, 55, -36.5},  {29, 52, -35.3},  {33, 45, -37.6},
       {34, 36, -35.6}, {35, 40, -36.5},  {36, 38, -40.8},  {38, 38, -36.5},
@@ -158,7 +158,7 @@ TEST_CASE("every instrument of the songs is as loud as approved") {
       {96, 76, -29.2}, {104, 66, -32.1}, {113, 72, -39.4}, {116, 50, -35.0},
   });
   // The kit, the drum and its level.
-  constexpr auto DRUMS = std::to_array<Approved>({
+  constexpr auto DRUMS = std::to_array<Loudness>({
       {0, 34, -39.8},  {0, 35, -38.2},  {0, 36, -35.4},  {0, 38, -34.9},
       {0, 39, -37.7},  {0, 40, -34.2},  {0, 42, -44.7},  {0, 43, -38.1},
       {0, 44, -49.2},  {0, 45, -37.8},  {0, 46, -35.1},  {0, 47, -38.7},
@@ -174,19 +174,19 @@ TEST_CASE("every instrument of the songs is as loud as approved") {
       {25, 82, -42.4},
   });
   const auto check = [bank = BankPath()](bool isDrum,
-                                         const Approved& approved) {
-    const auto& [program, key, level] = approved;
+                                         const Loudness& loudness) {
+    const auto& [program, key, level] = loudness;
     CAPTURE(isDrum, program, key);
     CHECK_THAT(LevelOf(bank, {.isDrum = isDrum,
                               .program = static_cast<std::uint8_t>(program),
                               .key = static_cast<std::uint8_t>(key)}),
                Catch::Matchers::WithinAbs(level, 0.3));
   };
-  for (const Approved& approved : INSTRUMENTS) {
-    check(false, approved);
+  for (const Loudness& loudness : INSTRUMENTS) {
+    check(false, loudness);
   }
-  for (const Approved& approved : DRUMS) {
-    check(true, approved);
+  for (const Loudness& loudness : DRUMS) {
+    check(true, loudness);
   }
 }
 

@@ -56,11 +56,12 @@ TEST_CASE("only the supported installers are accepted") {
 }
 
 TEST_CASE("neither installer is taken for the other") {
-  CHECK_THROWS_AS(Installer(ace::tests::LocalFile(ace::tests::REMIX_INSTALLER)),
-                  DataError);
-  CHECK_THROWS_AS(
-      Installer(ace::tests::LocalFile(ace::tests::INSTALLER), Edition::REMIX),
-      DataError);
+  const std::vector<std::uint8_t> first =
+      ace::tests::LocalFile(ace::tests::INSTALLER);
+  const std::vector<std::uint8_t> remix =
+      ace::tests::LocalFile(ace::tests::REMIX_INSTALLER);
+  CHECK_THROWS_AS(Installer(remix), DataError);
+  CHECK_THROWS_AS(Installer(first, Edition::REMIX), DataError);
 }
 
 TEST_CASE("the installer's 205 files unpack to the right bytes") {

@@ -1,29 +1,11 @@
-# The places quoted here are SDL 3.4.22's, or changed from them. Its notice:
-#
-# Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
-#
-# This software is provided 'as-is', without any express or implied
-# warranty.  In no event will the authors be held liable for any damages
-# arising from the use of this software.
-#
-# Permission is granted to anyone to use this software for any purpose,
-# including commercial applications, and to alter it and redistribute it
-# freely, subject to the following restrictions:
-#
-# 1. The origin of this software must not be misrepresented; you must not
-#    claim that you wrote the original software. If you use this software
-#    in a product, an acknowledgment in the product documentation would be
-#    appreciated but is not required.
-# 2. Altered source versions must be plainly marked as such, and must not be
-#    misrepresented as being the original software.
-# 3. This notice may not be removed or altered from any source distribution.
-#
 # What we change in SDL's source, after it is unpacked. Each place must be
 # there exactly once, or changed already: with another SDL this stops the
 # build, and somebody has to look whether the change is still needed. A file
 # is written only when all its places are found, so a stopped build leaves
 # nothing half done. After a change here, delete _deps/sdl3-* and
-# CMakeFiles/fc-*/sdl3 in the build folders.
+# CMakeFiles/fc-*/sdl3 in the build folders. The places quoted here are SDL's,
+# from the version that Dependencies.cmake names, and stay under its license
+# (THIRD-PARTY-LICENSES.md).
 #
 #   cmake [-DSIMULATOR=ON] -P PatchSdl.cmake    in SDL's folder
 cmake_minimum_required(VERSION 3.28)

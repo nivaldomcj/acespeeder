@@ -62,7 +62,8 @@ namespace {
   // The original's cars move by this many times their speed each tick.
   constexpr float MOVE = 1.65f;
 
-  // The tolerances: physics and laps, ticks, the camera.
+  // The tolerances (docs/original.md, "Feel"): physics and laps, the camera,
+  // ticks.
   constexpr double PHYSICS = 0.02;
   constexpr double CAMERA = 0.05;
   constexpr double TICKS = 2.0;

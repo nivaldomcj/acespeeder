@@ -39,7 +39,8 @@ float4 main(Input input) : SV_Target0 {
   }
   float longest = way.w * view.w;
   smear *= size * min(1.0, longest / sqrt(length2));
-  // Other places from pixel to pixel, or the steps would show.
+  // Other places from pixel to pixel, or the steps would show: Jorge Jimenez's
+  // interleaved gradient noise (SIGGRAPH 2014).
   float noise = frac(
       52.9829189 * frac(dot(input.position.xy, float2(0.06711056, 0.00583715))));
   float2 rim = 0.5 * size / view.zw;

@@ -6,7 +6,8 @@
 #   scripts/guard.sh --staged   files staged for the next commit (the hook)
 #   scripts/guard.sh --all      every file git tracks or would add
 #
-# The exceptions, each by its path, are the README's pictures of the port.
+# The only exceptions, each by its path, are the README's two pictures of the
+# port.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -16,7 +17,7 @@ readonly BLOCKED_DIRS='^(originals|extracted|analysis|captures|game-files|privat
 # The last one is any name as a CD's file system writes it (README.TXT;1).
 readonly BLOCKED_TYPES='(\.(exe|ex_|dll|cab|x|bmp|png|jpe?g|gif|webp|ico|wav|mid|midi|dat|sav)|\.rea-bundle\.json|;[0-9]+)$'
 
-readonly EXCEPTIONS='^docs/pictures/(race|macos|touch)\.webp$'
+readonly EXCEPTIONS='^docs/pictures/(before-after|touch)\.webp$'
 
 case "${1:-}" in
   --staged) mode=staged ;;

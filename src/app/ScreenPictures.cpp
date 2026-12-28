@@ -113,8 +113,7 @@ namespace ace::app {
                         : std::nullopt;
     }
 
-    // How a race shows its speed: picked from pictures and by
-    // playing.
+    // How a race shows its speed: picked from pictures and by playing.
     struct SpeedLook {
       // How much more the picture shows at full rush (RaceScreen::RushOf).
       float wider = 0.0f;

@@ -2,20 +2,21 @@
 
 **AceSpeeder!** is a futuristic racing game for Windows, made by Takahiro Nakatani, Wataru Kawakami, Kazumasa Kohara and T.Phuta. Eight machines hover at great speed over roads that climb, bank and jump high above the ground.
 
-This is a port of it (version 1.00, the 2005 Windows rebuild) to macOS, iOS/iPadOS, Windows, Linux and Android, written from scratch in C++20 with SDL3. It aims to play like the original, responsive and with the same feel; it is not a 1:1 copy.
+This is an unofficial port of it (version 1.00, the 2005 Windows rebuild) to macOS, iOS/iPadOS, Windows, Linux and Android, rewritten in C++20 with SDL3, after studying how the original works. It aims to play like the original, responsive and with the same feel; it is not a 1:1 copy. It ports this first game only, with the stages of its Remix, and has nothing to do with AceSpeeder2 and AceSpeeder3, later games by the same author.
 
 - 36 courses in six stages, and 12 more in three stages if you also have AceSpeeder! Remix
 - Eight machines to pick from, and seven opponents in every race
 - Three ways to play: Racing, a whole stage in a row for a rank; Practice, one course; and Replay, to watch the best runs
 - Keyboard, gamepad or touch, on a computer, a phone or a tablet
 
-The port is finished and plays on all five systems. It is a personal project, not affiliated with AceSpeeder's authors, and you need your own copy of the game to build and play it.
+The port is finished and plays on all five systems. It is a personal project, not affiliated with AceSpeeder's authors, who have no part in it. You won't find a ready-built game here, nor any of the original's data: you build the port yourself, from your own copy of the game.
 
 ## Contents
 
 - [Improvements over the original](#improvements-over-the-original)
 - [No game files here](#no-game-files-here)
 - [Building](#building)
+  - [The source code](#the-source-code)
   - [Your copy of the game](#your-copy-of-the-game)
   - [On a Mac](#on-a-mac)
   - [On Windows](#on-windows)
@@ -31,6 +32,12 @@ The port is finished and plays on all five systems. It is a personal project, no
 The racing is the original's. It has the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. These things around it are new:
 
 ### What you see
+
+<p align="center">
+  <img src="docs/pictures/before-after.webp" alt="Moments of three races, each twice at once, before above and after below: two machines side by side at night, a bend at sunset and a tunnel with green lamps. Below, the flames light the road, the lamps glow, and machines and buildings throw soft shadows">
+</p>
+
+<p align="center">Moments of three races, drawn twice by this unofficial port, without the race's display: BEFORE with Quality set to ORIGINAL, close to the look of 2005, and AFTER with ULTRA. The game's graphics come from a player's own copy.</p>
 
 - The picture fills your window or screen, however wide it is, at its full resolution. The original shows 4:3, at 800 x 600 at most.
 - Words and the race's numbers are sharp at every size, with a dark edge that keeps them readable before any sky.
@@ -49,7 +56,13 @@ The racing is the original's. It has the same courses, machines, opponents and r
 
 ### How it plays
 
-- Phones and tablets, with touch controls made for them.
+<p align="center">
+  <img src="docs/pictures/touch.webp" alt="The game on an Android phone: arrows to steer at the bottom left, a large button to push at the bottom right, small ones for the camera and the pause above them, and a machine chasing another towards a boost pad at sunset">
+</p>
+
+<p align="center">A race by touch in this unofficial port, on an Android phone. The game's graphics come from a player's own copy.</p>
+
+- It runs on phones and tablets, with touch controls made for them: two buttons to steer, a large one to push, and small ones for the camera and the pause.
 - Gamepads can be plugged in at any time; they and phones vibrate when you hit something, land or take a boost.
 - One program for a window and for fullscreen, which starts as you left it, with the race you picked last.
 - The camera keeps the distance you picked last, from race to race, and one key goes through all four.
@@ -65,15 +78,29 @@ You can turn each of these off in the settings: the glow, the smooth edges, the 
 
 ## No game files here
 
-To build and play you need your own copy of the game (its installer, `acespeeder.exe`). The build reads the game's files from it on your machine.
+There is no ready-built game to download: no app, no installer and no releases. To build and play you need your own copy of the game, a free download from its author's pages ([Your copy of the game](#your-copy-of-the-game)): its installer, `acespeeder.exe`, and if you like also that of AceSpeeder! Remix, `acespeederremix.exe`. The build reads the game's files from them on your machine and makes a game for you, on your own devices.
 
-This repository holds only our own code and notes. It contains no part of the game: no executables, graphics, models, sounds, music, replays or data, and nothing extracted or converted from them.
+This repository holds our own code and notes, and a few lines by others that [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) names. Only one thing in it comes from the original: the two pictures on this page show the port running with the game's graphics. It contains no other part of the game: no executables, graphics, models, sounds, music, replays or data, and nothing extracted or converted from them.
+
+The game you build does hold them, so please keep it to yourself. Don't pass on the app you built, or anything the build takes out of your copy or makes from it, such as graphics, enlarged textures, models, sounds, music, courses, texts, replays and the icon, unless those who hold the rights allow it.
 
 ## Building
 
+### The source code
+
+First get this project's folder onto your computer. On [its page on GitHub](https://github.com/nivaldomcj/acespeeder), press Code, then Download ZIP, and unpack the file. Or clone it with git:
+
+```sh
+git clone https://github.com/nivaldomcj/acespeeder.git
+```
+
+What follows happens in that folder, `acespeeder-main` from the ZIP or `acespeeder` from git.
+
 ### Your copy of the game
 
-Put your copy of the installer into the folder `originals` (make it if it isn't there), so that it is `originals/acespeeder.exe`. If you also have the installer of AceSpeeder! Remix, put it beside it as `originals/acespeederremix.exe`: the game then has its three stages too, whichever device you build it for.
+The game is freeware. RAINGRAPH, its author's label, has a page for [AceSpeeder!](https://sites.google.com/view/raingraph/acespeeder) and one for [AceSpeeder! Remix](https://sites.google.com/view/raingraph/as-remix). Both lead to the same [download on Vector](https://www.vector.co.jp/download/file/win95/game/fh666839.html), a Japanese software site: `acespeeder.zip`, which holds both installers.
+
+Unpack it and put `acespeeder.exe` into the folder `originals` (make it if it isn't there), so that it is `originals/acespeeder.exe`. If you want the three stages of AceSpeeder! Remix too, put `acespeederremix.exe` beside it, as `originals/acespeederremix.exe`: the game then has them on whichever device you build it for. The third program in the zip, `overdrive.exe`, is another game and isn't needed.
 
 The build knows these two files by their SHA-256, a fingerprint of what is in them, and stops when it finds another version:
 
@@ -156,7 +183,7 @@ build.cmd -Android
 
 It shows you the license of Google's tools and needs your `yes` to it. The first time takes some minutes. For a newer version of the game, run it again on the same computer: a device takes it only from there, unless you delete the game first, and its saved game with it.
 
-The app is also left as `build/AceSpeeder.apk`. You can copy that file to a device and open it there instead, but newer devices make that hard for apps that don't come from a store.
+The app is also left as `build/AceSpeeder.apk`. You can copy that file to another device of yours and open it there instead, but newer devices make that hard for apps that don't come from a store.
 
 To work on the code, see [docs/dev.md](docs/dev.md).
 
@@ -181,4 +208,6 @@ And thank you to everyone behind the open-source projects it is built on and wit
 
 Our code is under the [MIT License](LICENSE). It grants no rights to AceSpeeder itself: the game, its files, its graphics on this page and its name belong to their authors. [AUTHORS](AUTHORS) lists both, ours and the game's.
 
-[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) says who holds the rights to the game, and names each library, font and sound bank that the build downloads, with its license. Among them, Tektur is under the SIL Open Font License 1.1, and Px437 IBM VGA 8x16, from The Ultimate Oldschool PC Font Pack, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+If you hold rights to AceSpeeder! and want this repository gone, write to the address in [AUTHORS](AUTHORS), and it will be taken down promptly.
+
+[THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) says who holds the rights to the game, and names each library, font and sound bank that the build downloads, with its license, which stays its own. Among them, Tektur is under the SIL Open Font License 1.1, and Px437 IBM VGA 8x16, from The Ultimate Oldschool PC Font Pack, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).

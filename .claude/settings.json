@@ -1,8 +1,8 @@
 {
   "extraKnownMarketplaces": {
-    "game-port-kit": {
-      "source": { "source": "github", "repo": "nivaldomcj/game-port-kit" }
+    "nivas-game-port-kit": {
+      "source": { "source": "github", "repo": "nivaldomcj/nivas-game-port-kit" }
     }
   },
-  "enabledPlugins": { "port@game-port-kit": true }
+  "enabledPlugins": { "ngpk@nivas-game-port-kit": true }
 }

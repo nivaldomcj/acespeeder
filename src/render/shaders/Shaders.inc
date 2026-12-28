@@ -1,5 +1,7 @@
 // Made by scripts/dev/shaders.sh from src/render/shaders. Do not edit.
-// Sources: 017065e880fa64be4f93da1a693794f715ee5d941547dec7083ff6fb37eaa048
+// Sources: 62e00114a685aac8a965326bfcae3fa858ec3967d63a1b623e19fc9878d828c8
+// What is named spv... is by SPIRV-Cross 1.4.370.0, which wrote it here:
+// THIRD-PARTY-LICENSES.md has its license.
 
 constexpr std::string_view BLUR_FRAG_MSL = R"MSL(
 #pragma clang diagnostic ignored "-Wmissing-prototypes"
@@ -5500,15 +5502,15 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 break;
             }
             int _1514;
-            float2 _1609;
-            _1609 = float2(0.0);
+            float2 _1611;
+            _1611 = float2(0.0);
             _1514 = 0;
             float2 _1100;
             float _1113;
             float _1118;
             float _1516;
             float _1518;
-            float2 _1608;
+            float2 _1610;
             float _1517 = 0.0;
             float _1519 = 0.0;
             int _1058;
@@ -5524,12 +5526,12 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                     _1118 = dot(_1069, _40.lightAhead.xyz);
                     if (_1113 > 4.0)
                     {
-                        _1608 = _1100;
+                        _1610 = _1100;
                         _1518 = _1113;
                         _1516 = _1118;
                         break;
                     }
-                    _1609 = _1100;
+                    _1611 = _1100;
                     _1514++;
                     _1519 = _1113;
                     _1517 = _1118;
@@ -5537,7 +5539,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 }
                 else
                 {
-                    _1608 = _1609;
+                    _1610 = _1611;
                     _1518 = _1519;
                     _1516 = _1517;
                     break;
@@ -5557,12 +5559,12 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
             float _1358 = _40.lightRight.w * _40.lightUp.w;
             float _1370 = 0.5 + ((0.5 * _1152) / _40.lightAhead.w);
             float _1521;
-            _1521 = spvDepthCast(depths).sample_compare(depthsSampler, float3((_1608.x + _1353) / _1358, _1608.y / _40.lightUp.w, _1370).xy, _1370, level(0.0));
+            _1521 = spvDepthCast(depths).sample_compare(depthsSampler, float3((_1610.x + _1353) / _1358, _1610.y / _40.lightUp.w, _1370).xy, _1370, level(0.0));
             for (int _1520 = 0; _1520 < 4; )
             {
                 float _1177 = (spvSMod(_1520, 2) == 0) ? (-1.75) : 1.75;
                 float _1180 = (_1520 < 2) ? (-1.75) : 1.75;
-                float2 _1385 = _1608 + float2(_1177, _1180);
+                float2 _1385 = _1610 + float2(_1177, _1180);
                 float _1424 = 0.5 + ((0.5 * ((_1152 + (_1143 * _1177)) - (_1146 * _1180))) / _40.lightAhead.w);
                 _1521 += spvDepthCast(depths).sample_compare(depthsSampler, float3((_1385.x + _1353) / _1358, _1385.y / _40.lightUp.w, _1424).xy, _1424, level(0.0));
                 _1520++;
@@ -5578,7 +5580,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 _1533 = 0.0;
                 break;
             }
-            float2 _1205 = _1608 + float2(0.5);
+            float2 _1205 = _1610 + float2(0.5);
             float2 _1206 = floor(_1205);
             float2 _1211 = _1205 - _1206;
             float _1213 = _1211.x;
@@ -5600,7 +5602,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 for (int _1524 = 0; _1524 < 3; )
                 {
                     float2 _1288 = (_1206 - float2(0.5)) + float2(_977[_1524], _978[_1522]);
-                    float2 _1290 = _1288 - _1608;
+                    float2 _1290 = _1288 - _1610;
                     float _1478 = 0.5 + ((0.5 * ((_1152 + (_1138.x * _1290.x)) - (_1138.y * _1290.y))) / _40.lightAhead.w);
                     _1532 += ((_975[_1524] * _976[_1522]) * spvDepthCast(depths).sample_compare(depthsSampler, float3((_1288.x + _1353) / _1358, _1288.y / _40.lightUp.w, _1478).xy, _1478, level(0.0)));
                     _1524++;
@@ -5618,23 +5620,23 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
     }
     float4 _870 = picture.sample(pictureSampler, in.input_place);
     float3 _884 = fast::clamp(((select(in.input_smoothColor.xyz, in.input_flatColor.xyz, _780) * _870.xyz) * (_1542 - ((float3(1.0) - _40.left.xyz) * _1540))) + (select(in.input_smoothHighlight, in.input_flatHighlight, _780) * (1.0 - _1540)), float3(0.0), float3(1.0));
-    float3 _1624;
+    float3 _1626;
     if (_125.fogAndShading.z > 0.5)
     {
-        _1624 = mix(_884, _125.fogColor.xyz, float3(fast::clamp((((_125.fogAndShading.z > 1.5) ? length(in.input_away) : in.input_smoothColor.w) - _125.fogAndShading.x) / (_125.fogAndShading.y - _125.fogAndShading.x), 0.0, 1.0)));
+        _1626 = mix(_884, _125.fogColor.xyz, float3(fast::clamp((((_125.fogAndShading.z > 1.5) ? length(in.input_away) : in.input_smoothColor.w) - _125.fogAndShading.x) / (_125.fogAndShading.y - _125.fogAndShading.x), 0.0, 1.0)));
     }
     else
     {
-        _1624 = _884;
+        _1626 = _884;
     }
-    out._entryPointOutput = float4(_1624, (_125.fogColor.w < 0.0) ? fast::clamp(2.5 * fast::max(_1624.x, fast::max(_1624.y, _1624.z)), 0.0, 1.0) : (1.0 - (_125.fogColor.w * fast::clamp(40.0 / in.input_smoothColor.w, 0.0, 1.0))));
+    out._entryPointOutput = float4(_1626, (_125.fogColor.w < 0.0) ? fast::clamp(2.5 * fast::max(_1626.x, fast::max(_1626.y, _1626.z)), 0.0, 1.0) : (1.0 - (_125.fogColor.w * fast::clamp(40.0 / in.input_smoothColor.w, 0.0, 1.0))));
     return out;
 }
 
 )MSL";
 
 constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
-    0x07230203, 0x00010000, 0x0008000b, 0x00000659,
+    0x07230203, 0x00010000, 0x0008000b, 0x0000065b,
     0x00000000, 0x00020011, 0x00000001, 0x0006000b,
     0x00000001, 0x4c534c47, 0x6474732e, 0x3035342e,
     0x00000000, 0x0003000e, 0x00000000, 0x00000001,
@@ -5798,12 +5800,12 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000003, 0x0000001b, 0x0004003b, 0x000002e7,
     0x000002e8, 0x00000003, 0x0006002c, 0x00000014,
     0x00000615, 0x00000068, 0x00000068, 0x00000068,
-    0x0005002c, 0x00000009, 0x00000617, 0x0000005d,
-    0x0000005d, 0x0004002b, 0x00000008, 0x00000618,
-    0x3e124925, 0x0004002b, 0x00000008, 0x00000619,
-    0x3be38e39, 0x00040020, 0x0000061a, 0x00000001,
-    0x00000008, 0x0004002b, 0x00000023, 0x00000644,
-    0x00000004, 0x0004002b, 0x00000023, 0x00000645,
+    0x0005002c, 0x00000009, 0x00000618, 0x0000005d,
+    0x0000005d, 0x0004002b, 0x00000008, 0x00000619,
+    0x3e124925, 0x0004002b, 0x00000008, 0x0000061a,
+    0x3be38e39, 0x00040020, 0x0000061b, 0x00000001,
+    0x00000008, 0x0004002b, 0x00000023, 0x00000646,
+    0x00000004, 0x0004002b, 0x00000023, 0x00000647,
     0x00000005, 0x00050036, 0x00000002, 0x00000004,
     0x00000000, 0x00000003, 0x000200f8, 0x00000005,
     0x0004003b, 0x00000015, 0x000003cf, 0x00000007,
@@ -5899,7 +5901,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000008, 0x000003e8, 0x000002e5, 0x000003e7,
     0x00050050, 0x00000009, 0x000003e9, 0x000003e3,
     0x000003e8, 0x00050041, 0x0000006f, 0x000003eb,
-    0x0000007d, 0x00000644, 0x0004003d, 0x0000001b,
+    0x0000007d, 0x00000646, 0x0004003d, 0x0000001b,
     0x000003ec, 0x000003eb, 0x0007004f, 0x00000009,
     0x000003ed, 0x000003ec, 0x000003ec, 0x00000000,
     0x00000001, 0x000500b8, 0x00000083, 0x000003ee,
@@ -5912,7 +5914,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000003f6, 0x000003ef, 0x000003f5, 0x00050094,
     0x00000008, 0x000003fb, 0x000002e5, 0x00000346,
     0x00060041, 0x0000002a, 0x000003fc, 0x0000007d,
-    0x00000645, 0x00000033, 0x0004003d, 0x00000008,
+    0x00000647, 0x00000033, 0x0004003d, 0x00000008,
     0x000003fd, 0x000003fc, 0x000500ba, 0x00000082,
     0x000003fe, 0x000003fb, 0x000003fd, 0x000500a6,
     0x00000082, 0x000003ff, 0x000003f6, 0x000003fe,
@@ -5936,7 +5938,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x0000002a, 0x0000041c, 0x00000028, 0x00000029,
     0x00000024, 0x0004003d, 0x00000008, 0x0000041d,
     0x0000041c, 0x000200f9, 0x0000041e, 0x000200f8,
-    0x0000041e, 0x000700f5, 0x00000009, 0x00000649,
+    0x0000041e, 0x000700f5, 0x00000009, 0x0000064b,
     0x000000bf, 0x00000401, 0x0000044c, 0x00000463,
     0x000700f5, 0x00000006, 0x000005ea, 0x00000052,
     0x00000401, 0x00000465, 0x00000463, 0x000700f5,
@@ -5994,7 +5996,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000463, 0x000200f8, 0x00000463, 0x00050080,
     0x00000006, 0x00000465, 0x000005ea, 0x00000029,
     0x000200f9, 0x0000041e, 0x000200f8, 0x00000466,
-    0x000700f5, 0x00000009, 0x00000648, 0x00000649,
+    0x000700f5, 0x00000009, 0x0000064a, 0x0000064b,
     0x0000041e, 0x0000044c, 0x00000461, 0x000700f5,
     0x00000008, 0x000005ee, 0x000005ef, 0x0000041e,
     0x00000459, 0x00000461, 0x000700f5, 0x00000008,
@@ -6033,14 +6035,14 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000043, 0x0004003d, 0x00000045, 0x00000542,
     0x00000047, 0x00050056, 0x00000049, 0x00000543,
     0x00000541, 0x00000542, 0x00050051, 0x00000008,
-    0x00000545, 0x00000648, 0x00000000, 0x0004006f,
+    0x00000545, 0x0000064a, 0x00000000, 0x0004006f,
     0x00000008, 0x00000547, 0x000005ea, 0x00050085,
     0x00000008, 0x00000549, 0x00000547, 0x0000041d,
     0x00050081, 0x00000008, 0x0000054a, 0x00000545,
     0x00000549, 0x00050085, 0x00000008, 0x0000054e,
     0x0000041b, 0x0000041d, 0x00050088, 0x00000008,
     0x0000054f, 0x0000054a, 0x0000054e, 0x00050051,
-    0x00000008, 0x00000551, 0x00000648, 0x00000001,
+    0x00000008, 0x00000551, 0x0000064a, 0x00000001,
     0x00050088, 0x00000008, 0x00000553, 0x00000551,
     0x0000041d, 0x00050085, 0x00000008, 0x00000556,
     0x0000005d, 0x00000480, 0x00060041, 0x0000002a,
@@ -6069,7 +6071,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x0000049c, 0x0000049b, 0x00000153, 0x00000154,
     0x00050050, 0x00000009, 0x0000049d, 0x00000499,
     0x0000049c, 0x00050081, 0x00000009, 0x00000569,
-    0x00000648, 0x0000049d, 0x00050085, 0x00000008,
+    0x0000064a, 0x0000049d, 0x00050085, 0x00000008,
     0x0000056f, 0x00000477, 0x00000499, 0x00050081,
     0x00000008, 0x00000570, 0x00000480, 0x0000056f,
     0x00050085, 0x00000008, 0x00000575, 0x0000047a,
@@ -6104,7 +6106,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000000, 0x000400fa, 0x000004b0, 0x000004b1,
     0x000004b2, 0x000200f8, 0x000004b1, 0x000200f9,
     0x00000528, 0x000200f8, 0x000004b2, 0x00050081,
-    0x00000009, 0x000004b5, 0x00000648, 0x00000617,
+    0x00000009, 0x000004b5, 0x0000064a, 0x00000618,
     0x0006000c, 0x00000009, 0x000004b6, 0x00000001,
     0x00000008, 0x000004b5, 0x00050083, 0x00000009,
     0x000004bb, 0x000004b5, 0x000004b6, 0x00050051,
@@ -6131,7 +6133,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000004d3, 0x00050083, 0x00000008, 0x000004d5,
     0x000004d4, 0x00000198, 0x00050081, 0x00000008,
     0x000004d8, 0x00000182, 0x000004bd, 0x00050085,
-    0x00000008, 0x000004d9, 0x000004d8, 0x00000618,
+    0x00000008, 0x000004d9, 0x000004d8, 0x00000619,
     0x00050041, 0x0000000b, 0x000004dc, 0x000003cf,
     0x000000af, 0x0004003d, 0x00000008, 0x000004dd,
     0x000004dc, 0x00050088, 0x00000008, 0x000004de,
@@ -6148,7 +6150,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00050083, 0x00000008, 0x000004e8, 0x000004e7,
     0x00000198, 0x00050081, 0x00000008, 0x000004eb,
     0x00000182, 0x000004c6, 0x00050085, 0x00000008,
-    0x000004ec, 0x000004eb, 0x00000618, 0x00050041,
+    0x000004ec, 0x000004eb, 0x00000619, 0x00050041,
     0x0000000b, 0x000004ef, 0x000003d0, 0x000000af,
     0x0004003d, 0x00000008, 0x000004f0, 0x000004ef,
     0x00050088, 0x00000008, 0x000004f1, 0x000004c6,
@@ -6173,7 +6175,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x0000051e, 0x000004fd, 0x00000000, 0x000400fa,
     0x000004fc, 0x000004fd, 0x0000051e, 0x000200f8,
     0x000004fd, 0x00050083, 0x00000009, 0x00000500,
-    0x000004b6, 0x00000617, 0x00050041, 0x0000000b,
+    0x000004b6, 0x00000618, 0x00050041, 0x0000000b,
     0x00000502, 0x000003d1, 0x000005f4, 0x0004003d,
     0x00000008, 0x00000503, 0x00000502, 0x00050041,
     0x0000000b, 0x00000505, 0x000003d2, 0x000005f2,
@@ -6181,7 +6183,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00050050, 0x00000009, 0x00000507, 0x00000503,
     0x00000506, 0x00050081, 0x00000009, 0x00000508,
     0x00000500, 0x00000507, 0x00050083, 0x00000009,
-    0x0000050a, 0x00000508, 0x00000648, 0x00050041,
+    0x0000050a, 0x00000508, 0x0000064a, 0x00050041,
     0x0000000b, 0x0000050c, 0x000003cf, 0x000005f4,
     0x0004003d, 0x00000008, 0x0000050d, 0x0000050c,
     0x00050041, 0x0000000b, 0x0000050f, 0x000003d0,
@@ -6223,7 +6225,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00050080, 0x00000006, 0x00000521, 0x000005f2,
     0x00000029, 0x000200f9, 0x000004f4, 0x000200f8,
     0x00000522, 0x00050085, 0x00000008, 0x00000524,
-    0x000005f3, 0x00000619, 0x00050083, 0x00000008,
+    0x000005f3, 0x0000061a, 0x00050083, 0x00000008,
     0x00000525, 0x00000139, 0x00000524, 0x00050085,
     0x00000008, 0x00000527, 0x00000525, 0x0000048b,
     0x000200f9, 0x00000528, 0x000200f8, 0x00000528,
@@ -6266,7 +6268,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000500ba, 0x00000082, 0x0000037b, 0x00000376,
     0x00000292, 0x0006000c, 0x00000008, 0x0000037e,
     0x00000001, 0x00000042, 0x000002e5, 0x00050041,
-    0x0000061a, 0x000005e8, 0x000002d3, 0x00000024,
+    0x0000061b, 0x000005e8, 0x000002d3, 0x00000024,
     0x0004003d, 0x00000008, 0x00000380, 0x000005e8,
     0x000600a9, 0x00000008, 0x00000381, 0x0000037b,
     0x0000037e, 0x00000380, 0x00060041, 0x0000002a,
@@ -6289,15 +6291,15 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x0008000c, 0x00000014, 0x00000393, 0x00000001,
     0x0000002e, 0x00000374, 0x00000390, 0x00000392,
     0x000200f9, 0x00000394, 0x000200f8, 0x00000394,
-    0x000700f5, 0x00000014, 0x00000658, 0x00000374,
+    0x000700f5, 0x00000014, 0x0000065a, 0x00000374,
     0x00000356, 0x00000393, 0x00000378, 0x00060041,
     0x0000002a, 0x00000395, 0x0000007d, 0x00000052,
     0x00000024, 0x0004003d, 0x00000008, 0x00000396,
     0x00000395, 0x000500b8, 0x00000082, 0x00000397,
     0x00000396, 0x00000068, 0x00050051, 0x00000008,
-    0x00000399, 0x00000658, 0x00000000, 0x00050051,
-    0x00000008, 0x0000039b, 0x00000658, 0x00000001,
-    0x00050051, 0x00000008, 0x0000039d, 0x00000658,
+    0x00000399, 0x0000065a, 0x00000000, 0x00050051,
+    0x00000008, 0x0000039b, 0x0000065a, 0x00000001,
+    0x00050051, 0x00000008, 0x0000039d, 0x0000065a,
     0x00000002, 0x0007000c, 0x00000008, 0x0000039e,
     0x00000001, 0x00000028, 0x0000039b, 0x0000039d,
     0x0007000c, 0x00000008, 0x0000039f, 0x00000001,
@@ -6305,7 +6307,7 @@ constexpr auto SHADOWED_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000008, 0x000003a0, 0x000002b1, 0x0000039f,
     0x0008000c, 0x00000008, 0x000003a1, 0x00000001,
     0x0000002b, 0x000003a0, 0x00000068, 0x00000139,
-    0x00050041, 0x0000061a, 0x000005e9, 0x000002d3,
+    0x00050041, 0x0000061b, 0x000005e9, 0x000002d3,
     0x00000024, 0x0004003d, 0x00000008, 0x000003a5,
     0x000005e9, 0x00050088, 0x00000008, 0x000003a6,
     0x000002be, 0x000003a5, 0x0008000c, 0x00000008,
@@ -6839,15 +6841,15 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 break;
             }
             int _1786;
-            float2 _1880;
-            _1880 = float2(0.0);
+            float2 _1882;
+            _1882 = float2(0.0);
             _1786 = 0;
             float2 _1371;
             float _1384;
             float _1389;
             float _1788;
             float _1790;
-            float2 _1879;
+            float2 _1881;
             float _1789 = 0.0;
             float _1791 = 0.0;
             int _1329;
@@ -6863,12 +6865,12 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                     _1389 = dot(_1340, _40.lightAhead.xyz);
                     if (_1384 > 4.0)
                     {
-                        _1879 = _1371;
+                        _1881 = _1371;
                         _1790 = _1384;
                         _1788 = _1389;
                         break;
                     }
-                    _1880 = _1371;
+                    _1882 = _1371;
                     _1786++;
                     _1791 = _1384;
                     _1789 = _1389;
@@ -6876,7 +6878,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 }
                 else
                 {
-                    _1879 = _1880;
+                    _1881 = _1882;
                     _1790 = _1791;
                     _1788 = _1789;
                     break;
@@ -6896,12 +6898,12 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
             float _1629 = _40.lightRight.w * _40.lightUp.w;
             float _1641 = 0.5 + ((0.5 * _1423) / _40.lightAhead.w);
             float _1793;
-            _1793 = spvDepthCast(depths).sample_compare(depthsSampler, float3((_1879.x + _1624) / _1629, _1879.y / _40.lightUp.w, _1641).xy, _1641, level(0.0));
+            _1793 = spvDepthCast(depths).sample_compare(depthsSampler, float3((_1881.x + _1624) / _1629, _1881.y / _40.lightUp.w, _1641).xy, _1641, level(0.0));
             for (int _1792 = 0; _1792 < 4; )
             {
                 float _1448 = (spvSMod(_1792, 2) == 0) ? (-1.75) : 1.75;
                 float _1451 = (_1792 < 2) ? (-1.75) : 1.75;
-                float2 _1656 = _1879 + float2(_1448, _1451);
+                float2 _1656 = _1881 + float2(_1448, _1451);
                 float _1695 = 0.5 + ((0.5 * ((_1423 + (_1414 * _1448)) - (_1417 * _1451))) / _40.lightAhead.w);
                 _1793 += spvDepthCast(depths).sample_compare(depthsSampler, float3((_1656.x + _1624) / _1629, _1656.y / _40.lightUp.w, _1695).xy, _1695, level(0.0));
                 _1792++;
@@ -6917,7 +6919,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 _1805 = 0.0;
                 break;
             }
-            float2 _1476 = _1879 + float2(0.5);
+            float2 _1476 = _1881 + float2(0.5);
             float2 _1477 = floor(_1476);
             float2 _1482 = _1476 - _1477;
             float _1484 = _1482.x;
@@ -6939,7 +6941,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 for (int _1796 = 0; _1796 < 3; )
                 {
                     float2 _1559 = (_1477 - float2(0.5)) + float2(_1248[_1796], _1249[_1794]);
-                    float2 _1561 = _1559 - _1879;
+                    float2 _1561 = _1559 - _1881;
                     float _1749 = 0.5 + ((0.5 * ((_1423 + (_1409.x * _1561.x)) - (_1409.y * _1561.y))) / _40.lightAhead.w);
                     _1804 += ((_1246[_1796] * _1247[_1794]) * spvDepthCast(depths).sample_compare(depthsSampler, float3((_1559.x + _1624) / _1629, _1559.y / _40.lightUp.w, _1749).xy, _1749, level(0.0)));
                     _1796++;
@@ -6962,23 +6964,23 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
     float _1091 = 1.0 - fast::clamp(-dot(_1033, _1030), 0.0, 1.0);
     float3 _1105 = fast::clamp((select(in.input_smoothColor.xyz, in.input_flatColor.xyz, bool3(_125.fogAndShading.w > 0.5)) * picture.sample(pictureSampler, in.input_place).xyz) * (_1814 - ((float3(1.0) - _40.left.xyz) * _1812)), float3(0.0), float3(1.0));
     float3 _1155 = fast::clamp((_1105 + (fast::clamp(surroundings.sample(surroundingsSampler, (float2(0.5) + (((_1040 / float2(length(_1040))) * sqrt(fast::clamp(0.5 - (0.5 * _1036.y), 0.0, 1.0))) * 0.5)), level(log2(fast::max((fast::max(length(dfdx(_1036)), length(dfdy(_1036))) * 0.25) * float(uint2(surroundings.get_width(), surroundings.get_height()).x), 1.0)))).xyz * mix(_125.mirror.x, _125.mirror.y, (_1091 * _1091) * _1091), float3(0.0), float3(1.0)) * (float3(1.0) - _1105))) + ((fast::clamp(_125.shine.xyz * powr(fast::clamp(dot(_1030, fast::normalize(_125.towardsLight.xyz - _1033)), 0.0, 1.0), _125.towardsLight.w), float3(0.0), float3(1.0)) * fast::clamp(5.0 * dot(_1030, _125.towardsLight.xyz), 0.0, 1.0)) * (1.0 - _1812)), float3(0.0), float3(1.0));
-    float3 _1904;
+    float3 _1906;
     if (_125.fogAndShading.z > 0.5)
     {
-        _1904 = mix(_1155, _125.fogColor.xyz, float3(fast::clamp((((_125.fogAndShading.z > 1.5) ? length(in.input_away) : in.input_smoothColor.w) - _125.fogAndShading.x) / (_125.fogAndShading.y - _125.fogAndShading.x), 0.0, 1.0)));
+        _1906 = mix(_1155, _125.fogColor.xyz, float3(fast::clamp((((_125.fogAndShading.z > 1.5) ? length(in.input_away) : in.input_smoothColor.w) - _125.fogAndShading.x) / (_125.fogAndShading.y - _125.fogAndShading.x), 0.0, 1.0)));
     }
     else
     {
-        _1904 = _1155;
+        _1906 = _1155;
     }
-    out._entryPointOutput = float4(_1904, (_125.fogColor.w < 0.0) ? fast::clamp(2.5 * fast::max(_1904.x, fast::max(_1904.y, _1904.z)), 0.0, 1.0) : (1.0 - (_125.fogColor.w * fast::clamp(40.0 / in.input_smoothColor.w, 0.0, 1.0))));
+    out._entryPointOutput = float4(_1906, (_125.fogColor.w < 0.0) ? fast::clamp(2.5 * fast::max(_1906.x, fast::max(_1906.y, _1906.z)), 0.0, 1.0) : (1.0 - (_125.fogColor.w * fast::clamp(40.0 / in.input_smoothColor.w, 0.0, 1.0))));
     return out;
 }
 
 )MSL";
 
 constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
-    0x07230203, 0x00010000, 0x0008000b, 0x00000771,
+    0x07230203, 0x00010000, 0x0008000b, 0x00000773,
     0x00000000, 0x00020011, 0x00000001, 0x00020011,
     0x00000032, 0x0006000b, 0x00000001, 0x4c534c47,
     0x6474732e, 0x3035342e, 0x00000000, 0x0003000e,
@@ -7166,9 +7168,9 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x0005002c, 0x00000009, 0x0000071e, 0x0000005d,
     0x0000005d, 0x0006002c, 0x00000014, 0x0000071f,
     0x00000068, 0x00000068, 0x00000068, 0x0004002b,
-    0x00000008, 0x00000721, 0x3e124925, 0x0004002b,
-    0x00000008, 0x00000722, 0x3be38e39, 0x00040020,
-    0x00000723, 0x00000001, 0x00000008, 0x00050036,
+    0x00000008, 0x00000722, 0x3e124925, 0x0004002b,
+    0x00000008, 0x00000723, 0x3be38e39, 0x00040020,
+    0x00000724, 0x00000001, 0x00000008, 0x00050036,
     0x00000002, 0x00000004, 0x00000000, 0x00000003,
     0x000200f8, 0x00000005, 0x0004003b, 0x00000015,
     0x000004de, 0x00000007, 0x0004003b, 0x00000015,
@@ -7298,7 +7300,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x0000002a, 0x0000052b, 0x00000028, 0x00000029,
     0x00000024, 0x0004003d, 0x00000008, 0x0000052c,
     0x0000052b, 0x000200f9, 0x0000052d, 0x000200f8,
-    0x0000052d, 0x000700f5, 0x00000009, 0x00000758,
+    0x0000052d, 0x000700f5, 0x00000009, 0x0000075a,
     0x000000bf, 0x00000510, 0x0000055b, 0x00000572,
     0x000700f5, 0x00000006, 0x000006fa, 0x00000052,
     0x00000510, 0x00000574, 0x00000572, 0x000700f5,
@@ -7356,7 +7358,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000572, 0x000200f8, 0x00000572, 0x00050080,
     0x00000006, 0x00000574, 0x000006fa, 0x00000029,
     0x000200f9, 0x0000052d, 0x000200f8, 0x00000575,
-    0x000700f5, 0x00000009, 0x00000757, 0x00000758,
+    0x000700f5, 0x00000009, 0x00000759, 0x0000075a,
     0x0000052d, 0x0000055b, 0x00000570, 0x000700f5,
     0x00000008, 0x000006fe, 0x000006ff, 0x0000052d,
     0x00000568, 0x00000570, 0x000700f5, 0x00000008,
@@ -7395,14 +7397,14 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000043, 0x0004003d, 0x00000045, 0x00000651,
     0x00000047, 0x00050056, 0x00000049, 0x00000652,
     0x00000650, 0x00000651, 0x00050051, 0x00000008,
-    0x00000654, 0x00000757, 0x00000000, 0x0004006f,
+    0x00000654, 0x00000759, 0x00000000, 0x0004006f,
     0x00000008, 0x00000656, 0x000006fa, 0x00050085,
     0x00000008, 0x00000658, 0x00000656, 0x0000052c,
     0x00050081, 0x00000008, 0x00000659, 0x00000654,
     0x00000658, 0x00050085, 0x00000008, 0x0000065d,
     0x0000052a, 0x0000052c, 0x00050088, 0x00000008,
     0x0000065e, 0x00000659, 0x0000065d, 0x00050051,
-    0x00000008, 0x00000660, 0x00000757, 0x00000001,
+    0x00000008, 0x00000660, 0x00000759, 0x00000001,
     0x00050088, 0x00000008, 0x00000662, 0x00000660,
     0x0000052c, 0x00050085, 0x00000008, 0x00000665,
     0x0000005d, 0x0000058f, 0x00060041, 0x0000002a,
@@ -7431,7 +7433,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000005ab, 0x000005aa, 0x00000153, 0x00000154,
     0x00050050, 0x00000009, 0x000005ac, 0x000005a8,
     0x000005ab, 0x00050081, 0x00000009, 0x00000678,
-    0x00000757, 0x000005ac, 0x00050085, 0x00000008,
+    0x00000759, 0x000005ac, 0x00050085, 0x00000008,
     0x0000067e, 0x00000586, 0x000005a8, 0x00050081,
     0x00000008, 0x0000067f, 0x0000058f, 0x0000067e,
     0x00050085, 0x00000008, 0x00000684, 0x00000589,
@@ -7466,7 +7468,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000000, 0x000400fa, 0x000005bf, 0x000005c0,
     0x000005c1, 0x000200f8, 0x000005c0, 0x000200f9,
     0x00000637, 0x000200f8, 0x000005c1, 0x00050081,
-    0x00000009, 0x000005c4, 0x00000757, 0x0000071e,
+    0x00000009, 0x000005c4, 0x00000759, 0x0000071e,
     0x0006000c, 0x00000009, 0x000005c5, 0x00000001,
     0x00000008, 0x000005c4, 0x00050083, 0x00000009,
     0x000005ca, 0x000005c4, 0x000005c5, 0x00050051,
@@ -7493,7 +7495,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000005e2, 0x00050083, 0x00000008, 0x000005e4,
     0x000005e3, 0x00000198, 0x00050081, 0x00000008,
     0x000005e7, 0x00000182, 0x000005cc, 0x00050085,
-    0x00000008, 0x000005e8, 0x000005e7, 0x00000721,
+    0x00000008, 0x000005e8, 0x000005e7, 0x00000722,
     0x00050041, 0x0000000b, 0x000005eb, 0x000004de,
     0x000000af, 0x0004003d, 0x00000008, 0x000005ec,
     0x000005eb, 0x00050088, 0x00000008, 0x000005ed,
@@ -7510,7 +7512,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00050083, 0x00000008, 0x000005f7, 0x000005f6,
     0x00000198, 0x00050081, 0x00000008, 0x000005fa,
     0x00000182, 0x000005d5, 0x00050085, 0x00000008,
-    0x000005fb, 0x000005fa, 0x00000721, 0x00050041,
+    0x000005fb, 0x000005fa, 0x00000722, 0x00050041,
     0x0000000b, 0x000005fe, 0x000004df, 0x000000af,
     0x0004003d, 0x00000008, 0x000005ff, 0x000005fe,
     0x00050088, 0x00000008, 0x00000600, 0x000005d5,
@@ -7543,7 +7545,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00050050, 0x00000009, 0x00000616, 0x00000612,
     0x00000615, 0x00050081, 0x00000009, 0x00000617,
     0x0000060f, 0x00000616, 0x00050083, 0x00000009,
-    0x00000619, 0x00000617, 0x00000757, 0x00050041,
+    0x00000619, 0x00000617, 0x00000759, 0x00050041,
     0x0000000b, 0x0000061b, 0x000004de, 0x00000704,
     0x0004003d, 0x00000008, 0x0000061c, 0x0000061b,
     0x00050041, 0x0000000b, 0x0000061e, 0x000004df,
@@ -7585,7 +7587,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00050080, 0x00000006, 0x00000630, 0x00000702,
     0x00000029, 0x000200f9, 0x00000603, 0x000200f8,
     0x00000631, 0x00050085, 0x00000008, 0x00000633,
-    0x00000703, 0x00000722, 0x00050083, 0x00000008,
+    0x00000703, 0x00000723, 0x00050083, 0x00000008,
     0x00000634, 0x00000139, 0x00000633, 0x00050085,
     0x00000008, 0x00000636, 0x00000634, 0x0000059a,
     0x000200f9, 0x00000637, 0x000200f8, 0x00000637,
@@ -7726,7 +7728,7 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000200f8, 0x00000487, 0x000500ba, 0x00000082,
     0x0000048a, 0x00000485, 0x0000031c, 0x0006000c,
     0x00000008, 0x0000048d, 0x00000001, 0x00000042,
-    0x0000036f, 0x00050041, 0x00000723, 0x000006f8,
+    0x0000036f, 0x00050041, 0x00000724, 0x000006f8,
     0x0000035d, 0x00000024, 0x0004003d, 0x00000008,
     0x0000048f, 0x000006f8, 0x000600a9, 0x00000008,
     0x00000490, 0x0000048a, 0x0000048d, 0x0000048f,
@@ -7750,22 +7752,22 @@ constexpr auto SHADOWEDMIRROR_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000004a2, 0x00000001, 0x0000002e, 0x00000483,
     0x0000049f, 0x000004a1, 0x000200f9, 0x000004a3,
     0x000200f8, 0x000004a3, 0x000700f5, 0x00000014,
-    0x00000770, 0x00000483, 0x000003ef, 0x000004a2,
+    0x00000772, 0x00000483, 0x000003ef, 0x000004a2,
     0x00000487, 0x00060041, 0x0000002a, 0x000004a4,
     0x0000007d, 0x00000052, 0x00000024, 0x0004003d,
     0x00000008, 0x000004a5, 0x000004a4, 0x000500b8,
     0x00000082, 0x000004a6, 0x000004a5, 0x00000068,
-    0x00050051, 0x00000008, 0x000004a8, 0x00000770,
+    0x00050051, 0x00000008, 0x000004a8, 0x00000772,
     0x00000000, 0x00050051, 0x00000008, 0x000004aa,
-    0x00000770, 0x00000001, 0x00050051, 0x00000008,
-    0x000004ac, 0x00000770, 0x00000002, 0x0007000c,
+    0x00000772, 0x00000001, 0x00050051, 0x00000008,
+    0x000004ac, 0x00000772, 0x00000002, 0x0007000c,
     0x00000008, 0x000004ad, 0x00000001, 0x00000028,
     0x000004aa, 0x000004ac, 0x0007000c, 0x00000008,
     0x000004ae, 0x00000001, 0x00000028, 0x000004a8,
     0x000004ad, 0x00050085, 0x00000008, 0x000004af,
     0x0000033b, 0x000004ae, 0x0008000c, 0x00000008,
     0x000004b0, 0x00000001, 0x0000002b, 0x000004af,
-    0x00000068, 0x00000139, 0x00050041, 0x00000723,
+    0x00000068, 0x00000139, 0x00050041, 0x00000724,
     0x000006f9, 0x0000035d, 0x00000024, 0x0004003d,
     0x00000008, 0x000004b4, 0x000006f9, 0x00050088,
     0x00000008, 0x000004b5, 0x00000348, 0x000004b4,
@@ -8363,15 +8365,15 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 break;
             }
             int _1458;
-            float2 _1552;
-            _1552 = float2(0.0);
+            float2 _1554;
+            _1554 = float2(0.0);
             _1458 = 0;
             float2 _1056;
             float _1069;
             float _1074;
             float _1460;
             float _1462;
-            float2 _1551;
+            float2 _1553;
             float _1461 = 0.0;
             float _1463 = 0.0;
             int _1014;
@@ -8387,12 +8389,12 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                     _1074 = dot(_1025, _40.lightAhead.xyz);
                     if (_1069 > 4.0)
                     {
-                        _1551 = _1056;
+                        _1553 = _1056;
                         _1462 = _1069;
                         _1460 = _1074;
                         break;
                     }
-                    _1552 = _1056;
+                    _1554 = _1056;
                     _1458++;
                     _1463 = _1069;
                     _1461 = _1074;
@@ -8400,7 +8402,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 }
                 else
                 {
-                    _1551 = _1552;
+                    _1553 = _1554;
                     _1462 = _1463;
                     _1460 = _1461;
                     break;
@@ -8420,12 +8422,12 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
             float _1314 = _40.lightRight.w * _40.lightUp.w;
             float _1326 = 0.5 + ((0.5 * _1108) / _40.lightAhead.w);
             float _1465;
-            _1465 = spvDepthCast(depths).sample_compare(depthsSampler, float3((_1551.x + _1309) / _1314, _1551.y / _40.lightUp.w, _1326).xy, _1326, level(0.0));
+            _1465 = spvDepthCast(depths).sample_compare(depthsSampler, float3((_1553.x + _1309) / _1314, _1553.y / _40.lightUp.w, _1326).xy, _1326, level(0.0));
             for (int _1464 = 0; _1464 < 4; )
             {
                 float _1133 = (spvSMod(_1464, 2) == 0) ? (-1.75) : 1.75;
                 float _1136 = (_1464 < 2) ? (-1.75) : 1.75;
-                float2 _1341 = _1551 + float2(_1133, _1136);
+                float2 _1341 = _1553 + float2(_1133, _1136);
                 float _1380 = 0.5 + ((0.5 * ((_1108 + (_1099 * _1133)) - (_1102 * _1136))) / _40.lightAhead.w);
                 _1465 += spvDepthCast(depths).sample_compare(depthsSampler, float3((_1341.x + _1309) / _1314, _1341.y / _40.lightUp.w, _1380).xy, _1380, level(0.0));
                 _1464++;
@@ -8441,7 +8443,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 _1477 = 0.0;
                 break;
             }
-            float2 _1161 = _1551 + float2(0.5);
+            float2 _1161 = _1553 + float2(0.5);
             float2 _1162 = floor(_1161);
             float2 _1167 = _1161 - _1162;
             float _1169 = _1167.x;
@@ -8463,7 +8465,7 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
                 for (int _1468 = 0; _1468 < 3; )
                 {
                     float2 _1244 = (_1162 - float2(0.5)) + float2(_933[_1468], _934[_1466]);
-                    float2 _1246 = _1244 - _1551;
+                    float2 _1246 = _1244 - _1553;
                     float _1434 = 0.5 + ((0.5 * ((_1108 + (_1094.x * _1246.x)) - (_1094.y * _1246.y))) / _40.lightAhead.w);
                     _1476 += ((_931[_1468] * _932[_1466]) * spvDepthCast(depths).sample_compare(depthsSampler, float3((_1244.x + _1309) / _1314, _1244.y / _40.lightUp.w, _1434).xy, _1434, level(0.0)));
                     _1468++;
@@ -8481,23 +8483,23 @@ fragment main0_out main0(main0_in in [[stage_in]], constant Look& _125 [[buffer(
     }
     float4 _826 = picture.sample(pictureSampler, in.input_place);
     float3 _840 = fast::clamp((in.input_smoothColor.xyz * _826.xyz) * (_1486 - ((float3(1.0) - _40.left.xyz) * _1484)), float3(0.0), float3(1.0));
-    float3 _1567;
+    float3 _1569;
     if (_125.fogAndShading.z > 0.5)
     {
-        _1567 = mix(_840, _125.fogColor.xyz, float3(fast::clamp((((_125.fogAndShading.z > 1.5) ? length(in.input_away) : in.input_smoothColor.w) - _125.fogAndShading.x) / (_125.fogAndShading.y - _125.fogAndShading.x), 0.0, 1.0)));
+        _1569 = mix(_840, _125.fogColor.xyz, float3(fast::clamp((((_125.fogAndShading.z > 1.5) ? length(in.input_away) : in.input_smoothColor.w) - _125.fogAndShading.x) / (_125.fogAndShading.y - _125.fogAndShading.x), 0.0, 1.0)));
     }
     else
     {
-        _1567 = _840;
+        _1569 = _840;
     }
-    out._entryPointOutput = float4(_1567, (_125.fogColor.w < 0.0) ? fast::clamp(2.5 * fast::max(_1567.x, fast::max(_1567.y, _1567.z)), 0.0, 1.0) : (1.0 - (_125.fogColor.w * fast::clamp(40.0 / in.input_smoothColor.w, 0.0, 1.0))));
+    out._entryPointOutput = float4(_1569, (_125.fogColor.w < 0.0) ? fast::clamp(2.5 * fast::max(_1569.x, fast::max(_1569.y, _1569.z)), 0.0, 1.0) : (1.0 - (_125.fogColor.w * fast::clamp(40.0 / in.input_smoothColor.w, 0.0, 1.0))));
     return out;
 }
 
 )MSL";
 
 constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
-    0x07230203, 0x00010000, 0x0008000b, 0x00000620,
+    0x07230203, 0x00010000, 0x0008000b, 0x00000622,
     0x00000000, 0x00020011, 0x00000001, 0x0006000b,
     0x00000001, 0x4c534c47, 0x6474732e, 0x3035342e,
     0x00000000, 0x0003000e, 0x00000000, 0x00000001,
@@ -8647,12 +8649,12 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000002c7, 0x000002c8, 0x00000001, 0x00040020,
     0x000002cb, 0x00000003, 0x0000001b, 0x0004003b,
     0x000002cb, 0x000002cc, 0x00000003, 0x0005002c,
-    0x00000009, 0x000005de, 0x0000005d, 0x0000005d,
-    0x0004002b, 0x00000008, 0x000005df, 0x3e124925,
-    0x0004002b, 0x00000008, 0x000005e0, 0x3be38e39,
-    0x00040020, 0x000005e1, 0x00000001, 0x00000008,
-    0x0004002b, 0x00000023, 0x0000060b, 0x00000004,
-    0x0004002b, 0x00000023, 0x0000060c, 0x00000005,
+    0x00000009, 0x000005df, 0x0000005d, 0x0000005d,
+    0x0004002b, 0x00000008, 0x000005e0, 0x3e124925,
+    0x0004002b, 0x00000008, 0x000005e1, 0x3be38e39,
+    0x00040020, 0x000005e2, 0x00000001, 0x00000008,
+    0x0004002b, 0x00000023, 0x0000060d, 0x00000004,
+    0x0004002b, 0x00000023, 0x0000060e, 0x00000005,
     0x00050036, 0x00000002, 0x00000004, 0x00000000,
     0x00000003, 0x000200f8, 0x00000005, 0x0004003b,
     0x00000015, 0x000003a3, 0x00000007, 0x0004003b,
@@ -8734,7 +8736,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000002, 0x00050094, 0x00000008, 0x000003bc,
     0x000002c9, 0x000003bb, 0x00050050, 0x00000009,
     0x000003bd, 0x000003b7, 0x000003bc, 0x00050041,
-    0x0000006f, 0x000003bf, 0x0000007d, 0x0000060b,
+    0x0000006f, 0x000003bf, 0x0000007d, 0x0000060d,
     0x0004003d, 0x0000001b, 0x000003c0, 0x000003bf,
     0x0007004f, 0x00000009, 0x000003c1, 0x000003c0,
     0x000003c0, 0x00000000, 0x00000001, 0x000500b8,
@@ -8747,7 +8749,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000500a6, 0x00000082, 0x000003ca, 0x000003c3,
     0x000003c9, 0x00050094, 0x00000008, 0x000003cf,
     0x000002c9, 0x0000031a, 0x00060041, 0x0000002a,
-    0x000003d0, 0x0000007d, 0x0000060c, 0x00000033,
+    0x000003d0, 0x0000007d, 0x0000060e, 0x00000033,
     0x0004003d, 0x00000008, 0x000003d1, 0x000003d0,
     0x000500ba, 0x00000082, 0x000003d2, 0x000003cf,
     0x000003d1, 0x000500a6, 0x00000082, 0x000003d3,
@@ -8772,7 +8774,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000028, 0x00000029, 0x00000024, 0x0004003d,
     0x00000008, 0x000003f1, 0x000003f0, 0x000200f9,
     0x000003f2, 0x000200f8, 0x000003f2, 0x000700f5,
-    0x00000009, 0x00000610, 0x000000bf, 0x000003d5,
+    0x00000009, 0x00000612, 0x000000bf, 0x000003d5,
     0x00000420, 0x00000437, 0x000700f5, 0x00000006,
     0x000005b2, 0x00000052, 0x000003d5, 0x00000439,
     0x00000437, 0x000700f5, 0x00000008, 0x000005b7,
@@ -8830,7 +8832,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000437, 0x00050080, 0x00000006, 0x00000439,
     0x000005b2, 0x00000029, 0x000200f9, 0x000003f2,
     0x000200f8, 0x0000043a, 0x000700f5, 0x00000009,
-    0x0000060f, 0x00000610, 0x000003f2, 0x00000420,
+    0x00000611, 0x00000612, 0x000003f2, 0x00000420,
     0x00000435, 0x000700f5, 0x00000008, 0x000005b6,
     0x000005b7, 0x000003f2, 0x0000042d, 0x00000435,
     0x000700f5, 0x00000008, 0x000005b4, 0x000005b5,
@@ -8868,7 +8870,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000041, 0x00000515, 0x00000043, 0x0004003d,
     0x00000045, 0x00000516, 0x00000047, 0x00050056,
     0x00000049, 0x00000517, 0x00000515, 0x00000516,
-    0x00050051, 0x00000008, 0x00000519, 0x0000060f,
+    0x00050051, 0x00000008, 0x00000519, 0x00000611,
     0x00000000, 0x0004006f, 0x00000008, 0x0000051b,
     0x000005b2, 0x00050085, 0x00000008, 0x0000051d,
     0x0000051b, 0x000003f1, 0x00050081, 0x00000008,
@@ -8876,7 +8878,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000008, 0x00000522, 0x000003ef, 0x000003f1,
     0x00050088, 0x00000008, 0x00000523, 0x0000051e,
     0x00000522, 0x00050051, 0x00000008, 0x00000525,
-    0x0000060f, 0x00000001, 0x00050088, 0x00000008,
+    0x00000611, 0x00000001, 0x00050088, 0x00000008,
     0x00000527, 0x00000525, 0x000003f1, 0x00050085,
     0x00000008, 0x0000052a, 0x0000005d, 0x00000454,
     0x00060041, 0x0000002a, 0x0000052b, 0x00000028,
@@ -8904,7 +8906,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000600a9, 0x00000008, 0x00000470, 0x0000046f,
     0x00000153, 0x00000154, 0x00050050, 0x00000009,
     0x00000471, 0x0000046d, 0x00000470, 0x00050081,
-    0x00000009, 0x0000053d, 0x0000060f, 0x00000471,
+    0x00000009, 0x0000053d, 0x00000611, 0x00000471,
     0x00050085, 0x00000008, 0x00000543, 0x0000044b,
     0x0000046d, 0x00050081, 0x00000008, 0x00000544,
     0x00000454, 0x00000543, 0x00050085, 0x00000008,
@@ -8940,7 +8942,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000484, 0x00000485, 0x00000486, 0x000200f8,
     0x00000485, 0x000200f9, 0x000004fc, 0x000200f8,
     0x00000486, 0x00050081, 0x00000009, 0x00000489,
-    0x0000060f, 0x000005de, 0x0006000c, 0x00000009,
+    0x00000611, 0x000005df, 0x0006000c, 0x00000009,
     0x0000048a, 0x00000001, 0x00000008, 0x00000489,
     0x00050083, 0x00000009, 0x0000048f, 0x00000489,
     0x0000048a, 0x00050051, 0x00000008, 0x00000491,
@@ -8967,7 +8969,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000008, 0x000004a9, 0x000004a8, 0x00000198,
     0x00050081, 0x00000008, 0x000004ac, 0x00000182,
     0x00000491, 0x00050085, 0x00000008, 0x000004ad,
-    0x000004ac, 0x000005df, 0x00050041, 0x0000000b,
+    0x000004ac, 0x000005e0, 0x00050041, 0x0000000b,
     0x000004b0, 0x000003a3, 0x000000af, 0x0004003d,
     0x00000008, 0x000004b1, 0x000004b0, 0x00050088,
     0x00000008, 0x000004b2, 0x00000491, 0x000004b1,
@@ -8984,7 +8986,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000004bc, 0x000004bb, 0x00000198, 0x00050081,
     0x00000008, 0x000004bf, 0x00000182, 0x0000049a,
     0x00050085, 0x00000008, 0x000004c0, 0x000004bf,
-    0x000005df, 0x00050041, 0x0000000b, 0x000004c3,
+    0x000005e0, 0x00050041, 0x0000000b, 0x000004c3,
     0x000003a4, 0x000000af, 0x0004003d, 0x00000008,
     0x000004c4, 0x000004c3, 0x00050088, 0x00000008,
     0x000004c5, 0x0000049a, 0x000004c4, 0x00050081,
@@ -9008,7 +9010,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000001c8, 0x000400f6, 0x000004f2, 0x000004d1,
     0x00000000, 0x000400fa, 0x000004d0, 0x000004d1,
     0x000004f2, 0x000200f8, 0x000004d1, 0x00050083,
-    0x00000009, 0x000004d4, 0x0000048a, 0x000005de,
+    0x00000009, 0x000004d4, 0x0000048a, 0x000005df,
     0x00050041, 0x0000000b, 0x000004d6, 0x000003a5,
     0x000005bc, 0x0004003d, 0x00000008, 0x000004d7,
     0x000004d6, 0x00050041, 0x0000000b, 0x000004d9,
@@ -9017,7 +9019,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000004db, 0x000004d7, 0x000004da, 0x00050081,
     0x00000009, 0x000004dc, 0x000004d4, 0x000004db,
     0x00050083, 0x00000009, 0x000004de, 0x000004dc,
-    0x0000060f, 0x00050041, 0x0000000b, 0x000004e0,
+    0x00000611, 0x00050041, 0x0000000b, 0x000004e0,
     0x000003a3, 0x000005bc, 0x0004003d, 0x00000008,
     0x000004e1, 0x000004e0, 0x00050041, 0x0000000b,
     0x000004e3, 0x000003a4, 0x000005ba, 0x0004003d,
@@ -9058,7 +9060,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x000200f8, 0x000004f3, 0x00050080, 0x00000006,
     0x000004f5, 0x000005ba, 0x00000029, 0x000200f9,
     0x000004c8, 0x000200f8, 0x000004f6, 0x00050085,
-    0x00000008, 0x000004f8, 0x000005bb, 0x000005e0,
+    0x00000008, 0x000004f8, 0x000005bb, 0x000005e1,
     0x00050083, 0x00000008, 0x000004f9, 0x00000139,
     0x000004f8, 0x00050085, 0x00000008, 0x000004fb,
     0x000004f9, 0x0000045f, 0x000200f9, 0x000004fc,
@@ -9097,7 +9099,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000368, 0x000200f8, 0x0000034c, 0x000500ba,
     0x00000082, 0x0000034f, 0x0000034a, 0x0000027f,
     0x0006000c, 0x00000008, 0x00000352, 0x00000001,
-    0x00000042, 0x000002c9, 0x00050041, 0x000005e1,
+    0x00000042, 0x000002c9, 0x00050041, 0x000005e2,
     0x000005b0, 0x000002c0, 0x00000024, 0x0004003d,
     0x00000008, 0x00000354, 0x000005b0, 0x000600a9,
     0x00000008, 0x00000355, 0x0000034f, 0x00000352,
@@ -9121,15 +9123,15 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000014, 0x00000367, 0x00000001, 0x0000002e,
     0x00000348, 0x00000364, 0x00000366, 0x000200f9,
     0x00000368, 0x000200f8, 0x00000368, 0x000700f5,
-    0x00000014, 0x0000061f, 0x00000348, 0x0000032a,
+    0x00000014, 0x00000621, 0x00000348, 0x0000032a,
     0x00000367, 0x0000034c, 0x00060041, 0x0000002a,
     0x00000369, 0x0000007d, 0x00000052, 0x00000024,
     0x0004003d, 0x00000008, 0x0000036a, 0x00000369,
     0x000500b8, 0x00000082, 0x0000036b, 0x0000036a,
     0x00000068, 0x00050051, 0x00000008, 0x0000036d,
-    0x0000061f, 0x00000000, 0x00050051, 0x00000008,
-    0x0000036f, 0x0000061f, 0x00000001, 0x00050051,
-    0x00000008, 0x00000371, 0x0000061f, 0x00000002,
+    0x00000621, 0x00000000, 0x00050051, 0x00000008,
+    0x0000036f, 0x00000621, 0x00000001, 0x00050051,
+    0x00000008, 0x00000371, 0x00000621, 0x00000002,
     0x0007000c, 0x00000008, 0x00000372, 0x00000001,
     0x00000028, 0x0000036f, 0x00000371, 0x0007000c,
     0x00000008, 0x00000373, 0x00000001, 0x00000028,
@@ -9137,7 +9139,7 @@ constexpr auto SHADOWEDPLAIN_FRAG_SPIRV = std::to_array<std::uint32_t>({
     0x00000374, 0x0000029e, 0x00000373, 0x0008000c,
     0x00000008, 0x00000375, 0x00000001, 0x0000002b,
     0x00000374, 0x00000068, 0x00000139, 0x00050041,
-    0x000005e1, 0x000005b1, 0x000002c0, 0x00000024,
+    0x000005e2, 0x000005b1, 0x000002c0, 0x00000024,
     0x0004003d, 0x00000008, 0x00000379, 0x000005b1,
     0x00050088, 0x00000008, 0x0000037a, 0x000002ab,
     0x00000379, 0x0008000c, 0x00000008, 0x0000037b,

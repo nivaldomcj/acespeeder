@@ -14,6 +14,9 @@ cd "$(dirname "$0")/../.."
 readonly SOURCES=(src/render/shaders/*.hlsl)
 readonly OUTPUT=src/render/shaders/Shaders.inc
 readonly mode=${1:-}
+# It can't be asked for its version. Before making the file with another one,
+# change it here and in THIRD-PARTY-LICENSES.md.
+readonly SPIRV_CROSS=1.4.370.0
 
 # One of our files: as it is on disk, or as it is staged.
 content() {
@@ -32,6 +35,15 @@ sources() {
   fi
 }
 
+# Not every Linux has shasum, and not every Mac sha256sum.
+sha256() {
+  if command -v sha256sum >/dev/null; then
+    sha256sum "$@"
+  else
+    shasum -a 256 "$@"
+  fi
+}
+
 # The sources and this script: what decides the output.
 sourceHash() {
   local file
@@ -40,7 +52,7 @@ sourceHash() {
     while IFS= read -r file; do
       content "$file"
     done < <(sources)
-  } | shasum -a 256 | cut -d ' ' -f 1
+  } | sha256 | cut -d ' ' -f 1
 }
 
 if [[ $mode == --check* ]]; then
@@ -63,7 +75,7 @@ readonly DXC=.cache/tools/dxc-1.10.2611
 getDxc() {
   [[ ! -x $(command -v dxc) && ! -d $DXC ]] || return 0
   curl -fsSL --proto '=https' -o "$work/dxc.zip" "$DXC_URL"
-  echo "$DXC_SHA256  $work/dxc.zip" | shasum -a 256 -c - >/dev/null
+  echo "$DXC_SHA256  $work/dxc.zip" | sha256 -c - >/dev/null
   mkdir -p "$DXC.new"
   tar -xf "$work/dxc.zip" -C "$DXC.new"
   mv "$DXC.new" "$DXC"
@@ -87,6 +99,8 @@ getDxc
 {
   echo "// Made by scripts/dev/shaders.sh from src/render/shaders. Do not edit."
   echo "// Sources: $(sourceHash)"
+  echo "// What is named spv... is by SPIRV-Cross $SPIRV_CROSS, which wrote it here:"
+  echo "// THIRD-PARTY-LICENSES.md has its license."
   for source in "${SOURCES[@]}"; do
     # Scene.vert.hlsl: stage vert, names SCENE_VERT_...
     name=$(basename "$source" .hlsl)

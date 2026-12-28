@@ -35,8 +35,8 @@ namespace ace::assets {
 
   // Reads a Standard MIDI file of type 0 or 1. System Exclusive messages are
   // left out: the game's songs only say with them which kind of synthesizer
-  // to be, which is settled here (docs/decisions.md). name is the file's, for
-  // error messages. Throws DataError.
+  // to be, which is settled here. name is the file's, for error messages.
+  // Throws DataError.
   Song ReadSong(Bytes file, std::string_view name);
 
 }  // namespace ace::assets

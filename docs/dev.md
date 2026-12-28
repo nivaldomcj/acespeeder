@@ -77,7 +77,7 @@ In the window, left and right go to the next model or course, M and C switch bet
 
 The music plays with GeneralUser GS 2.0.3, a free sound bank. `cmake/Dependencies.cmake` downloads it into `.cache/downloads`, pinned by its hash; the build scripts and the `data` target copy it into the game's data as `bank.sf2`. Without it the game has no music and says so in its log.
 
-`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs is as loud as approved" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen.
+`src/sound/music/InstrumentLoudness.cpp` holds how much louder or quieter each instrument of the songs is made, and the test "every instrument of the songs keeps its loudness" (`tests/sound/music/BankSynthTest.cpp`) the level each then has. After a change of the bank's or FluidSynth's version run that test: where it fails, add the difference it shows to the table, and listen.
 
 A new bank goes into `cmake/Dependencies.cmake`, with its address and hash, and its file's name also into `build.sh`, `build.ps1`, `scripts/run/android.sh` and `tests/sound/MusicBank.hpp`; raise `DataFolder::VERSION` with it, or a data folder made before would go on with the old one.
 
@@ -98,7 +98,7 @@ The program carries its two fonts, so every system draws the same: the words in 
 
 ## Shaders
 
-The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/dev/shaders.sh` and commit `src/render/shaders/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac).
+The shaders are in `src/render/shaders`, in HLSL. After changing one, run `scripts/dev/shaders.sh` and commit `src/render/shaders/Shaders.inc`, which it makes; `scripts/check.sh` fails if you forget. It needs tools that nothing else does: `brew install glslang spirv-cross`, and for Direct3D 12 Microsoft's `dxc`, which it downloads, pinned, and runs in Wine where the system has none (a Mac). SPIRV-Cross can't be asked for its version: with another one than `scripts/dev/shaders.sh` names, change it first, there and in `THIRD-PARTY-LICENSES.md`.
 
 To see the Vulkan version on a Mac (`brew install molten-vk vulkan-loader`):
 
@@ -113,7 +113,7 @@ On Windows, `SDL_GPU_DRIVER` is `direct3d12` (the usual) or `vulkan`. On Linux, 
 
 ## Setup
 
-You need macOS with the latest Xcode, CMake, Ninja and [uv](https://docs.astral.sh/uv/). Then, once per clone:
+For all of the checks you need macOS with the latest Xcode, CMake, Ninja and [uv](https://docs.astral.sh/uv/). On Linux, `scripts/check.sh --lint` and the `linux` preset with its tests are enough for a pull request; on Windows, the `windows` preset with its tests ("Build and run" below). Say in it which you ran. Then, once per clone, but not on Windows:
 
 ```sh
 scripts/setup.sh
@@ -222,12 +222,13 @@ CMake downloads SDL3 and Catch2 once, pinned to a release and its SHA-256 (`cmak
 
 ## For the shared skills
 
-The procedures that agents follow come from a skill kit, the private repository `nivaldomcj/game-port-kit` (`AGENTS.md`, "Skills"). The kit holds the method; what follows is this project's part of it.
+The procedures that agents follow come from a skill kit, the public repository `nivaldomcj/nivas-game-port-kit` (`AGENTS.md`, "Skills"). The kit holds the method; what follows is this project's part of it.
 
 ### All of them
 
 - The full check is `scripts/check.sh`: the game-file guard, the formatters and linters, the dev and sanitizer builds with their tests, clang-tidy, the comparison of builds and, on macOS, the iOS build. A task is done only when it passes; `--lint` and `--staged` are the quick ones, and the pre-commit hook runs `scripts/check.sh --staged`.
-- The board is `TODO.md` (local): a task is one line with its ladder number, on its own branch `task/<number>-<slug>`.
+- The board is `TODO.md`, a local file that is not published: a task is one line with its ladder number, on its own branch `task/<number>-<slug>`. When it is finished, `CHANGELOG.md` gets a brief line for it, in the same commit.
+- Where a skill names `docs/decisions.md`, this project has `private/decisions.md`, a local file that is not published. Reviewers don't open it; whoever checks their findings does.
 - The builds are in `build/<preset>`; the test programs are `ace_game_tests` (the simulation, without SDL) and `ace_tests` (everything else).
 
 ### port-function
@@ -253,7 +254,7 @@ The procedures that agents follow come from a skill kit, the private repository 
 - A test tagged `[.fingerprints]` prints what `compare-builds.sh` compares. Pictures between two ticks come from `Motion::At`; every tick calls `MoveTo` or `JumpTo` on everything that moves.
 - The allowed math functions are listed in `AGENTS.md`, "Code".
 
-Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how. `analysis/remix/reference.py` runs those scripts on the remix's program, for its courses and replays (`analysis/remix/courses/`, `analysis/remix/car/`).
+Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with the original's own, down to the last bit. Its references are local files in `analysis/phase2/car/`, skipped without them; `analysis/phase2/tracer/car.py` makes them and says how. Like all of `analysis/`, these scripts are not published; without the references their tests are skipped. `analysis/remix/reference.py` runs those scripts on the remix's program, for its courses and replays (`analysis/remix/courses/`, `analysis/remix/car/`).
 
 - `recorded.bin`: pairs of ticks from recordings of the running game. `emulated.bin`: the same from the original's code in an emulator, with the car thrown about on all 36 courses, for what no recording shows (falls, gaps, odd hits). Each pair is a test of one tick, so a difference can't grow: the first pair that differs says where to look.
 - `races.bin`: whole races with the inputs of the shipped replays, the player's car alone. `fleet.bin`: the same with all eight cars. `port.bin`: the same for 36 races driven in the port; after a change to what a race records, write them anew with `ace_game_tests "[.replays]"`, then run `car.py port`.
@@ -297,7 +298,7 @@ Next to the original, `tests/game/CarReferenceTest.cpp` compares the car with th
 
 ### review
 
-- What a reviewer never reads is in `AGENTS.md`, "Never commit game material": `TODO.md`, `AGENTS.local.md`, the five folders of the game's material, `build/` and `.vm/`. Codex takes no prompt and follows that rule; Kimi's and the Claude sub-agent's briefs name the same.
+- What a reviewer never reads is in `AGENTS.md`, "Never commit game material": `TODO.md`, `AGENTS.local.md`, the folders of the game's material, `build/` and `.vm/`. Codex takes no prompt and follows that rule; Kimi's and the Claude sub-agent's briefs name the same.
 - The tests that read references made from the original, local files in `analysis/` that they skip without: the `*ReferenceTest.cpp` files, `GlowingWordsTest`, `CourseMeshTest`, `EffectsTest`, `SceneryTest`, `RoadTest`, `FeelTest`, `ReplayTest`, and the extractor's `CourseReaderTest` and `InstallerTest`. A reviewer can't run them: you do. A changed expectation or tolerance in them needs the task's reason.
 - The recorded fingerprint in `tests/game/PlayedGameTest.cpp` changes whenever the game's logic, its state or the script does, and is then recorded again; a change without such a reason is a bug (the `simulation-tests` skill).
 - The test programs are Catch2 v3, which shuffles its tests with a new seed in each process: a run split into parts gives each part the same `--rng-seed` (the `verification-before-completion` skill).
