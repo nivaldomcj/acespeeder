@@ -294,11 +294,12 @@ endif()
 # the player builds (docs/dev.md).
 if(NOT ACE_PHONE)
   add_executable(ace_viewer
-    src/viewer/Main.cpp
-    src/viewer/views/CourseView.cpp
-    src/viewer/views/ModelView.cpp
-    src/viewer/views/Options.cpp
+    tools/viewer/Main.cpp
+    tools/viewer/views/CourseView.cpp
+    tools/viewer/views/ModelView.cpp
+    tools/viewer/views/Options.cpp
   )
+  target_include_directories(ace_viewer PRIVATE tools)
   target_link_libraries(ace_viewer
     PRIVATE ace_platform ace_render ace_options
   )
@@ -469,7 +470,6 @@ if(ACE_TESTS)
       src/app/overlay/RaceOverlay.cpp
       src/app/overlay/ScreenOverlays.cpp
       src/app/overlay/StartMessage.cpp
-      src/viewer/views/Options.cpp
       tests/DifferencesTest.cpp
       tests/app/ScreenPicturesTest.cpp
       tests/app/display/FrameRateTest.cpp
@@ -544,6 +544,7 @@ if(ACE_TESTS)
       tests/sound/music/InstrumentLoudnessTest.cpp
       tests/sound/music/SongPlayerTest.cpp
       tests/viewer/views/OptionsTest.cpp
+      tools/viewer/views/Options.cpp
     )
     if(ANDROID)
       # Twice the same: a plain program, and an app, which alone can draw.
@@ -566,7 +567,7 @@ if(ACE_TESTS)
     set(ACE_TEST_FILES /data/local/tmp/acespeeder)
   endif()
   foreach(tests ${testPrograms})
-    target_include_directories(${tests} PRIVATE tests)
+    target_include_directories(${tests} PRIVATE tests tools)
     target_compile_definitions(${tests}
       PRIVATE ACE_SOURCE_DIR="${ACE_TEST_FILES}"
     )

@@ -21,7 +21,7 @@ Checks: >
   -cppcoreguidelines-pro-type-vararg,
   -readability-math-missing-parentheses
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*/(src|tests)/.*'
+HeaderFilterRegex: '.*/(src|tests|tools)/.*'
 CheckOptions:
   # Catch2's checks are macros full of branches; count only our own.
   readability-function-cognitive-complexity.IgnoreMacros: true

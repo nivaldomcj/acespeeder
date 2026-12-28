@@ -87,7 +87,7 @@ tidy() {
     extra=("--extra-arg=-isysroot$(xcrun --show-sdk-path)")
   fi
   # A few files at a time, several at once.
-  onFiles 'src/*.cpp' 'tests/*.cpp' -- -P "$JOBS" -n 4 \
+  onFiles 'src/*.cpp' 'tests/*.cpp' 'tools/*.cpp' -- -P "$JOBS" -n 4 \
     $TOOLS/clang-tidy -p build/dev --quiet ${extra[@]+"${extra[@]}"}
 }
 

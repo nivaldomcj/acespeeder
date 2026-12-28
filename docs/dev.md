@@ -63,7 +63,7 @@ The AI gives another picture every time. `check` marks a tile that moved, change
 
 ## Looking at models and courses
 
-`ace_viewer` is a development program that shows the game's models and courses; it is not part of the player's build. It needs the data folder above.
+`ace_viewer` (`tools/viewer`) is a development program that shows the game's models and courses; it is not part of the player's build. It needs the data folder above.
 
 ```sh
 build/dev/ace_viewer                  # the models, one at a time
