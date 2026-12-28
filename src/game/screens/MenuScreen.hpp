@@ -94,6 +94,8 @@ namespace ace::game {
       CAMERA,
       // Whether a race shows its map.
       MAP,
+      // Whether the game starts on the menu.
+      SKIP_INTRO,
       // The sound's and the controls'.
       MUSIC,
       SOUND_EFFECTS,

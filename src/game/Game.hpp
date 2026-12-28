@@ -39,7 +39,8 @@ namespace ace::game {
     // same game. replays: the courses that have one; save: what earlier
     // runs left; picked: the race picked last in an earlier run; stages: how
     // many there are, the original's or, with the remix, all; hasWindow:
-    // whether the player can set one, as not on a phone.
+    // whether the player can set one, as not on a phone. It starts with the
+    // opening, or on the menu if the options in the save say so.
     explicit Game(std::uint64_t seed, const CourseSet& replays = {},
                   const SaveData& save = {}, const RaceSetup& picked = {},
                   int stages = STAGES, bool hasWindow = true);

@@ -19,6 +19,9 @@ namespace ace::game {
         save(save) {
     // Original: 0x41d340, where a new size counts only from the next start.
     this->save.options.screenSize = save.options.chosenScreenSize;
+    if (save.options.skipsIntro) {
+      OpenMenu();
+    }
   }
 
   void Game::Advance(const ControlSet& held) {

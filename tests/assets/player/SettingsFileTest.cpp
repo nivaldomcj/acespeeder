@@ -55,6 +55,7 @@ namespace {
                 .startsMaximized = true,
                 .showsMap = false,
                 .cameraView = 3,
+                .skipsIntro = true,
             },
         .lastRace =
             {
@@ -90,6 +91,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "maximized = on\n"
                                          "camera = very far\n"
                                          "map = off\n"
+                                         "skipintro = on\n"
                                          "\n"
                                          "[controls]\n"
                                          "vibration = off\n"
@@ -107,7 +109,8 @@ TEST_CASE("the settings are written in sections, a line each") {
                  "textures = enlarged\nskylight = on\nreflections = on\n"
                  "shadows = machines\nspeed = soft\nwide = on\nsize = 640x480\n"
                  "window =\npicked =\nfullscreen = off\nmaximized = off\n"
-                 "camera = normal\nmap = on\n") != std::string::npos);
+                 "camera = normal\nmap = on\nskipintro = off\n") !=
+      std::string::npos);
   // Only who has some while a preset is on has a section for them.
   CHECK(first.find("[custom]") == std::string::npos);
   CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
@@ -311,6 +314,7 @@ TEST_CASE("older settings, without the wide picture's, have the first ones") {
   CHECK(read.graphics.smoothing == 1);
   CHECK(read.graphics.glow);
   CHECK(read.showsMap);
+  CHECK(!read.skipsIntro);
   CHECK(read.graphics.enlargedTextures);
   CHECK(read.graphics.skyLight);
   CHECK(read.graphics.reflections);

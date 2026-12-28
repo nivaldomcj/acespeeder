@@ -200,6 +200,23 @@ TEST_CASE("the game starts with the opening, and the menu follows") {
   player.WaitFor<MenuScreen>();
 }
 
+TEST_CASE("the game can start with the menu, without the opening") {
+  SaveData save;
+  save.options.skipsIntro = true;
+  Player player(CourseSet{}.set(), {.machine = 2}, save);
+  REQUIRE(player.IsOn<MenuScreen>());
+  // As it opens after the opening: from its doors on, on the last pick, with
+  // its tune.
+  Player usual(CourseSet{}.set(), {.machine = 2});
+  usual.WaitFor<MenuScreen>();
+  const auto& menu = std::get<MenuScreen>(player.Played().CurrentScreen());
+  CHECK(menu.CurrentPage() == MenuScreen::Page::INTRO);
+  CHECK(menu.Setup() ==
+        std::get<MenuScreen>(usual.Played().CurrentScreen()).Setup());
+  CHECK(player.Played().Music() == usual.Played().Music());
+  CHECK(player.Played().SaveCount() == 0);
+}
+
 TEST_CASE("the menu leads out of the game") {
   Player player;
   player.WaitFor<MenuScreen>();
@@ -435,6 +452,8 @@ TEST_CASE("the last stage left brings the credits, once") {
       save.Keep(stage, Rank::F);
     }
   }
+  // The opening follows them also for who skips it at the game's start.
+  save.options.skipsIntro = GENERATE(false, true);
   Player player(CourseSet{}.set(), {}, save);
   player.FinishStage(LEFT);
   CHECK(player.Closing().ShowsCredits());

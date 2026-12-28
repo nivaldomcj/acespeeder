@@ -623,6 +623,9 @@ namespace ace::game {
       case SettingRow::MAP:
         flip(options.showsMap);
         break;
+      case SettingRow::SKIP_INTRO:
+        flip(options.skipsIntro);
+        break;
       case SettingRow::MUSIC:
         flip(options.music);
         break;
@@ -831,8 +834,12 @@ namespace ace::game {
             rows.push_back(SettingRow::START_MAXIMIZED);
           }
         }
-        rows.insert(rows.end(),
-                    {SettingRow::PICTURE, SettingRow::CAMERA, SettingRow::MAP});
+        rows.insert(rows.end(), {
+                                    SettingRow::PICTURE,
+                                    SettingRow::CAMERA,
+                                    SettingRow::MAP,
+                                    SettingRow::SKIP_INTRO,
+                                });
         return rows;
       }
       case SettingsPage::SOUND_AND_CONTROLS:

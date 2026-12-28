@@ -268,6 +268,8 @@ namespace ace::app {
           return "Camera";
         case SettingRow::MAP:
           return "Map";
+        case SettingRow::SKIP_INTRO:
+          return "Skip Intro";
         case SettingRow::MUSIC:
           return "Music";
         case SettingRow::SOUND_EFFECTS:
@@ -338,6 +340,8 @@ namespace ace::app {
           return std::string(CameraViewText(options.cameraView));
         case SettingRow::MAP:
           return OnOrOff(options.showsMap, texts);
+        case SettingRow::SKIP_INTRO:
+          return OnOrOff(options.skipsIntro, texts);
         case SettingRow::MUSIC:
           return OnOrOff(options.music, texts);
         case SettingRow::SOUND_EFFECTS:

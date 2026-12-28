@@ -183,7 +183,6 @@ namespace ace::app {
         window(gpu, game.Saved().options),
         renderer(gpu, window.Get().ColorFormat(),
                  SmoothingOf(game.Saved().options.graphics)),
-        startMessage(std::in_place, gpu, texts),
         touchButtons(gpu),
         keptView(game.Saved().options.cameraView),
         touches(platform::IS_PHONE),
@@ -191,6 +190,9 @@ namespace ace::app {
     SDL_Log("GPU driver: %s, on %s", SDL_GetGPUDeviceDriver(gpu.Device()),
             SDL_GetStringProperty(SDL_GetGPUDeviceProperties(gpu.Device()),
                                   SDL_PROP_GPU_DEVICE_NAME_STRING, "?"));
+    if (!game.Saved().options.skipsIntro) {
+      startMessage.emplace(gpu, texts);
+    }
     platform::ShowIcon(window.Handle());
   }
 
@@ -366,13 +368,13 @@ namespace ace::app {
       // The message's first picture, then the load, which draws nothing:
       // its time counts from the picture after, so that a slow load skips
       // none of its dots.
-      if (startMessage) {
-        Draw(startMessage->Draw(Frame(), 0));
-      }
+      Draw(startMessage ? startMessage->Draw(Frame(), 0) : render::Scene{});
       pictures = std::make_unique<ScreenPictures>(
           gpu, data.Path(), texts, render::LoadTekturFont(),
           game.Saved().options.graphics.enlargedTextures);
       sound = std::make_unique<sound::SoundOutput>(data.Path());
+      // Without the message the game starts now, and the load is no game time.
+      RestartClock();
       return;
     }
     const std::uint64_t now = SDL_GetTicksNS();

@@ -119,6 +119,9 @@ namespace ace::game {
     // (PlayersCamera): the one picked last, in a race or in the settings. The
     // original starts every race with the second.
     int cameraView = 1;
+    // Whether the game starts on the menu, without the start message and the
+    // opening.
+    bool skipsIntro = false;
     // The window's size now when it isn't the one picked: in fullscreen,
     // maximized, or as the player has pulled it.
     std::optional<WindowSize> ownSize;

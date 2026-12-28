@@ -11,9 +11,9 @@
 
 namespace ace::app {
 
-  // What the window shows while the game loads: two green lines, in the
-  // letters of a VGA card where the original has plain Arial. Original:
-  // 0x41d038, in WinMain.
+  // What the window shows while the game loads, unless the player skips the
+  // intro: two green lines, in the letters of a VGA card where the original
+  // has plain Arial. Original: 0x41d038, in WinMain.
   class StartMessage {
   public:
     // The original's stays as long as loading takes. Ours loads so fast

@@ -59,7 +59,8 @@ namespace ace::app {
 
   private:
     // Shows the start message, loads everything behind it and, when it has
-    // been there long enough, goes on to the game.
+    // been there long enough, goes on to the game. Who skips the intro sees
+    // black until everything is loaded, and then the game.
     void ShowStart();
     // How the game's picture lies in the window now.
     [[nodiscard]] PictureFrame Frame() const;
@@ -126,7 +127,8 @@ namespace ace::app {
     render::Gpu gpu;
     PlayersWindow window;
     render::Renderer renderer;
-    // None once the game has started, and when the message came.
+    // None once the game has started, nor for who skips the intro, and when
+    // the message came.
     std::optional<StartMessage> startMessage;
     std::optional<std::uint64_t> startedNs;
     // None until everything is loaded.

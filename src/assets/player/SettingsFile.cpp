@@ -262,6 +262,8 @@ namespace ace::assets {
         options.cameraView = PlaceIn(CAMERAS, value).value_or(first.cameraView);
       } else if (name == "map") {
         options.showsMap = ReadOnOrOff(value).value_or(first.showsMap);
+      } else if (name == "skipintro") {
+        options.skipsIntro = ReadOnOrOff(value).value_or(first.skipsIntro);
       }
     }
 
@@ -369,7 +371,7 @@ namespace ace::assets {
         "{}\n"
         "[sound]\nmusic = {}\neffects = {}\n\n"
         "[screen]\n{}wide = {}\n{}fullscreen = {}\nmaximized = {}\n"
-        "camera = {}\nmap = {}\n\n"
+        "camera = {}\nmap = {}\nskipintro = {}\n\n"
         "{}"
         "[controls]\nvibration = {}\n\n"
         "[menu]\nmode = {}\nmachine = {}\nstage = {}\ncourse = {}\n",
@@ -378,7 +380,8 @@ namespace ace::assets {
         SizeLines(options), OnOrOffText(options.fullscreen),
         OnOrOffText(options.startsMaximized),
         CAMERAS.at(static_cast<std::size_t>(options.cameraView)),
-        OnOrOffText(options.showsMap), custom, OnOrOffText(options.vibration),
+        OnOrOffText(options.showsMap), OnOrOffText(options.skipsIntro), custom,
+        OnOrOffText(options.vibration),
         MODES.at(static_cast<std::size_t>(race.mode)), race.machine + 1,
         StageText(race.course.stage), race.course.course + 1);
   }

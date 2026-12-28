@@ -9,7 +9,8 @@
 
 namespace ace::game {
 
-  // The sequence the game starts with: the camera flies around the maker's
+  // The sequence the game starts with, unless the player skips the intro, and
+  // which follows the credits: the camera flies around the maker's
   // initials, which fly over an endless ground, until they stand still under
   // the word Production. Original: 0x41ad50.
   class OpeningScreen {

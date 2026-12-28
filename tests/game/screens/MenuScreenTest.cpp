@@ -706,6 +706,7 @@ TEST_CASE("each switch of the settings goes on and off, whichever way") {
   other(SCREEN, Row::START_MAXIMIZED, &Options::startsMaximized);
   other(SCREEN, Row::PICTURE, &Options::widePicture);
   other(SCREEN, Row::MAP, &Options::showsMap);
+  other(SCREEN, Row::SKIP_INTRO, &Options::skipsIntro);
   other(SOUND_AND_CONTROLS, Row::MUSIC, &Options::music);
   other(SOUND_AND_CONTROLS, Row::SOUND_EFFECTS, &Options::soundEffects);
   other(SOUND_AND_CONTROLS, Row::VIBRATION, &Options::vibration);
@@ -834,13 +835,13 @@ TEST_CASE("only a window has a row on how it starts") {
   open.OpenSettings(SettingsPage::SCREEN);
   CHECK(open.Menu().Rows(save.options) ==
         std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::PICTURE, Row::CAMERA,
-                    Row::MAP});
+                    Row::MAP, Row::SKIP_INTRO});
   // Back in a window, it is there again.
   open.Press(Control::RIGHT);
   CHECK(!open.Settings().fullscreen);
   CHECK(open.Menu().Rows(open.Settings()) ==
         std::vector{Row::DISPLAY, Row::SCREEN_SIZE, Row::START_MAXIMIZED,
-                    Row::PICTURE, Row::CAMERA, Row::MAP});
+                    Row::PICTURE, Row::CAMERA, Row::MAP, Row::SKIP_INTRO});
 }
 
 TEST_CASE("the camera goes through its four views, either way") {
@@ -892,7 +893,7 @@ TEST_CASE("a phone has no window to set") {
   press(Control::BUTTON);
   REQUIRE(menu.CurrentSettings() == SettingsPage::SCREEN);
   CHECK(menu.Rows(save.options) ==
-        std::vector{Row::PICTURE, Row::CAMERA, Row::MAP});
+        std::vector{Row::PICTURE, Row::CAMERA, Row::MAP, Row::SKIP_INTRO});
   CHECK(menu.ChosenRow() == Row::PICTURE);
 }
 

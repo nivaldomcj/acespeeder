@@ -32,7 +32,7 @@ Left and right turn to the next choice, and go on turning while you hold them. E
 
 In the settings, up and down pick a row and Enter opens the page behind it. On that page left and right change a row, Enter changes it like left, and Esc closes the page.
 
-The menu opens on the race you picked last, also after a new start. Enter skips the opening from its third second on. If you leave the title alone, the game shows courses and replays by itself; Enter leads back to the menu.
+The menu opens on the race you picked last, also after a new start. Enter skips the opening from its third second on, and Skip Intro in the settings leaves it out at every start. If you leave the title alone, the game shows courses and replays by itself; Enter leads back to the menu.
 
 ### In a race
 
@@ -112,6 +112,7 @@ A phone or tablet doesn't have the first three rows.
 | Picture | brings back the original's 4:3. Otherwise the picture fills the window, however wide it is, and shows more to the sides than the original; only a window higher than 4:3 has black above and below |
 | Camera | how far behind your machine a race's camera is: the view you picked last, in a race or here |
 | Map | takes the small map of the course out of the race, or puts it back |
+| Skip Intro | from the next start on, the game goes straight to its title, without the start message and the opening |
 
 ## The window
 

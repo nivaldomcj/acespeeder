@@ -125,6 +125,7 @@ namespace ace::game {
     fingerprint.Add(options.startsMaximized);
     fingerprint.Add(options.showsMap);
     fingerprint.Add(options.cameraView);
+    fingerprint.Add(options.skipsIntro);
     const WindowSize ownSize = options.ownSize.value_or(WindowSize{});
     fingerprint.Add(ownSize.width);
     fingerprint.Add(ownSize.height);

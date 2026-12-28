@@ -933,17 +933,21 @@ TEST_CASE("the screen's page shows how it is set, and less on a phone") {
                              {"Start Maximized", off},
                              {"Picture", "4:3"},
                              {"Camera", "NORMAL"},
-                             {"Map", "ON"}});
+                             {"Map", "ON"},
+                             {"Skip Intro", off}});
   menu.Press(Control::RIGHT);
   CHECK(RowsOf(menu) == Rows{{"Display", "FULLSCREEN"},
                              {resolution, Texts().Get(Text::OPTION_SCREEN_640)},
                              {"Picture", "4:3"},
                              {"Camera", "NORMAL"},
-                             {"Map", "ON"}});
+                             {"Map", "ON"},
+                             {"Skip Intro", off}});
   Menu phone({}, false);
   phone.OpenSettings(SCREEN);
-  CHECK(RowsOf(phone) ==
-        Rows{{"Picture", "WIDE"}, {"Camera", "NORMAL"}, {"Map", "ON"}});
+  CHECK(RowsOf(phone) == Rows{{"Picture", "WIDE"},
+                              {"Camera", "NORMAL"},
+                              {"Map", "ON"},
+                              {"Skip Intro", off}});
 }
 
 TEST_CASE("the sound's page shows how it is set") {

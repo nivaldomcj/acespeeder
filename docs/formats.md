@@ -60,7 +60,7 @@ Static, from `AceSpeeder_window.exe` (the code that sets the defaults, reads and
 | Part | Lines |
 |---|---|
 | `[sound]` | music, effects |
-| `[screen]` | graphics, glow, wide, smooth, size, window, picked, fullscreen, maximized, camera, map, textures, skylight, reflections, shadows, speed |
+| `[screen]` | graphics, glow, wide, smooth, size, window, picked, fullscreen, maximized, camera, map, skipintro, textures, skylight, reflections, shadows, speed |
 | `[custom]` | the player's own graphics while a preset is on, with the same lines as the graphics have in `[screen]`: graphics, smooth, glow, textures, skylight, reflections, shadows, speed |
 | `[controls]` | vibration |
 | `[menu]` | the race picked last |
@@ -77,6 +77,7 @@ These are the port's own and in no save:
 | `speed`, the speed effects | off, soft or strong | a preset stays the preset it is, the original's look has none, and any other graphics have them at soft |
 | `camera`, its view | near, normal, far or very far | normal |
 | `map`, the map in a race | on or off | on |
+| `skipintro`, a start straight on the title | on or off | off |
 
 - The settings' Quality has no line, as it follows from the others.
 - `graphics` keeps the original's numbers, 0 to 7, which stand for the sky, the scenery and the searchlights together; the settings have a row for each.
