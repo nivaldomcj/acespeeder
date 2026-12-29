@@ -2,6 +2,7 @@
 #include "app/overlay/GlowingWords.hpp"
 #include "app/overlay/Overlay.hpp"
 #include "game/base/Ticks.hpp"
+#include "game/car/Machines.hpp"
 #include "game/player/Quality.hpp"
 #include "render/text/TekturFont.hpp"
 
@@ -127,16 +128,9 @@ namespace ace::app {
     }
 
     void AddMachinePage(Overlay& overlay, int machine, const GameText& texts) {
-      // How fast each machine is, how well it steers and how far it jumps,
-      // out of 100, as the page shows it; all of them really steer alike.
-      // Original: 0x44c030, 0x44c050 and 0x44c070, from 0 to 1.
-      constexpr std::array<std::array<int, game::MACHINES>, 3> VALUES{
-          {
-              {80, 40, 60, 100, 30, 70, 50, 90},
-              {70, 90, 60, 30, 100, 80, 50, 40},
-              {70, 40, 80, 60, 90, 30, 50, 100},
-          },
-      };
+      const game::MachineRatings ratings = game::RatingsOf(machine);
+      // From the top.
+      const std::array bars{ratings.speed, ratings.steering, ratings.jump};
       constexpr Color GREY{.red = 0.9f, .green = 0.9f, .blue = 0.9f};
       overlay.lines.push_back(PageTitle("Machine Select"));
       overlay.lines.push_back(Help(texts.Get(Text::MENU_MACHINE_HELP)));
@@ -147,10 +141,8 @@ namespace ace::app {
           .size = 32.0f,
           .align = Align::RIGHT,
       });
-      constexpr int BARS = 3;
-      for (int bar = 0; bar < BARS; ++bar) {
-        const int value = VALUES.at(static_cast<std::size_t>(bar))
-                              .at(static_cast<std::size_t>(machine));
+      int bar = 0;
+      for (const int value : bars) {
         overlay.pictures.push_back(MachineBar(bar, value));
         const TextLine label{
             .text = texts.Get(Following(Text::MACHINE_SPEED, bar)),
@@ -166,6 +158,7 @@ namespace ace::app {
         number.x = 520.0f;
         number.align = Align::RIGHT;
         overlay.lines.push_back(number);
+        ++bar;
       }
     }
 

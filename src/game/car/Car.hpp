@@ -65,9 +65,10 @@ namespace ace::game {
     // The flying start of a race, on the first lap. Original: 0x404a80.
     void Launch(const Course& course);
 
-    // The player takes the wheel: from now on the car is this machine and
-    // goes where the keys say. Original: 0x411a65, in Race_Update.
-    void TakeWheel(int machine);
+    // The player takes the wheel: from now on the car is this machine, turns
+    // this sharply (CarState::steeringPercent) and goes where the keys say.
+    // Original: 0x411a65, in Race_Update.
+    void TakeWheel(int machine, int steeringPercent = ORIGINAL_STEERING);
 
     // The race is over: the car drives itself again, as machine 0, which
     // only its flame shows. Original: 0x411e72, in Race_Update.

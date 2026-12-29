@@ -7,6 +7,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdlib>
 #include <optional>
 #include <utility>
@@ -120,11 +121,10 @@ namespace {
     void FinishRace() {
       constexpr int LONGEST = 3000;
       FlyBy();
-      ace::tests::SideLane lane;
       for (int tick = 0; Race().CurrentPhase() == RaceScreen::Phase::RACE;
            ++tick) {
         REQUIRE(tick < LONGEST);
-        Tick(lane.Next(Race().PlayersCar().State()));
+        Tick(ace::tests::KeepToSide(Race().PlayersCar().State()));
       }
       REQUIRE(Race().CurrentPhase() == RaceScreen::Phase::RESULTS);
       for (int tick = 0; IsOn<RaceScreen>() && !Race().IsFlyingBy(); ++tick) {
@@ -146,10 +146,9 @@ namespace {
     // Stops to one side, out of the others' way, until the time is out.
     void Stop() {
       FlyBy();
-      ace::tests::SideLane lane;
       while (IsOn<RaceScreen>() &&
              Race().CurrentPhase() == RaceScreen::Phase::RACE) {
-        Tick(lane.Next(Race().PlayersCar().State(), false));
+        Tick(ace::tests::KeepToSide(Race().PlayersCar().State(), false));
       }
     }
 
@@ -618,6 +617,45 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
   CHECK(player.IsOn<MenuScreen>());
 }
 
+TEST_CASE("the player's machine steers as its number says, the others don't") {
+  const Choice choice = GENERATE(Choice::RACING, Choice::PRACTICE);
+  // The one that steers the least and the one that steers the best.
+  const auto [machine, percent] = GENERATE(std::pair{3, 75}, std::pair{4, 125});
+  SaveData save;
+  save.bestRanks.fill(Rank::A);
+  Player player(CourseSet{}.set(), {}, save);
+  player.StartRace(choice, 0, machine);
+  REQUIRE(player.Played().Setup().machine == machine);
+  player.FlyBy();
+  const auto& cars = player.Race().Cars();
+  CHECK(cars.front().State().steeringPercent == percent);
+  for (std::size_t other = 1; other < cars.size(); ++other) {
+    CHECK(cars.at(other).State().steeringPercent ==
+          ace::game::ORIGINAL_STEERING);
+  }
+  // The settings keep the pick, not how it steers.
+  CHECK(player.Played().Picked().steeringPercent ==
+        ace::game::ORIGINAL_STEERING);
+  if (choice == Choice::PRACTICE) {
+    player.FinishRace();
+    CHECK(player.Played().KeptReplay().steeringPercent == percent);
+  }
+}
+
+TEST_CASE("a replay steers as it was driven, whatever its machine does now") {
+  const int percent = GENERATE(ace::game::ORIGINAL_STEERING, 90);
+  Player player;
+  Replay replay = ace::tests::DrivenOn(ace::tests::StraightCourse(), 3);
+  replay.steeringPercent = percent;
+  player.Bring(replay);
+  player.StartRace(Choice::REPLAY);
+  // Not what the machine does that the menu stood on.
+  CHECK(player.Played().Setup().machine == replay.machine);
+  CHECK(player.Played().Setup().steeringPercent == percent);
+  player.FlyBy();
+  CHECK(player.Race().PlayersCar().State().steeringPercent == percent);
+}
+
 TEST_CASE("Practice keeps the best times, and a replay doesn't") {
   const Choice choice = GENERATE(Choice::PRACTICE, Choice::REPLAY);
   Player player;
@@ -648,6 +686,11 @@ TEST_CASE("the attract mode's replay has all its machines and power again") {
   player.Stop();
   while (!player.Race().IsFlyingBy()) {
     player.Tick();
+  }
+  player.FlyBy();
+  // Along the wall for a while.
+  for (int tick = 0; tick < 60; ++tick) {
+    player.Tick({Control::BUTTON, Control::LEFT});
   }
   player.FinishRace();
   CHECK(player.Played().Setup().retries == 4);

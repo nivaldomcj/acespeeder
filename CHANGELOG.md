@@ -134,3 +134,4 @@ There are no releases, so the dates say when a task was finished.
 - **11.36** (2026-12-28) The settings can skip the intro.
 - **11.37** (2026-12-28) The game is silent while another window has the focus.
 - **11.38** (2026-12-28) The machines' values stand as numbers beside their bars.
+- **11.39** (2026-12-29) The machines steer as differently as their numbers say; replays keep the steering they were driven with.

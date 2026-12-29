@@ -18,6 +18,10 @@ namespace ace::game {
   constexpr int COURSE_PLACES = ALL_STAGES * COURSES_PER_STAGE;
   constexpr int MACHINES = 8;
 
+  // How sharply a machine turns, in percent of the original's, which all turn
+  // alike.
+  constexpr int ORIGINAL_STEERING = 100;
+
   // Which course; both count from 0.
   struct CourseNumber {
     int stage = 0;
@@ -62,6 +66,8 @@ namespace ace::game {
     CourseNumber course;
     // Counts from 0.
     int machine = 0;
+    // How sharply it turns in the player's hands, or in the replay's.
+    int steeringPercent = ORIGINAL_STEERING;
     // A replay that the attract mode shows, not one the player picked.
     bool isAttract = false;
     // Only Racing uses these two up.
@@ -75,6 +81,7 @@ namespace ace::game {
       fingerprint.Add(static_cast<int>(mode));
       fingerprint.Add(course.Index());
       fingerprint.Add(machine);
+      fingerprint.Add(steeringPercent);
       fingerprint.Add(isAttract);
       fingerprint.Add(retries);
       fingerprint.Add(power);

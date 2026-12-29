@@ -164,13 +164,13 @@ namespace {
   private:
     void ToSecondLap() {
       race.FlyBy();
-      ace::tests::SideLane lane;
       while (race.Screen().PlayersCar().State().lap < 2) {
         REQUIRE(race.Screen().Ticks() < 5000);
         // The button would pause a replay.
-        race.Tick(moment == Moment::REPLAY
-                      ? ControlSet{}
-                      : lane.Next(race.Screen().PlayersCar().State()));
+        race.Tick(
+            moment == Moment::REPLAY
+                ? ControlSet{}
+                : ace::tests::KeepToSide(race.Screen().PlayersCar().State()));
       }
     }
 

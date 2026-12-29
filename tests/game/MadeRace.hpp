@@ -100,11 +100,10 @@ namespace ace::tests {
     // replay is only watched.
     void DriveToTheEnd(bool isReplay = false) {
       FlyBy();
-      ace::tests::SideLane lane;
       for (int tick = 0; screen.CurrentPhase() == Phase::RACE; ++tick) {
         REQUIRE(tick < 5000);
         Tick(isReplay ? game::ControlSet{}
-                      : lane.Next(screen.PlayersCar().State()));
+                      : ace::tests::KeepToSide(screen.PlayersCar().State()));
       }
     }
 

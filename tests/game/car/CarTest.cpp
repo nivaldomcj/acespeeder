@@ -10,11 +10,14 @@
 #include <catch2/generators/catch_generators_range.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <cmath>
 #include <cstddef>
+#include <numbers>
 
 using ace::game::Bump;
 using ace::game::Car;
 using ace::game::CarEvents;
+using ace::game::CarInput;
 using ace::game::CarState;
 using ace::game::Course;
 using ace::game::FULL_POWER;
@@ -207,6 +210,40 @@ TEST_CASE("the player takes the wheel of a car that drives itself") {
   car.Advance(course, {});
   // No longer pushed at 3.0: no button, no thrust.
   CHECK(car.State().thrust == 0.0f);
+}
+
+TEST_CASE("a car turns by its own steering while the player has the wheel") {
+  struct Steering {
+    int percent;
+    // At full lock, in radians a tick; the original's is 0.045.
+    double turn;
+  };
+  const auto [percent, turn] = GENERATE(
+      Steering{75, 0.03375}, Steering{100, 0.045}, Steering{125, 0.05625});
+  const auto side = GENERATE(-1.0f, 1.0f);
+  const CarInput input{.left = side < 0.0f, .right = side > 0.0f};
+  const Course course = ace::tests::StraightCourse();
+  // How far its nose turns in a tick, once it is at full lock.
+  const auto turnOf = [&](Car& car) {
+    for (int tick = 0; tick < 20; ++tick) {
+      car.Advance(course, input);
+    }
+    const ace::math::Vector3 before = car.State().pose.orientation.forward;
+    car.Advance(course, input);
+    const ace::math::Vector3& after = car.State().pose.orientation.forward;
+    return std::remainder(
+        std::atan2(after.x, after.z) - std::atan2(before.x, before.z),
+        2.0f * std::numbers::pi_v<float>);
+  };
+  Car car(course, 0.0f, 7, FULL_POWER);
+  car.TakeWheel(2, percent);
+  CHECK_THAT(turnOf(car), WithinRel(side * turn, 0.001));
+  // The lean, the sound and the push to the side stay as they are.
+  CHECK(car.State().steering == side * 0.03f);
+  // With the wheel it lets go of its steering too.
+  Car after = car;
+  after.LetGo();
+  CHECK(after.State().steeringPercent == ace::game::ORIGINAL_STEERING);
 }
 
 namespace {

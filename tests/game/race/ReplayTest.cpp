@@ -2,6 +2,7 @@
 // again, down to the last bit.
 #include "PlayerCourses.hpp"
 #include "PlayerFiles.hpp"
+#include "assets/player/ReplayFile.hpp"
 #include "assets/player/ReplayFolders.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
@@ -11,9 +12,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -143,19 +146,19 @@ TEST_CASE("a recorded race plays back the same, bumps and all") {
 
 TEST_CASE("pauses leave no trace in a replay, recorded or played") {
   const Course course = Laps();
-  ace::tests::SideLane lane;
-  const Run driven = Watch(course, {.mode = RaceMode::PRACTICE},
-                           [&](const RaceScreen& race, int tick) {
-                             // For 30 ticks at the 100th, with a key
-                             // held that the pause doesn't take.
-                             if (tick == 100 || tick == 130) {
-                               return ControlSet{Control::BACK};
-                             }
-                             if (race.CurrentPhase() == Phase::PAUSE) {
-                               return ControlSet{Control::DOWN};
-                             }
-                             return lane.Next(race.PlayersCar().State());
-                           });
+  const Run driven =
+      Watch(course, {.mode = RaceMode::PRACTICE},
+            [&](const RaceScreen& race, int tick) {
+              // For 30 ticks at the 100th, with a key
+              // held that the pause doesn't take.
+              if (tick == 100 || tick == 130) {
+                return ControlSet{Control::BACK};
+              }
+              if (race.CurrentPhase() == Phase::PAUSE) {
+                return ControlSet{Control::DOWN};
+              }
+              return ace::tests::KeepToSide(race.PlayersCar().State());
+            });
   REQUIRE(driven.end == Phase::RESULTS);
   const Run watched = Watch(
       course, Playing(driven.replay),
@@ -187,11 +190,11 @@ TEST_CASE("a race begun with little power plays back the same with all") {
   // Racing hands the power left on to the next course; the file doesn't say
   // how much there was.
   const Course course = Laps();
-  ace::tests::SideLane lane;
-  const Run driven = Watch(course, {.mode = RaceMode::RACING, .power = 30.0f},
-                           [&](const RaceScreen& race, int /*tick*/) {
-                             return lane.Next(race.PlayersCar().State());
-                           });
+  const Run driven =
+      Watch(course, {.mode = RaceMode::RACING, .power = 30.0f},
+            [&](const RaceScreen& race, int /*tick*/) {
+              return ace::tests::KeepToSide(race.PlayersCar().State());
+            });
   REQUIRE(driven.end == Phase::RESULTS);
   CHECK(driven.ticks.back().front().power <= 30.0f);
   const Run watched =
@@ -214,18 +217,54 @@ TEST_CASE("a replay that breaks off ends one tick after its last key") {
   CHECK(watched.ticks.size() == replay.ticks.size() + 1);
 }
 
+TEST_CASE("a replay steers as its own race did, and only the player") {
+  const Course course = Laps();
+  Replay replay{.machine = 3};
+  // Round and round in the first straight.
+  replay.ticks.assign(60, {.left = true});
+  const auto turned = [&](int percent) {
+    replay.steeringPercent = percent;
+    const Run watched = Watch(course, Playing(replay), Nothing, replay);
+    REQUIRE(watched.ticks.size() > 40);
+    for (const CarState& other : watched.ticks.at(40) | std::views::drop(1)) {
+      CHECK(other.steeringPercent == ace::game::ORIGINAL_STEERING);
+    }
+    return watched.ticks.at(40).front();
+  };
+  const CarState original = turned(ace::game::ORIGINAL_STEERING);
+  const CarState less = turned(75);
+  const CarState more = turned(125);
+  CHECK(original.steeringPercent == ace::game::ORIGINAL_STEERING);
+  CHECK(less.steeringPercent == 75);
+  CHECK(more.steeringPercent == 125);
+  CHECK(less.pose.orientation != original.pose.orientation);
+  CHECK(more.pose.orientation != original.pose.orientation);
+}
+
 TEST_CASE("races driven on the game's own courses play back the same") {
-  // One of each stage: each takes the scout a while.
+  // One of each stage: each takes the scout a while. The machines steer as
+  // little and as much as any does, or as the original's.
+  constexpr std::array STEERINGS{75, 125, 100};
   const std::vector<Course> courses = ace::tests::PlayerCourses();
   for (int stage = 0; stage < ace::game::STAGES; ++stage) {
     const CourseNumber number{.stage = stage, .course = stage};
     const Course& course = courses.at(static_cast<std::size_t>(number.Index()));
     INFO("course " << number.Index());
-    const Run driven = Watch(
-        course, {.mode = RaceMode::PRACTICE, .machine = stage}, Scout(course));
+    const int steering =
+        STEERINGS.at(static_cast<std::size_t>(stage) % STEERINGS.size());
+    const Run driven = Watch(course,
+                             {
+                                 .mode = RaceMode::PRACTICE,
+                                 .machine = stage,
+                                 .steeringPercent = steering,
+                             },
+                             Scout(course));
     REQUIRE(driven.end == Phase::RESULTS);
-    CheckSame(driven,
-              Watch(course, Playing(driven.replay), Nothing, driven.replay));
+    CHECK(driven.replay.steeringPercent == steering);
+    // By way of its file.
+    const Replay kept = ace::assets::ReadReplay(
+        ace::assets::WriteReplay(driven.replay), "made.dat");
+    CheckSame(driven, Watch(course, Playing(kept), Nothing, kept));
   }
 }
 

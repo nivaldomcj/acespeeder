@@ -349,7 +349,6 @@ TEST_CASE("the letters of the race's display are known before it shows") {
   const RaceSetup setup{.mode = mode, .retries = 3};
   Race race(course, setup, 1, ace::tests::DrivenOn(course, 1));
   race.FlyBy();
-  ace::tests::SideLane lane;
   bool hasLapTime = false;
   while (race.Screen().CurrentPhase() == Phase::RACE) {
     REQUIRE(race.Screen().Ticks() < 5000);
@@ -362,7 +361,7 @@ TEST_CASE("the letters of the race's display are known before it shows") {
         });
     race.Tick(mode == RaceMode::REPLAY
                   ? ControlSet{}
-                  : lane.Next(race.Screen().PlayersCar().State()));
+                  : ace::tests::KeepToSide(race.Screen().PlayersCar().State()));
   }
   CHECK((hasLapTime || mode == RaceMode::REPLAY));
 }

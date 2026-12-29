@@ -24,6 +24,9 @@ namespace ace::assets {
     // the code.
     constexpr int RUN = 10;
 
+    // The line after the runs, with a number in percent.
+    constexpr std::string_view STEERING = "steering ";
+
     int ToCode(const game::CarInput& input) {
       return (input.button ? BUTTON : 0) + (input.right ? RIGHT : 0) +
              (input.left ? LEFT : 0);
@@ -35,6 +38,21 @@ namespace ace::assets {
           .left = code / LEFT % 2 == 1,
           .right = code / RIGHT % 2 == 1,
       };
+    }
+
+    // The percent in the line after the runs.
+    int ToSteering(const TextLines& lines) {
+      constexpr int LEAST = 10;
+      constexpr int MOST = 1000;
+      const std::string_view line = lines.Line();
+      if (!line.starts_with(STEERING)) {
+        lines.Fail("there are more runs than the file says");
+      }
+      const int percent = lines.ToInt(Trim(line.substr(STEERING.size())));
+      if (percent < LEAST || percent > MOST) {
+        lines.Fail("no car steers like this");
+      }
+      return percent;
     }
 
   }  // namespace
@@ -70,7 +88,10 @@ namespace ace::assets {
       replay.ticks.insert(replay.ticks.end(), length, ToInput(run % RUN));
     }
     if (lines.Next()) {
-      lines.Fail("there are more runs than the file says");
+      replay.steeringPercent = ToSteering(lines);
+      if (lines.Next()) {
+        lines.Fail("there is more than a replay in the file");
+      }
     }
     return replay;
   }
@@ -96,6 +117,10 @@ namespace ace::assets {
     for (const Run& run : runs) {
       std::format_to(std::back_inserter(text), "{}\n",
                      run.length * RUN + run.code);
+    }
+    if (replay.steeringPercent != game::ORIGINAL_STEERING) {
+      std::format_to(std::back_inserter(text), "{}{}\n", STEERING,
+                     replay.steeringPercent);
     }
     return text;
   }

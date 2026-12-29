@@ -44,6 +44,8 @@ namespace ace::game {
     float thrust = 0.0f;
     // From full left to full right: -0.03 to 0.03.
     float steering = 0.0f;
+    // How sharply that turns it. A car that drives itself has the original's.
+    int steeringPercent = ORIGINAL_STEERING;
     // Not yet fallen off.
     bool isOnCourse = true;
     // Between the road's walls, or over where they would be.

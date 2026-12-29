@@ -625,14 +625,13 @@ TEST_CASE("every screen has the picture of its kind") {
     CHECK_FALSE(pictures.Dress(game));
     CHECK_FALSE(pictures.Draw(game, 0.5f).items.empty());
     // To the finish out of the others' way, then through the results.
-    ace::tests::SideLane lane;
     const auto race = [&] {
       return std::get<RaceScreen>(game.CurrentScreen()).CurrentPhase();
     };
     for (int tick = 0; race() != RaceScreen::Phase::RESULTS; ++tick) {
       REQUIRE(tick < 2000);
       run(1,
-          lane.Next(
+          ace::tests::KeepToSide(
               std::get<RaceScreen>(game.CurrentScreen()).PlayersCar().State()));
     }
     for (int tick = 0;

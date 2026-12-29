@@ -156,14 +156,14 @@ TEST_CASE("the last 16 seconds beep once each") {
   course.baseTime = 12.0;
   Race race(course);
   race.FlyBy();
-  ace::tests::SideLane lane;
   int beeps = 0;
   int last = 0;
   int tick = 0;
   for (; race.Screen().CurrentPhase() == Phase::RACE; ++tick) {
     REQUIRE(tick < 2000);
     // Standing still, out of the others' way.
-    race.Tick(lane.Next(race.Screen().PlayersCar().State(), false));
+    race.Tick(
+        ace::tests::KeepToSide(race.Screen().PlayersCar().State(), false));
     if (race.Screen().Sounds().Starts(Sound::TIME_WARNING)) {
       // A second is 30 ticks and a bit.
       CHECK((beeps == 0 || std::abs(tick - last - 30) <= 1));

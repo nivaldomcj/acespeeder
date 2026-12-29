@@ -1,6 +1,7 @@
 #include "game/Game.hpp"
 
 #include "game/base/Fingerprint.hpp"
+#include "game/car/Machines.hpp"
 
 #include <cassert>
 #include <cstddef>
@@ -54,6 +55,7 @@ namespace ace::game {
     }
     // The replay picks the machine. Original: 0x41f2e0, in Course_Setup.
     setup.machine = needed->machine;
+    setup.steeringPercent = needed->steeringPercent;
     nextReplay = *std::move(needed);
     if (!needsCourse) {
       Start();
@@ -168,8 +170,9 @@ namespace ace::game {
     }
     switch (*event) {
       case MenuScreen::Event::RACE:
-        setup = menu.Setup();
-        picked = setup;
+        picked = menu.Setup();
+        setup = picked;
+        setup.steeringPercent = SteeringPercentOf(setup.machine);
         ++saveCount;
         GoTo(Destination::RACE);
         break;

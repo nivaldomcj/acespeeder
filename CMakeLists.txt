@@ -61,6 +61,7 @@ add_library(ace_game STATIC
   src/game/car/CarLook.cpp
   src/game/car/CarState.cpp
   src/game/car/Grid.cpp
+  src/game/car/Machines.cpp
   src/game/car/Walls.cpp
   src/game/car/Zones.cpp
   src/game/course/CourseDressing.cpp
@@ -444,6 +445,7 @@ if(ACE_TESTS)
     tests/game/car/CarLookTest.cpp
     tests/game/car/CarTest.cpp
     tests/game/car/GridTest.cpp
+    tests/game/car/MachinesTest.cpp
     tests/game/car/WallsTest.cpp
     tests/game/car/ZonesTest.cpp
     tests/game/course/CourseDressingTest.cpp

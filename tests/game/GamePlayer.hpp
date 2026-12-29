@@ -11,7 +11,9 @@
 #include "game/screens/MenuScreen.hpp"
 #include "game/screens/RaceScreen.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -31,35 +33,38 @@ namespace ace::tests {
     return held;
   }
 
-  // Keeps a car on a made-up straight (MadeCourse.hpp) to one side of the
-  // road, out of the way of the others, which drive down its middle.
-  class SideLane {
-  public:
-    // What to hold in this tick; push: the button too.
-    game::ControlSet Next(const game::CarState& car, bool push = true) {
-      constexpr float FROM = 0.25f;
-      constexpr float TO = 0.35f;
-      // How many ticks ahead it looks.
-      constexpr float AHEAD = 40.0f;
-      const float across = car.place.across;
-      const float soon = across + AHEAD * (across - before);
-      before = across;
-      game::ControlSet held;
-      if (push) {
-        held.Add(game::Control::BUTTON);
-      }
-      if (soon < FROM) {
-        held.Add(game::Control::RIGHT);
-      }
-      if (soon > TO) {
-        held.Add(game::Control::LEFT);
-      }
-      return held;
+  // What to hold in this tick to keep a car on a made-up straight
+  // (MadeCourse.hpp) to one side of the road, out of the way of the others,
+  // which drive down its middle. push: the button too.
+  inline game::ControlSet KeepToSide(const game::CarState& car,
+                                     bool push = true) {
+    constexpr float LANE = 0.3f;
+    // How far its nose turns towards the lane, for how far off it is, and at
+    // most; the straight runs along z.
+    constexpr float TURN = 0.5f;
+    constexpr float MOST = 0.1f;
+    constexpr float NEAR_ENOUGH = 0.01f;
+    // It goes on turning for a while once a key is let go: by so much, for
+    // the square of its steering.
+    constexpr float GOES_ON = 90.0f;
+    const float wanted =
+        std::clamp((LANE - car.place.across) * TURN, -MOST, MOST);
+    const float still = GOES_ON * car.steering * std::abs(car.steering) *
+                        static_cast<float>(car.steeringPercent) /
+                        static_cast<float>(game::ORIGINAL_STEERING);
+    const float off = wanted - (car.pose.orientation.forward.x + still);
+    game::ControlSet held;
+    if (push) {
+      held.Add(game::Control::BUTTON);
     }
-
-  private:
-    float before = 0.5f;
-  };
+    if (off > NEAR_ENOUGH) {
+      held.Add(game::Control::RIGHT);
+    }
+    if (off < -NEAR_ENOUGH) {
+      held.Add(game::Control::LEFT);
+    }
+    return held;
+  }
 
   // A race on a made-up straight, driven in the side lane and recorded.
   inline game::Replay DrivenOn(const game::Course& course, int machine = 0) {
@@ -67,12 +72,11 @@ namespace ace::tests {
     game::RaceScreen race(
         course, {.mode = game::RaceMode::PRACTICE, .machine = machine}, 1);
     game::Controls controls;
-    SideLane lane;
     while (race.CurrentPhase() != game::RaceScreen::Phase::RESULTS &&
            race.Ticks() < LONGEST) {
       controls.Advance(race.IsFlyingBy()
                            ? game::ControlSet{}
-                           : lane.Next(race.PlayersCar().State()));
+                           : KeepToSide(race.PlayersCar().State()));
       static_cast<void>(race.Advance(course, controls));
     }
     return race.RaceReplay();

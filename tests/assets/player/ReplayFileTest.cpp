@@ -39,6 +39,12 @@ TEST_CASE("a damaged replay says what is wrong with it") {
       Case{"1\n1.0\n1\n18\n", "line 4: not a run of inputs"},
       Case{"1\n1.0\n1\n-14\n", "line 4: not a run of inputs"},
       Case{"1\n1.0\n1\n2000000004\n", "line 4: the replay is too long"},
+      Case{"1\n1.0\n1\n14\nsteering 0\n", "line 5: no car steers like this"},
+      Case{"1\n1.0\n1\n14\nsteering 100000\n", "line 5: no car steers like"},
+      Case{"1\n1.0\n1\n14\nsteering fast\n", "line 5"},
+      Case{"1\n1.0\n1\n14\nsteering\n", "line 5"},
+      Case{"1\n1.0\n1\n14\nsteering125\n", "line 5"},
+      Case{"1\n1.0\n1\n14\nsteering 90\n14\n", "line 6: there is more"},
       Case{"", "the file ends too early"});
   CHECK_THROWS_WITH(ReadReplay(text, "made.dat"),
                     Catch::Matchers::ContainsSubstring(std::string(why)));
@@ -70,6 +76,22 @@ TEST_CASE("a replay reads back as it was written") {
   CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
   CHECK(WriteReplay({}) == "0\n0.000000\n0\n");
   CHECK(ReadReplay(WriteReplay({}), "made.dat") == Replay{});
+}
+
+TEST_CASE("a replay says how the machine steered, if not as the original's") {
+  Replay replay{
+      .machine = 4,
+      .seconds = 0.033,
+      .steeringPercent = 125,
+      .ticks = {{.left = true}, {.left = true}},
+  };
+  // After the runs, where the original no longer reads.
+  CHECK(WriteReplay(replay) == "4\n0.033000\n1\n21\nsteering 125\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
+  // The original's own, and ours from before, say nothing.
+  replay.steeringPercent = ace::game::ORIGINAL_STEERING;
+  CHECK(WriteReplay(replay) == "4\n0.033000\n1\n21\n");
+  CHECK(ReadReplay("4\n0.033000\n1\n21\n", "made.dat") == replay);
 }
 
 TEST_CASE("a run too long for the original is split") {

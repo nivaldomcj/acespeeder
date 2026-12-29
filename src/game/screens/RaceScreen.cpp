@@ -77,7 +77,10 @@ namespace ace::game {
     if (mode == RaceMode::REPLAY) {
       replay.AddTo(replayed);
     } else {
-      replay = {.machine = setup.machine};
+      replay = {
+          .machine = setup.machine,
+          .steeringPercent = setup.steeringPercent,
+      };
     }
     Random random(seed);
     machines.front() = setup.machine;
@@ -174,7 +177,7 @@ namespace ace::game {
     doors.Open(ScreenTimeAt(clockTicks));
     if (player.State().lap == 1) {
       player.Launch(course);
-      player.TakeWheel(machines.front());
+      player.TakeWheel(machines.front(), replay.steeringPercent);
       camera.StartRace(course, player.State());
       GoTo(Phase::RACE);
     }

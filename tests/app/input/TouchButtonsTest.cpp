@@ -67,11 +67,11 @@ TEST_CASE("a race is played from the title to its results by touch alone") {
   played.fingers.DownOn(RIGHT_THUMB, layout.push);
   played.WaitFor(RaceScreen::Phase::RACE);
   constexpr int LONGEST = 3000;
-  ace::tests::SideLane lane;
   for (int tick = 0; played.Race().CurrentPhase() == RaceScreen::Phase::RACE;
        ++tick) {
     REQUIRE(tick < LONGEST);
-    const ControlSet wanted = lane.Next(played.Race().PlayersCar().State());
+    const ControlSet wanted =
+        ace::tests::KeepToSide(played.Race().PlayersCar().State());
     const bool isLeft = wanted.Has(Control::LEFT);
     if (isLeft || wanted.Has(Control::RIGHT)) {
       played.fingers.DownOn(LEFT_THUMB,

@@ -21,6 +21,7 @@ namespace ace::game {
     fingerprint.Add(velocity);
     fingerprint.Add(thrust);
     fingerprint.Add(steering);
+    fingerprint.Add(steeringPercent);
     fingerprint.Add(isOnCourse);
     fingerprint.Add(isBetweenWalls);
     fingerprint.Add(hasRoad);

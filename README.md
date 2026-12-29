@@ -29,7 +29,7 @@ The port is finished and plays on all five systems. It is a personal project, no
 
 ## Improvements over the original
 
-The racing is the original's. It has the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. These things around it are new:
+The racing is the original's, with the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. One thing about it has changed: the machines steer as differently as the menu always said, where in the original they all steer the same. The other things that are new are around it:
 
 ### What you see
 

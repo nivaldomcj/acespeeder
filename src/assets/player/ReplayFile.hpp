@@ -12,7 +12,9 @@ namespace ace::assets {
   game::Replay ReadReplay(std::string_view text, std::string_view fileName);
 
   // The file, as the original writes it. A run too long for the original,
-  // which would overflow, is split into several, which it reads well.
+  // which would overflow, is split into several, which it reads well. A
+  // steering that isn't the original's gets a line after the runs, where the
+  // original no longer reads.
   std::string WriteReplay(const game::Replay& replay);
 
 }  // namespace ace::assets

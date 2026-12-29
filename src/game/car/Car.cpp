@@ -113,13 +113,15 @@ namespace ace::game {
     return Bump{.toOther = toOther, .distance = distance, .push = push};
   }
 
-  void Car::TakeWheel(int machine) {
+  void Car::TakeWheel(int machine, int steeringPercent) {
     state.machine = machine;
+    state.steeringPercent = steeringPercent;
     state.drivesItself = false;
   }
 
   void Car::LetGo() {
     state.machine = 0;
+    state.steeringPercent = ORIGINAL_STEERING;
     state.drivesItself = true;
   }
 
@@ -132,6 +134,7 @@ namespace ace::game {
     constexpr double STEERING_CHANGE = 0.004;
     constexpr double STEERING_KEPT = 0.8;
     constexpr float FULL_LOCK = 0.03f;
+    // For the original's steering.
     constexpr double TURN = 50.0;
 
     // Letting go doesn't cap it: the flying start's thrust can be higher
@@ -161,8 +164,9 @@ namespace ace::game {
     }
     steering = std::clamp(steering, -FULL_LOCK, FULL_LOCK);
 
+    const double turn = TURN * state.steeringPercent / ORIGINAL_STEERING;
     const auto angle =
-        static_cast<float>(steering * std::abs(double{steering}) * TURN);
+        static_cast<float>(steering * std::abs(double{steering}) * turn);
     state.pose.orientation = math::AroundY(angle) * state.pose.orientation;
   }
 
