@@ -25,6 +25,8 @@ namespace ace::game {
     VIEW_2,
     VIEW_3,
     VIEW_4,
+    // Slows down in a race. Not one of the original's.
+    BRAKE,
     COUNT,
   };
 

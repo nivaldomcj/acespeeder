@@ -40,6 +40,7 @@ namespace ace::game {
           .button = controls.IsHeld(Control::BUTTON),
           .left = controls.IsHeld(Control::LEFT),
           .right = controls.IsHeld(Control::RIGHT),
+          .brake = controls.IsHeld(Control::BRAKE),
       };
     }
 

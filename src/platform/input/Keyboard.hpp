@@ -13,13 +13,14 @@ namespace ace::platform {
   bool IsCounterKey(const SDL_Event& event);
 
   // The keys that work the game: the original's but for Ctrl, and Esc and C.
-  // W, which goes up there, is one of the button's keys in a race.
+  // In a race W, which goes up there, is one of the button's keys, and those
+  // for down brake.
   class Keyboard {
   public:
     // What the keys do on the screen the game is on.
     struct Use {
-      // In a race or a replay only Esc goes back, which pauses it, and W is
-      // the button.
+      // In a race or a replay only Esc goes back, which pauses it, W is the
+      // button, and down is the brake.
       bool isRace = false;
       // While a replay the player picked runs, the button's keys do nothing.
       bool isWatching = false;

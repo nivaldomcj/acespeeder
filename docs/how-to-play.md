@@ -4,7 +4,7 @@ This is for players of the port. What it is, and how to build it, is in the [REA
 
 Cross the finish line after the last lap before the time at the top left runs out. The bar at the top right is your machine's power: every hit on a wall or another machine costs some of it, and a wall slows you down too. When it is empty, the race is over.
 
-- **There is no brake.** Let go of the button before a tight bend, and push again as you come out of it.
+- **Slow down before a tight bend.** Let go of the button, or brake, and push again as you come out of it.
 - **Drive over the patches of light.** Some push your machine forward, some up into a jump, and the ramps carry it over a gap in the road.
 - **Mind the roads without walls.** You can fall off their sides.
 
@@ -20,11 +20,12 @@ There are three ways to play:
 | ---------- | ------------------ | ----------------------------------- | ------------ |
 | Steer      | Left, Right, A, D  | left stick, directional pad         | left thumb   |
 | Push       | Enter, Space, X, W | A, X, right shoulder, right trigger | right thumb  |
+| Brake      | Down, S            | left trigger, Down                  |              |
 | Pause      | Esc                | Start, B, left shoulder             | upper corner |
 | Camera     | C, F1 to F4        | Y                                   | upper corner |
 | Fullscreen | F11, Alt+Enter     |                                     |              |
 
-In the menu W, A, S and D work like the arrow keys. In a race W is one more key to push with, also where Enter goes on or answers a question, and S does nothing. The numeric keypad's arrows and Enter work like the others everywhere.
+In the menu W, A, S and D work like the arrow keys. In a race W is one more key to push with, also where Enter goes on or answers a question. The numeric keypad's arrows and Enter work like the others everywhere.
 
 ### In the menu
 
@@ -37,6 +38,8 @@ The menu opens on the race you picked last, also after a new start. Enter skips 
 ### In a race
 
 A race starts with the fly-by, about 9 seconds in which you can only pick the camera. Then you can push and steer. Esc pauses, in a replay too.
+
+The brake slows the machine down faster than letting go of the button does, also while you still hold it, but never drives it backwards. On a gamepad Down brakes only while you don't steer, so that a thumb that sinks a little in a bend doesn't; the left trigger always does. There is no brake by touch.
 
 C goes on to the next of four views from behind your machine, from near to very far, and F1 to F4 pick one of them. The picture says which it is, and the next race starts with it. A replay picks its own views.
 
@@ -58,8 +61,9 @@ Plug a gamepad in or switch it on at any time.
 
 | Button | In a race | Everywhere else |
 | --- | --- | --- |
-| left stick, directional pad | steer | turn to the next choice |
+| left stick, directional pad | steer; down brakes | turn to the next choice |
 | A, X, right shoulder, right trigger | push | go on |
+| left trigger | brake | |
 | B, left shoulder | pause | go back |
 | Y | change the camera | go back |
 | Start | pause | go on |

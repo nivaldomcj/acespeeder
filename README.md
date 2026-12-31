@@ -29,7 +29,7 @@ The port is finished and plays on all five systems. It is a personal project, no
 
 ## Improvements over the original
 
-The racing is the original's, with the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. One thing about it has changed: the machines steer as differently as the menu always said, where in the original they all steer the same. The other things that are new are around it:
+The racing is the original's, with the same courses, machines, opponents and race rules, and the 36 replays that come with the game run here as they did there. Two things about it have changed: the machines steer as differently as the menu always said, where in the original they all steer the same, and there is a brake. The other things that are new are around it:
 
 ### What you see
 
@@ -189,7 +189,7 @@ To work on the code, see [docs/dev.md](docs/dev.md).
 
 ## How to play
 
-Steer with Left and Right, push with Enter and pause with Esc, or play with a gamepad or by touch. There is no brake: let go of the button before a tight bend. Reach the finish line before the time runs out and before your machine's power is gone; every hit costs some.
+Steer with Left and Right, push with Enter and pause with Esc, or play with a gamepad or by touch. Before a tight bend let go of the button, or brake with Down. Reach the finish line before the time runs out and before your machine's power is gone; every hit costs some.
 
 [docs/how-to-play.md](docs/how-to-play.md) has the rest: the controls, the three modes, the settings, and where your times and saves are kept.
 

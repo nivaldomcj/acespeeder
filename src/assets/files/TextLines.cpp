@@ -72,15 +72,20 @@ namespace ace::assets {
     return line;
   }
 
-  std::vector<std::string_view> TextLines::Expect(std::string_view keyword,
-                                                  std::size_t valueCount) {
-    Next();
+  std::vector<std::string_view> TextLines::Words() const {
     std::vector<std::string_view> words;
     for (std::string_view left = line; !left.empty();) {
       const std::size_t end = std::min(left.find_first_of(SPACES), left.size());
       words.push_back(left.substr(0, end));
       left = Trim(left.substr(end));
     }
+    return words;
+  }
+
+  std::vector<std::string_view> TextLines::Expect(std::string_view keyword,
+                                                  std::size_t valueCount) {
+    Next();
+    std::vector<std::string_view> words = this->Words();
     if (words.size() != valueCount + 1 || words.front() != keyword) {
       Fail(std::format("expected \"{}\" and {} values", keyword, valueCount));
     }

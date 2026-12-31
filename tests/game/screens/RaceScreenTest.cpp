@@ -62,7 +62,7 @@ TEST_CASE("in the fly-by all eight drive themselves and the keys do nothing") {
     CHECK(car.State().machine == SELF_DRIVING_MACHINE);
   }
   Race untouched(ace::tests::RingCourse(), setup);
-  race.FlyBy({Control::BUTTON, Control::LEFT});
+  race.FlyBy({Control::BUTTON, Control::LEFT, Control::BRAKE});
   untouched.FlyBy();
   CHECK(race.Screen().Ticks() == untouched.Screen().Ticks());
   CHECK(race.Screen().Ticks() > 10);
@@ -336,6 +336,30 @@ TEST_CASE("a car that falls off goes on falling through the failure") {
   race.Through(Phase::FAILURE);
   CHECK(race.End() == Event::FAILED);
   CHECK(race.Screen().PlayersCar().State().pose.position.y == 0.0f);
+}
+
+TEST_CASE("the brake slows the player's car alone, and is recorded") {
+  Race race(LongStraight());
+  Race coasting(LongStraight());
+  race.FlyBy();
+  coasting.FlyBy();
+  // Up and down are only for the menu.
+  race.Tick({Control::DOWN});
+  coasting.Tick();
+  CHECK(race.Screen().PlayersCar().State() ==
+        coasting.Screen().PlayersCar().State());
+  race.Hold({Control::BRAKE, Control::BUTTON}, 8);
+  coasting.Hold({}, 8);
+  CHECK(race.Screen().PlayersCar().Push() <
+        coasting.Screen().PlayersCar().Push());
+  for (std::size_t car = 1; car < CARS; ++car) {
+    CHECK(race.Screen().Cars().at(car).State() ==
+          coasting.Screen().Cars().at(car).State());
+  }
+  const auto& ticks = race.Screen().RaceReplay().ticks;
+  REQUIRE(ticks.size() == 9);
+  CHECK(ticks.front() == ace::game::CarInput{});
+  CHECK(ticks.back() == ace::game::CarInput{.button = true, .brake = true});
 }
 
 TEST_CASE("back does nothing in the fly-by and pauses the race") {

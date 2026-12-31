@@ -52,10 +52,16 @@ namespace ace::platform {
     // together with another one.
     constexpr SDL_Scancode NEXT_VIEW = SDL_SCANCODE_C;
 
-    // Unlike in the original, W pushes in a race, where up does nothing.
+    // Unlike in the original, where up and down do nothing in a race, W
+    // pushes there and the keys for down brake.
     Control ControlOf(const Key& key, const Keyboard::Use& use) {
-      return use.isRace && key.scancode == SDL_SCANCODE_W ? Control::BUTTON
-                                                          : key.control;
+      if (use.isRace && key.scancode == SDL_SCANCODE_W) {
+        return Control::BUTTON;
+      }
+      if (use.isRace && key.control == Control::DOWN) {
+        return Control::BRAKE;
+      }
+      return key.control;
     }
 
     // Whether a key does something in this use.

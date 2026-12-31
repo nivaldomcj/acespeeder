@@ -175,6 +175,9 @@ namespace ace::platform {
         set(Control::UP, -axis.value);
         set(Control::DOWN, axis.value);
         break;
+      case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
+        set(Control::BRAKE, axis.value);
+        break;
       case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
         set(Control::BUTTON, axis.value);
         break;
@@ -198,15 +201,22 @@ namespace ace::platform {
       controls.Add(Control::BACK);
     }
     for (const auto& [id, pad] : pads) {
-      controls.Add(pad.leaning);
+      ControlSet held = pad.leaning;
       for (const Button& button : BUTTONS) {
         if (pad.buttons.test(static_cast<std::size_t>(button.button))) {
-          controls.Add(button.control);
+          held.Add(button.control);
         }
       }
       if (pad.buttons.test(SDL_GAMEPAD_BUTTON_START)) {
-        controls.Add(StartFor(use));
+        held.Add(StartFor(use));
       }
+      // Not while it steers: a thumb that does sinks below the middle easily.
+      // A tap between two ticks is too short to brake.
+      if (use.isRacing && held.Has(Control::DOWN) && !held.Has(Control::LEFT) &&
+          !held.Has(Control::RIGHT)) {
+        held.Add(Control::BRAKE);
+      }
+      controls.Add(held);
     }
     return controls;
   }

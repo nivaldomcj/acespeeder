@@ -45,6 +45,17 @@ TEST_CASE("a damaged replay says what is wrong with it") {
       Case{"1\n1.0\n1\n14\nsteering\n", "line 5"},
       Case{"1\n1.0\n1\n14\nsteering125\n", "line 5"},
       Case{"1\n1.0\n1\n14\nsteering 90\n14\n", "line 6: there is more"},
+      Case{"1\n1.0\n1\n54\nbrakes 1\n", "line 5: ticks without the brake"},
+      Case{"1\n1.0\n1\n54\nbrakes\n", "line 5: there are more runs"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 2 1\n", "line 5: ticks without the"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 -2\n", "line 5: not a run of the brake"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 0\n", "line 5: not a run of the brake"},
+      Case{"1\n1.0\n1\n54\nbrakes 3 3\n", "line 5: not a run of the brake"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 2147483647\n", "line 5: not a run of"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 two\n", "line 5"},
+      Case{"1\n1.0\n1\n54\nbrakes1 2\n", "line 5"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 2\nbrakes 1 2\n", "line 6: there is"},
+      Case{"1\n1.0\n1\n54\nbrakes 1 2\nsteering 90\n", "line 6: there is"},
       Case{"", "the file ends too early"});
   CHECK_THROWS_WITH(ReadReplay(text, "made.dat"),
                     Catch::Matchers::ContainsSubstring(std::string(why)));
@@ -92,6 +103,32 @@ TEST_CASE("a replay says how the machine steered, if not as the original's") {
   replay.steeringPercent = ace::game::ORIGINAL_STEERING;
   CHECK(WriteReplay(replay) == "4\n0.033000\n1\n21\n");
   CHECK(ReadReplay("4\n0.033000\n1\n21\n", "made.dat") == replay);
+}
+
+TEST_CASE("a replay says when the machine braked, if it did") {
+  const CarInput pushing{.button = true};
+  const CarInput both{.button = true, .brake = true};
+  const CarInput braking{.left = true, .brake = true};
+  Replay replay{
+      .machine = 4,
+      .seconds = 0.198,
+      .ticks = {pushing, both, both, braking, pushing, both, pushing},
+  };
+  // In turn, how many ticks without the brake and how many with it. The runs
+  // before it stay as the original knows them.
+  constexpr std::string_view RUNS = "4\n0.198000\n3\n34\n11\n34\n";
+  CHECK(WriteReplay(replay) == std::string(RUNS) + "brakes 1 3 1 1\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
+  replay.steeringPercent = 75;
+  CHECK(WriteReplay(replay) ==
+        std::string(RUNS) + "steering 75\nbrakes 1 3 1 1\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
+  // By hand, with more space than it needs.
+  CHECK(ReadReplay(std::string(RUNS) + "steering  75\nbrakes  1 3\t1  1 \n",
+                   "made.dat") == replay);
+  // From the first tick to the last.
+  replay.ticks.assign(5, both);
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
 }
 
 TEST_CASE("a run too long for the original is split") {

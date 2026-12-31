@@ -18,8 +18,9 @@ namespace ace::platform {
   // and the directional pad. As on the original's joystick, the buttons push
   // and go back in turn: A and X push, B goes back, and so does Y but in a
   // race, where it picks the next view. The right shoulder and trigger push
-  // too, the left shoulder goes back. Back, or Select, is no button of the
-  // game: it shows the counter of pictures.
+  // too, the left shoulder goes back. In a race the left trigger brakes, and
+  // so does down. Back, or Select, is no button of the game: it shows the
+  // counter of pictures.
   class Gamepads {
   public:
     // What the buttons do on the screen the game is on.
@@ -27,7 +28,7 @@ namespace ace::platform {
       // Start pauses a race or ends the pause; everywhere else it goes on.
       bool canPause = false;
       // In a race that the player drives: it goes into its pause when the
-      // gamepad they use is gone.
+      // gamepad they use is gone, and down brakes.
       bool isRacing = false;
       // What Y picks; without it Y goes back.
       std::optional<game::Control> nextView;
@@ -51,7 +52,7 @@ namespace ace::platform {
     struct Pad {
       std::unique_ptr<SDL_Gamepad, Close> gamepad;
       std::bitset<SDL_GAMEPAD_BUTTON_COUNT> buttons;
-      // What the stick and the trigger hold down.
+      // What the stick and the triggers hold down.
       game::ControlSet leaning;
     };
 

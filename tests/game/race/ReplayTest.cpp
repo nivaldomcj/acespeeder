@@ -241,6 +241,32 @@ TEST_CASE("a replay steers as its own race did, and only the player") {
   CHECK(more.pose.orientation != original.pose.orientation);
 }
 
+TEST_CASE("a race with the brake plays back the same, also from its file") {
+  const Course course = Laps();
+  // Off and on, now with the button and now without it.
+  const Run driven = Watch(
+      course, {.mode = RaceMode::PRACTICE, .machine = 3},
+      [](const RaceScreen& race, int tick) {
+        ControlSet held = ace::tests::KeepToSide(race.PlayersCar().State());
+        if (tick % 100 >= 80) {
+          held.Add(Control::BRAKE);
+          held.Set(Control::BUTTON, tick % 200 >= 100);
+        }
+        return held;
+      });
+  REQUIRE(driven.end == Phase::RESULTS);
+  const Run faster =
+      Watch(course, {.mode = RaceMode::PRACTICE, .machine = 3},
+            [](const RaceScreen& race, int /*tick*/) {
+              return ace::tests::KeepToSide(race.PlayersCar().State());
+            });
+  CHECK(driven.time > faster.time);
+  const Replay kept = ace::assets::ReadReplay(
+      ace::assets::WriteReplay(driven.replay), "made.dat");
+  CHECK(kept.ticks == driven.replay.ticks);
+  CheckSame(driven, Watch(course, Playing(kept), Nothing, kept));
+}
+
 TEST_CASE("races driven on the game's own courses play back the same") {
   // One of each stage: each takes the scout a while. The machines steer as
   // little and as much as any does, or as the original's.

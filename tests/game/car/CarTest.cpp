@@ -1,6 +1,7 @@
 // How the car drives. Its speed, its turns and its start are measured next to
 // the original's in FeelTest.cpp.
 #include "game/MadeCourse.hpp"
+#include "game/StraightRun.hpp"
 #include "game/car/Car.hpp"
 #include "game/car/Walls.hpp"
 #include "game/course/Road.hpp"
@@ -210,6 +211,64 @@ TEST_CASE("the player takes the wheel of a car that drives itself") {
   car.Advance(course, {});
   // No longer pushed at 3.0: no button, no thrust.
   CHECK(car.State().thrust == 0.0f);
+}
+
+TEST_CASE("the brake takes the thrust away, down to nothing") {
+  const Course course = ace::tests::StraightCourse();
+  const bool isPushing = GENERATE(false, true);
+  Car car(course, 0.0f, 0, FULL_POWER);
+  for (int tick = 0; tick < 60; ++tick) {
+    car.Advance(course, {.button = true});
+  }
+  REQUIRE(car.Push() == 1.0f);
+  Car coasting = car;
+  // It wins over the button.
+  float last = car.State().thrust;
+  for (int tick = 0; tick < 60; ++tick) {
+    car.Advance(course, {.button = isPushing, .brake = true});
+    coasting.Advance(course, {});
+    CHECK(car.State().thrust <= coasting.State().thrust);
+    CHECK(car.State().thrust <= last);
+    // Never backwards.
+    CHECK(car.State().thrust >= 0.0f);
+    CHECK(car.State().velocity.z >= 0.0f);
+    CHECK(car.State().velocity.z < coasting.State().velocity.z);
+    last = car.State().thrust;
+  }
+  CHECK(last == 0.0f);
+}
+
+TEST_CASE("the brake halves the speed in two thirds of the time") {
+  struct Slowing {
+    int machine;
+    // From its top speed to half of it: letting go, and with the brake.
+    int coasting;
+    int braking;
+  };
+  // The weakest and the strongest thrust.
+  const auto [machine, coasting, braking] =
+      GENERATE(Slowing{1, 23, 15}, Slowing{3, 26, 16});
+  const auto ticksToHalf = [&](const CarInput& input) {
+    ace::tests::StraightRun run(machine);
+    run.Tick({.button = true}, 200);
+    return run.TicksTo(run.Speed() / 2.0f, input);
+  };
+  CHECK(ticksToHalf({}) == coasting);
+  CHECK(ticksToHalf({.brake = true}) == braking);
+  CHECK(ticksToHalf({.button = true, .brake = true}) == braking);
+}
+
+TEST_CASE("a car that drives itself doesn't brake") {
+  const Course course = ace::tests::StraightCourse();
+  CarState state = Car(course, 0.0f, 7, FULL_POWER).State();
+  state.drivesItself = true;
+  Car car(state);
+  Car braked(state);
+  for (int tick = 0; tick < 50; ++tick) {
+    car.Advance(course, {});
+    braked.Advance(course, {.brake = true});
+  }
+  CHECK(braked.State() == car.State());
 }
 
 TEST_CASE("a car turns by its own steering while the player has the wheel") {

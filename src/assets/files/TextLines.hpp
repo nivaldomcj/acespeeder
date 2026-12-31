@@ -21,6 +21,9 @@ namespace ace::assets {
     // The current line, without the spaces around it.
     [[nodiscard]] std::string_view Line() const;
 
+    // The current line's words, by the spaces and tabs between them.
+    [[nodiscard]] std::vector<std::string_view> Words() const;
+
     // Moves to the next line and returns the values after its first word,
     // which must be this keyword with this many values.
     std::vector<std::string_view> Expect(std::string_view keyword,

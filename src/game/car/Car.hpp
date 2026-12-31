@@ -10,16 +10,19 @@
 
 namespace ace::game {
 
-  // What a car is told to do in one tick. There is no brake.
+  // What a car is told to do in one tick. The original has no brake.
   struct CarInput {
     bool button = false;
     bool left = false;
     bool right = false;
+    // Takes the thrust away, also while the button is held.
+    bool brake = false;
 
     void AddTo(Fingerprint& fingerprint) const {
       fingerprint.Add(button);
       fingerprint.Add(left);
       fingerprint.Add(right);
+      fingerprint.Add(brake);
     }
 
     bool operator==(const CarInput&) const = default;

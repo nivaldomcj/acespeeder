@@ -13,8 +13,8 @@ namespace ace::assets {
 
   // The file, as the original writes it. A run too long for the original,
   // which would overflow, is split into several, which it reads well. A
-  // steering that isn't the original's gets a line after the runs, where the
-  // original no longer reads.
+  // steering that isn't the original's and a use of the brake get a line each
+  // after the runs, where the original no longer reads.
   std::string WriteReplay(const game::Replay& replay);
 
 }  // namespace ace::assets

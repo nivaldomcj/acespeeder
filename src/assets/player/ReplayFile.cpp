@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <format>
 #include <iterator>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -24,8 +25,12 @@ namespace ace::assets {
     // the code.
     constexpr int RUN = 10;
 
-    // The line after the runs, with a number in percent.
+    // The lines after the runs, where the original no longer reads. The
+    // first has a number in percent.
     constexpr std::string_view STEERING = "steering ";
+    // Ticks without the brake and ticks with it, in turn, up to the last one
+    // with it.
+    constexpr std::string_view BRAKES = "brakes ";
 
     int ToCode(const game::CarInput& input) {
       return (input.button ? BUTTON : 0) + (input.right ? RIGHT : 0) +
@@ -40,19 +45,53 @@ namespace ace::assets {
       };
     }
 
-    // The percent in the line after the runs.
+    // The percent in its line.
     int ToSteering(const TextLines& lines) {
       constexpr int LEAST = 10;
       constexpr int MOST = 1000;
-      const std::string_view line = lines.Line();
-      if (!line.starts_with(STEERING)) {
-        lines.Fail("there are more runs than the file says");
-      }
-      const int percent = lines.ToInt(Trim(line.substr(STEERING.size())));
+      const int percent =
+          lines.ToInt(Trim(lines.Line().substr(STEERING.size())));
       if (percent < LEAST || percent > MOST) {
         lines.Fail("no car steers like this");
       }
       return percent;
+    }
+
+    // Puts the brake, from its line, into the ticks.
+    void Brake(const TextLines& lines, std::vector<game::CarInput>& ticks) {
+      std::size_t tick = 0;
+      bool isBraking = false;
+      for (const std::string_view word : lines.Words() | std::views::drop(1)) {
+        const int length = lines.ToInt(word);
+        // Only a race that starts with the brake has nothing before it.
+        if (length < (tick == 0 && !isBraking ? 0 : 1) ||
+            static_cast<std::size_t>(length) > ticks.size() - tick) {
+          lines.Fail("not a run of the brake");
+        }
+        for (int i = 0; i < length; ++i) {
+          ticks.at(tick).brake = isBraking;
+          ++tick;
+        }
+        isBraking = !isBraking;
+      }
+      if (isBraking) {
+        lines.Fail("ticks without the brake at the end");
+      }
+    }
+
+    std::string ToBrakes(const std::vector<game::CarInput>& ticks) {
+      std::string runs;
+      std::size_t written = 0;
+      bool isBraking = false;
+      for (std::size_t tick = 0; tick <= ticks.size(); ++tick) {
+        const bool brakes = tick < ticks.size() && ticks.at(tick).brake;
+        if (brakes != isBraking) {
+          std::format_to(std::back_inserter(runs), " {}", tick - written);
+          written = tick;
+          isBraking = brakes;
+        }
+      }
+      return runs;
     }
 
   }  // namespace
@@ -87,11 +126,24 @@ namespace ace::assets {
       }
       replay.ticks.insert(replay.ticks.end(), length, ToInput(run % RUN));
     }
-    if (lines.Next()) {
+    bool hasMore = lines.Next();
+    if (!hasMore) {
+      return replay;
+    }
+    const bool hasSteering = lines.Line().starts_with(STEERING);
+    if (hasSteering) {
       replay.steeringPercent = ToSteering(lines);
-      if (lines.Next()) {
-        lines.Fail("there is more than a replay in the file");
-      }
+      hasMore = lines.Next();
+    }
+    const bool hasBrakes = hasMore && lines.Line().starts_with(BRAKES);
+    if (hasBrakes) {
+      Brake(lines, replay.ticks);
+      hasMore = lines.Next();
+    }
+    if (hasMore) {
+      lines.Fail(hasSteering || hasBrakes
+                     ? "there is more than a replay in the file"
+                     : "there are more runs than the file says");
     }
     return replay;
   }
@@ -121,6 +173,9 @@ namespace ace::assets {
     if (replay.steeringPercent != game::ORIGINAL_STEERING) {
       std::format_to(std::back_inserter(text), "{}{}\n", STEERING,
                      replay.steeringPercent);
+    }
+    if (const std::string brakes = ToBrakes(replay.ticks); !brakes.empty()) {
+      std::format_to(std::back_inserter(text), "{}{}\n", BRAKES, Trim(brakes));
     }
     return text;
   }

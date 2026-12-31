@@ -120,6 +120,35 @@ TEST_CASE("the stick counts past half way, and the trigger pushes") {
   CHECK(lean(SDL_GAMEPAD_AXIS_LEFTX, 0) == ControlSet{});
 }
 
+TEST_CASE("the left trigger brakes, and so does down without steering") {
+  Gamepads gamepads;
+  const auto lean = [&](SDL_GamepadAxis axis, int value) {
+    gamepads.HandleEvent(AxisEvent(ONE, axis, value));
+  };
+  lean(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 32'000);
+  CHECK(gamepads.TakeControls(RACING) == ControlSet{Control::BRAKE});
+  lean(SDL_GAMEPAD_AXIS_LEFTX, 32'000);
+  CHECK(gamepads.TakeControls(RACING) ==
+        ControlSet{Control::BRAKE, Control::RIGHT});
+  lean(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 0);
+  CHECK(gamepads.TakeControls(RACING) == ControlSet{Control::RIGHT});
+  // A thumb that steers often sinks a little.
+  lean(SDL_GAMEPAD_AXIS_LEFTY, 20'000);
+  CHECK(!gamepads.TakeControls(RACING).Has(Control::BRAKE));
+  lean(SDL_GAMEPAD_AXIS_LEFTX, 0);
+  CHECK(gamepads.TakeControls(RACING).Has(Control::BRAKE));
+  // In the menu it only goes down.
+  CHECK(gamepads.TakeControls(MENU) == ControlSet{Control::DOWN});
+  lean(SDL_GAMEPAD_AXIS_LEFTY, 0);
+  gamepads.HandleEvent(ButtonEvent(ONE, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true));
+  CHECK(gamepads.TakeControls(RACING).Has(Control::BRAKE));
+  gamepads.HandleEvent(ButtonEvent(ONE, SDL_GAMEPAD_BUTTON_DPAD_LEFT, true));
+  CHECK(!gamepads.TakeControls(RACING).Has(Control::BRAKE));
+  // Another gamepad has a thumb of its own.
+  gamepads.HandleEvent(ButtonEvent(OTHER, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true));
+  CHECK(gamepads.TakeControls(RACING).Has(Control::BRAKE));
+}
+
 TEST_CASE("Y picks the next view in a race and goes back elsewhere") {
   Gamepads gamepads;
   for (const Gamepads::Use& use : {RACING, MENU}) {

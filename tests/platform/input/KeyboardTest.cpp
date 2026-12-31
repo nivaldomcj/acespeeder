@@ -125,6 +125,21 @@ TEST_CASE("W pushes in a race, and goes up in the menu") {
   CHECK(keyboard.TakeControls(RACE) == ControlSet{Control::UP});
 }
 
+TEST_CASE("the keys for down brake in a race") {
+  for (const SDL_Scancode key :
+       {SDL_SCANCODE_S, SDL_SCANCODE_DOWN, SDL_SCANCODE_KP_2}) {
+    CAPTURE(key);
+    Keyboard keyboard;
+    Press(keyboard, key);
+    CHECK(keyboard.TakeControls(MENU) == ControlSet{Control::DOWN});
+    CHECK(keyboard.TakeControls(RACE) == ControlSet{Control::BRAKE});
+    Press(keyboard, SDL_SCANCODE_W);
+    Press(keyboard, SDL_SCANCODE_D);
+    CHECK(keyboard.TakeControls(RACE) ==
+          ControlSet{Control::BRAKE, Control::BUTTON, Control::RIGHT});
+  }
+}
+
 TEST_CASE("the button's keys do nothing while a replay runs") {
   Keyboard keyboard;
   Press(keyboard, SDL_SCANCODE_RETURN);

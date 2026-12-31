@@ -131,6 +131,8 @@ namespace ace::game {
 
   void Car::ThrustAndSteer(const CarInput& input) {
     constexpr double THRUST_CHANGE = 0.08;
+    // Not in the original, where a car can only let go.
+    constexpr double BRAKE_CHANGE = 0.16;
     constexpr double STEERING_CHANGE = 0.004;
     constexpr double STEERING_KEPT = 0.8;
     constexpr float FULL_LOCK = 0.03f;
@@ -141,6 +143,9 @@ namespace ace::game {
     // than the machine's own.
     if (state.drivesItself) {
       state.thrust = TopThrust(SELF_DRIVING_MACHINE);
+    } else if (input.brake) {
+      state.thrust =
+          std::max(static_cast<float>(state.thrust - BRAKE_CHANGE), 0.0f);
     } else if (input.button) {
       state.thrust = std::min(static_cast<float>(state.thrust + THRUST_CHANGE),
                               TopThrust(state.machine));
