@@ -44,6 +44,7 @@ namespace {
                         .reflections = false,
                         .shadows = Shadows::SOFT,
                         .speedEffects = SpeedEffects::STRONG,
+                        .damageSmoke = false,
                     },
                 .music = false,
                 .soundEffects = false,
@@ -83,6 +84,7 @@ TEST_CASE("the settings are written in sections, a line each") {
                                          "reflections = off\n"
                                          "shadows = soft\n"
                                          "speed = strong\n"
+                                         "smoke = off\n"
                                          "wide = off\n"
                                          "size = 800x600\n"
                                          "window =\n"
@@ -104,13 +106,13 @@ TEST_CASE("the settings are written in sections, a line each") {
   const std::string first = WriteSettings({});
   CHECK(first.starts_with('#'));
   CHECK(first.find("music = on\neffects = on\n") != std::string::npos);
-  CHECK(
-      first.find("graphics = 0\nsmooth = 2x\nglow = on\n"
-                 "textures = enlarged\nskylight = on\nreflections = on\n"
-                 "shadows = machines\nspeed = soft\nwide = on\nsize = 640x480\n"
-                 "window =\npicked =\nfullscreen = off\nmaximized = off\n"
-                 "camera = normal\nmap = on\nskipintro = off\n") !=
-      std::string::npos);
+  CHECK(first.find("graphics = 0\nsmooth = 2x\nglow = on\n"
+                   "textures = enlarged\nskylight = on\nreflections = on\n"
+                   "shadows = machines\nspeed = soft\nsmoke = on\nwide = on\n"
+                   "size = 640x480\n"
+                   "window =\npicked =\nfullscreen = off\nmaximized = off\n"
+                   "camera = normal\nmap = on\nskipintro = off\n") !=
+        std::string::npos);
   // Only who has some while a preset is on has a section for them.
   CHECK(first.find("[custom]") == std::string::npos);
   CHECK(first.find("[controls]\nvibration = on\n") != std::string::npos);
@@ -147,8 +149,9 @@ TEST_CASE("each kind of shadows has its name in the file") {
 
 TEST_CASE("each part of the look is kept by itself") {
   Settings settings;
-  bool Graphics::* const part = GENERATE(
-      &Graphics::enlargedTextures, &Graphics::skyLight, &Graphics::reflections);
+  bool Graphics::* const part =
+      GENERATE(&Graphics::enlargedTextures, &Graphics::skyLight,
+               &Graphics::reflections, &Graphics::damageSmoke);
   settings.options.graphics.*part = false;
   CHECK(ReadSettings(WriteSettings(settings)) == settings);
 }
@@ -178,6 +181,7 @@ TEST_CASE("who had the original's look in an older file keeps all of it") {
   CHECK_FALSE(old.reflections);
   CHECK(old.shadows == Shadows::LEGACY);
   CHECK(old.speedEffects == SpeedEffects::OFF);
+  CHECK_FALSE(old.damageSmoke);
   CHECK(old.smoothing == 2);
   CHECK(read("look = new\n") == Graphics{});
   // A line of its own counts, wherever it stands.
@@ -239,6 +243,31 @@ TEST_CASE("a preset from before the speed effects stays that preset") {
   own.options.graphics.skyLight = false;
   own.options.graphics.reflections = false;
   CHECK(ReadSettings(withoutSpeed(WriteSettings(own))) == own);
+}
+
+TEST_CASE(
+    "graphics from before the damage smoke get it, unless they are 2005's") {
+  using ace::game::PresetOf;
+  using ace::game::Quality;
+  const auto withoutSmoke = [](std::string text) {
+    for (std::size_t line = text.find("smoke = "); line != std::string::npos;
+         line = text.find("smoke = ")) {
+      text.erase(line, text.find('\n', line) + 1 - line);
+    }
+    return text;
+  };
+  for (int preset = 0; preset < ace::game::PRESETS; ++preset) {
+    CAPTURE(preset);
+    Settings settings;
+    settings.options.graphics = PresetOf(static_cast<Quality>(preset));
+    settings.options.ownGraphics = PresetOf(Quality::ORIGINAL);
+    settings.options.ownGraphics->smoothing = 2;
+    CHECK(ReadSettings(withoutSmoke(WriteSettings(settings))) == settings);
+  }
+  Settings own;
+  own.options.graphics.glow = false;
+  own.options.graphics.speedEffects = SpeedEffects::STRONG;
+  CHECK(ReadSettings(withoutSmoke(WriteSettings(own))) == own);
 }
 
 TEST_CASE("each view of the camera has its name in the file") {

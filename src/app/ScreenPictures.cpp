@@ -475,6 +475,12 @@ namespace ace::app {
                   camera.orientation, part);
     particles.Add(scene.items, Models().Textures(), race.SmokeOver(), away,
                   camera.orientation, part);
+    // It comes out of the machine as it is drawn.
+    if (detail.damageSmoke) {
+      particles.Add(scene.items, Models().Textures(), race.SmokeBehind(),
+                    machine.position - car.machine.position, camera.orientation,
+                    part);
+    }
     return scene;
   }
 

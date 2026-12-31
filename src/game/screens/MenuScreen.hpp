@@ -77,6 +77,7 @@ namespace ace::game {
       REFLECTIONS,
       SHADOWS,
       SPEED_EFFECTS,
+      DAMAGE_SMOKE,
       // How smooth the edges are.
       SMOOTHING,
       GLOW,

@@ -35,6 +35,7 @@ TEST_CASE("the first preset is the look of 2005, and each other one ours") {
                                            .reflections = false,
                                            .shadows = Shadows::LEGACY,
                                            .speedEffects = SpeedEffects::OFF,
+                                           .damageSmoke = false,
                                        });
   int smoothing = 0;
   Shadows shadows = Shadows::SOFT;
@@ -45,6 +46,7 @@ TEST_CASE("the first preset is the look of 2005, and each other one ours") {
     CHECK(graphics.enlargedTextures);
     CHECK(graphics.skyLight);
     CHECK(graphics.reflections);
+    CHECK(graphics.damageSmoke);
     CHECK(graphics.glow == (preset != Quality::LOW));
     CHECK(graphics.speedEffects ==
           (preset == Quality::LOW ? SpeedEffects::OFF : SpeedEffects::SOFT));
@@ -71,6 +73,7 @@ TEST_CASE("any graphics option changed by hand makes them the player's own") {
       [](Graphics& graphics) { graphics.reflections = !graphics.reflections; },
       [](Graphics& graphics) { graphics.shadows = Shadows::OFF; },
       [](Graphics& graphics) { graphics.speedEffects = SpeedEffects::STRONG; },
+      [](Graphics& graphics) { graphics.damageSmoke = !graphics.damageSmoke; },
   };
   for (const auto& change : changes) {
     Graphics graphics = PresetOf(preset);

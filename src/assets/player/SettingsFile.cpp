@@ -179,7 +179,8 @@ namespace ace::assets {
              Line("shadows",
                   SHADOWS.at(static_cast<std::size_t>(graphics.shadows))) +
              Line("speed",
-                  SPEEDS.at(static_cast<std::size_t>(graphics.speedEffects)));
+                  SPEEDS.at(static_cast<std::size_t>(graphics.speedEffects))) +
+             Line("smoke", OnOrOffText(graphics.damageSmoke));
     }
 
     // Each takes one line's value; a damaged one gives the first.
@@ -227,19 +228,46 @@ namespace ace::assets {
         const auto kind = PlaceIn(SPEEDS, value);
         graphics.speedEffects =
             kind ? static_cast<game::SpeedEffects>(*kind) : first.speedEffects;
+      } else if (name == "smoke") {
+        graphics.damageSmoke = ReadOnOrOff(value).value_or(first.damageSmoke);
       }
+    }
+
+    // Whoever likes that gets nothing new of ours from a newer version.
+    bool HasOriginalLook(const game::Graphics& graphics) {
+      return !graphics.enlargedTextures && !graphics.skyLight &&
+             !graphics.reflections && graphics.shadows == game::Shadows::LEGACY;
     }
 
     // For graphics from before there were any speed effects: a preset stays the
     // one it is, and who likes the original's look gets none of ours.
     game::SpeedEffects SpeedEffectsFor(game::Graphics graphics) {
       graphics.speedEffects = game::SpeedEffects::OFF;
-      const bool isOriginal = !graphics.enlargedTextures &&
-                              !graphics.skyLight && !graphics.reflections &&
-                              graphics.shadows == game::Shadows::LEGACY;
-      return isOriginal || QualityOf(graphics) != game::Quality::CUSTOM
+      return HasOriginalLook(graphics) ||
+                     QualityOf(graphics) != game::Quality::CUSTOM
                  ? game::SpeedEffects::OFF
                  : game::Graphics{}.speedEffects;
+    }
+
+    // Which of the lines that older files don't have are there.
+    struct NewerLines {
+      bool speed = false;
+      bool smoke = false;
+
+      void Take(std::string_view name) {
+        this->speed = this->speed || name == "speed";
+        this->smoke = this->smoke || name == "smoke";
+      }
+    };
+
+    // Gives graphics from an older file what it has no lines for.
+    void FillIn(game::Graphics& graphics, const NewerLines& has) {
+      if (!has.speed) {
+        graphics.speedEffects = SpeedEffectsFor(graphics);
+      }
+      if (!has.smoke) {
+        graphics.damageSmoke = !HasOriginalLook(graphics);
+      }
     }
 
     void TakeScreen(std::string_view name, std::string_view value,
@@ -317,22 +345,22 @@ namespace ace::assets {
         options.graphics.shadows = game::Shadows::LEGACY;
       }
     });
-    bool hasSpeed = false;
-    bool hasOwnSpeed = false;
+    NewerLines has;
+    NewerLines ownHas;
     ForEachLine(text, [&](std::string_view section, std::string_view name,
                           std::string_view value) {
-      hasSpeed = hasSpeed || (section == "screen" && name == "speed");
-      hasOwnSpeed = hasOwnSpeed || (section == "custom" && name == "speed");
       if (section == "sound") {
         TakeSound(name, value, options);
       } else if (section == "screen") {
         TakeScreen(name, value, options, sizes);
         TakeGraphics(name, value, options.graphics);
+        has.Take(name);
       } else if (section == "custom") {
         if (!options.ownGraphics) {
           options.ownGraphics.emplace();
         }
         TakeGraphics(name, value, *options.ownGraphics);
+        ownHas.Take(name);
       } else if (section == "controls" && name == "vibration") {
         options.vibration =
             ReadOnOrOff(value).value_or(game::Options{}.vibration);
@@ -340,11 +368,9 @@ namespace ace::assets {
         TakeMenu(name, value, settings.lastRace);
       }
     });
-    if (!hasSpeed) {
-      options.graphics.speedEffects = SpeedEffectsFor(options.graphics);
-    }
-    if (options.ownGraphics && !hasOwnSpeed) {
-      options.ownGraphics->speedEffects = SpeedEffectsFor(*options.ownGraphics);
+    FillIn(options.graphics, has);
+    if (options.ownGraphics) {
+      FillIn(*options.ownGraphics, ownHas);
     }
     if (sizes.size) {
       options.ownSize.reset();

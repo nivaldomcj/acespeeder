@@ -87,7 +87,7 @@ Quality sets all of the graphics at once. The game starts with HIGH; if it isn't
 | Quality | What it shows |
 | --- | --- |
 | ORIGINAL | the look of the game of 2005 that this is a port of |
-| LOW | the port's own look: the enlarged textures (if the game was built with them: [dev.md](dev.md), "The enlarged textures"), the sky's light, its reflection on the machines and soft shadows, but nothing that a slow graphics chip feels |
+| LOW | the port's own look: the enlarged textures (if the game was built with them: [dev.md](dev.md), "The enlarged textures"), the sky's light, its reflection on the machines, soft shadows and the smoke of a damaged machine, but nothing that a slow graphics chip feels |
 | MEDIUM | also the glow, smooth edges and the speed effects |
 | HIGH | also the shadows that machines throw |
 | ULTRA | also the shadows of everything else, and still smoother edges |
@@ -100,6 +100,7 @@ You can change each of the other rows on this page by itself; Quality then says 
 | Sky Light, Reflections | the sky's light, and its reflection on the machines |
 | Shadows | OFF, LEGACY (the original's, black and hard), SOFT (a soft one on the road under each machine), MACHINES (they also throw one in the light of the sky) or EVERYTHING (so do buildings, gates, walls and bridges, and you drive through them) |
 | Speed Effects | show how fast you are: the road smears as it goes past, more so on a boost, when your view also opens a little and the flames grow. SOFT smears a little, STRONG twice as much, and OFF is as in 2005 |
+| Damage Smoke | your machine smokes when it is damaged: from below 90 % power on, and the more the less it has, down to the thick smoke of a machine without any. OFF is as in 2005, when only that one smoked |
 | Smooth Edges | OFF, 2X, or 4X, which is smoother still and asks more of the graphics chip. When it is off, edges have steps |
 | Glow | the soft light around flames, pads and lamps, with the flames' light on the road |
 | Sky, Scenery, Searchlights | can be left out altogether. Scenery is the gates and buildings |

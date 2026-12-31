@@ -247,6 +247,8 @@ namespace ace::app {
           return "Shadows";
         case SettingRow::SPEED_EFFECTS:
           return "Speed Effects";
+        case SettingRow::DAMAGE_SMOKE:
+          return "Damage Smoke";
         case SettingRow::SMOOTHING:
           return "Smooth Edges";
         case SettingRow::GLOW:
@@ -317,6 +319,8 @@ namespace ace::app {
           return ShadowsText(graphics.shadows, texts);
         case SettingRow::SPEED_EFFECTS:
           return SpeedEffectsText(graphics.speedEffects, texts);
+        case SettingRow::DAMAGE_SMOKE:
+          return OnOrOff(graphics.damageSmoke, texts);
         case SettingRow::SMOOTHING:
           return graphics.smoothing == 0
                      ? texts.Get(Text::OPTION_OFF)
@@ -392,8 +396,8 @@ namespace ace::app {
       constexpr double FROM = 50.0;
       constexpr float SIZE = 12.0f;
       constexpr float TO_ROWS = 36.0f;
-      // Eleven rows fit on the board. A short page has them farther apart.
-      constexpr float CLOSEST = 22.5f;
+      // Twelve rows fit on the board. A short page has them farther apart.
+      constexpr float CLOSEST = 20.5f;
       constexpr float FARTHEST = 30.0f;
       constexpr float ALL = 210.0f;
       if (game::ScreenTimeAt(menu.PageTicks()) <= FROM) {

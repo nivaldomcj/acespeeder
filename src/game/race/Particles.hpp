@@ -1,8 +1,10 @@
 #pragma once
 
 #include "game/base/Random.hpp"
+#include "math/space/Pose.hpp"
 #include "math/space/Vector3.hpp"
 
+#include <optional>
 #include <vector>
 
 // What flies off a machine that hits something, and what rises from one that
@@ -16,6 +18,8 @@ namespace ace::game {
     math::Vector3 velocity;
     // In ticks.
     int age = 0;
+    // From 0 to 1.
+    float strength = 1.0f;
 
     // Part of the way (0 to 1) from the last tick but one to the last.
     [[nodiscard]] math::Vector3 At(float part) const {
@@ -48,6 +52,31 @@ namespace ace::game {
 
   private:
     std::vector<Particle> puffs;
+    int count = 0;
+  };
+
+  // How broken a machine looks with so much power left: from 0, with 90 or
+  // more, to 1, with none.
+  float DamageAt(float power);
+
+  // What a machine that still drives trails behind it, the more the less
+  // power it has, until it is a wreck's smoke. Ours: the original's smokes
+  // only once it is wrecked.
+  class DamageSmoke {
+  public:
+    static constexpr int LIFE = Smoke::LIFE;
+
+    // One tick, after which the machine is there. A damage of 0 lets out no
+    // more smoke.
+    void Advance(const math::Pose& machine, float damage, Random& random);
+    [[nodiscard]] const std::vector<Particle>& Puffs() const;
+
+  private:
+    std::vector<Particle> puffs;
+    // Where the machine was after the last tick.
+    std::optional<math::Vector3> last;
+    // Of the next puff, from 0 to 1.
+    float ready = 0.0f;
     int count = 0;
   };
 

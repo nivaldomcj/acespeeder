@@ -220,6 +220,8 @@ TEST_CASE(
   using ace::game::SpeedEffects;
   CHECK(DetailOf(ace::game::Graphics{.speedEffects = SpeedEffects::STRONG}) ==
         Detail{.speedEffects = SpeedEffects::STRONG});
+  CHECK(DetailOf(ace::game::Graphics{.damageSmoke = false}) ==
+        Detail{.damageSmoke = false});
 }
 
 TEST_CASE("each way to draw the surroundings has the original's number") {

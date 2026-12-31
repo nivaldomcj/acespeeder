@@ -147,6 +147,14 @@ namespace ace::game {
     ++clockTicks;
     sparks.Advance();
     smoke.Advance(chance);
+    const CarState& player = cars.front().State();
+    // One without power, or on the ground, has the other smoke instead. When
+    // only the time is up it is no wreck, and smokes on.
+    const bool isWrecked =
+        (phase == Phase::FAILURE || phase == Phase::GAME_OVER) &&
+        failure != Failure::TIME_OUT;
+    damageSmoke.Advance(player.pose, isWrecked ? 0.0f : DamageAt(player.power),
+                        chance);
     ++ringAge;
     if (phase == Phase::RACE) {
       sounds.LoopEngine(cars.front().State());
@@ -878,6 +886,10 @@ namespace ace::game {
 
   const Smoke& RaceScreen::SmokeOver() const {
     return smoke;
+  }
+
+  const DamageSmoke& RaceScreen::SmokeBehind() const {
+    return damageSmoke;
   }
 
   const CourseDressing& RaceScreen::Dressing() const {

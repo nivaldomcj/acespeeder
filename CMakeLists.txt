@@ -553,6 +553,7 @@ if(ACE_TESTS)
       tests/render/gpu/ScreenCellsTest.cpp
       tests/render/models/DrawnModelTest.cpp
       tests/render/models/ModelLookTest.cpp
+      tests/render/models/ParticleCloudTest.cpp
       tests/render/models/PropModelsTest.cpp
       tests/render/models/SoftShadowTest.cpp
       tests/render/text/TekturFontTest.cpp

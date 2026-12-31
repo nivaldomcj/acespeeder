@@ -26,6 +26,9 @@ namespace ace::render {
     void Add(std::vector<SceneItem>& items, TextureCache& textures,
              const game::Smoke& smoke, const math::Vector3& away,
              const math::Orientation& camera, float part) const;
+    void Add(std::vector<SceneItem>& items, TextureCache& textures,
+             const game::DamageSmoke& smoke, const math::Vector3& away,
+             const math::Orientation& camera, float part) const;
 
   private:
     // Two units wide and high.

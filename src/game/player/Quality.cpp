@@ -26,6 +26,7 @@ namespace ace::game {
             .reflections = false,
             .shadows = Shadows::LEGACY,
             .speedEffects = SpeedEffects::OFF,
+            .damageSmoke = false,
         };
       case Quality::LOW:
         return {

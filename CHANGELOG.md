@@ -137,3 +137,4 @@ There are no releases, so the dates say when a task was finished.
 - **11.39** (2026-12-29) The machines steer as differently as their numbers say; replays keep the steering they were driven with.
 - **11.40** (2026-12-31) W pushes in a race, so that A, W and D drive the machine.
 - **11.41** (2026-12-31) A brake, with S, Down or a gamepad's left trigger; replays keep it.
+- **11.42** (2026-12-31) The player's machine smokes when it is damaged, the more the less power it has.

@@ -696,6 +696,7 @@ TEST_CASE("each switch of the settings goes on and off, whichever way") {
   graphics(Row::TEXTURES, &Graphics::enlargedTextures);
   graphics(Row::SKY_LIGHT, &Graphics::skyLight);
   graphics(Row::REFLECTIONS, &Graphics::reflections);
+  graphics(Row::DAMAGE_SMOKE, &Graphics::damageSmoke);
   graphics(Row::GLOW, &Graphics::glow);
   const auto other = [](SettingsPage page, Row row, bool Options::* setting) {
     CheckSwitch(page, row, [setting](Options& options) -> bool& {

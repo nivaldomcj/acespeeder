@@ -592,6 +592,41 @@ TEST_CASE("sparks fly where the player's machine hits something") {
   CHECK(race.Screen().SmokeOver().Puffs().empty());
 }
 
+TEST_CASE("the player's machine smokes in a race when it is damaged") {
+  const Course course = LongStraight();
+  const auto puffsWith = [&course](float power) {
+    Race race(course, {.power = power});
+    race.FlyBy();
+    for (int tick = 0; tick < 40; ++tick) {
+      race.Tick({Control::BUTTON});
+    }
+    REQUIRE(race.Screen().CurrentPhase() == Phase::RACE);
+    // Only a wreck has the other smoke.
+    CHECK(race.Screen().SmokeOver().Puffs().empty());
+    return race.Screen().SmokeBehind().Puffs().size();
+  };
+  CHECK(puffsWith(100.0f) == 0);
+  const std::size_t little = puffsWith(80.0f);
+  const std::size_t much = puffsWith(20.0f);
+  CHECK(little > 0);
+  CHECK(much > little);
+}
+
+TEST_CASE("a damaged machine smokes on when only its time is up") {
+  Course course = LongStraight();
+  course.baseTime = 1.0;
+  Race race(course, {.power = 20.0f});
+  race.FlyBy();
+  race.Through(Phase::RACE);
+  REQUIRE(race.Screen().FailureOf() == Failure::TIME_OUT);
+  for (int tick = 0; tick <= ace::game::DamageSmoke::LIFE; ++tick) {
+    race.Tick();
+  }
+  REQUIRE(race.Screen().CurrentPhase() == Phase::FAILURE);
+  CHECK(!race.Screen().SmokeBehind().Puffs().empty());
+  CHECK(race.Screen().SmokeOver().Puffs().empty());
+}
+
 TEST_CASE("a machine without power has a ring around it, then smoke over it") {
   const Course course = LongStraight();
   Race race(course, {.power = 0.5f});
@@ -619,6 +654,7 @@ TEST_CASE("a machine without power has a ring around it, then smoke over it") {
   CHECK(shrinks == 1);
   CHECK(std::abs(ticks - 50) <= 1);
   CHECK(!screen.SmokeOver().Puffs().empty());
+  CHECK(screen.SmokeBehind().Puffs().empty());
 }
 
 TEST_CASE(

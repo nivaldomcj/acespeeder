@@ -62,8 +62,8 @@ Static, from `AceSpeeder_window.exe` (the code that sets the defaults, reads and
 | Part | Lines |
 |---|---|
 | `[sound]` | music, effects |
-| `[screen]` | graphics, glow, wide, smooth, size, window, picked, fullscreen, maximized, camera, map, skipintro, textures, skylight, reflections, shadows, speed |
-| `[custom]` | the player's own graphics while a preset is on, with the same lines as the graphics have in `[screen]`: graphics, smooth, glow, textures, skylight, reflections, shadows, speed |
+| `[screen]` | graphics, glow, wide, smooth, size, window, picked, fullscreen, maximized, camera, map, skipintro, textures, skylight, reflections, shadows, speed, smoke |
+| `[custom]` | the player's own graphics while a preset is on, with the same lines as the graphics have in `[screen]`: graphics, smooth, glow, textures, skylight, reflections, shadows, speed, smoke |
 | `[controls]` | vibration |
 | `[menu]` | the race picked last |
 
@@ -77,6 +77,7 @@ These are the port's own and in no save:
 | `skylight` and `reflections`, the sky's light and its reflection | on or off | on |
 | `shadows` | off, legacy, soft, machines or everything | machines |
 | `speed`, the speed effects | off, soft or strong | a preset stays the preset it is, the original's look has none, and any other graphics have them at soft |
+| `smoke`, the damage smoke | on or off | the original's look has none, any other graphics have it |
 | `camera`, its view | near, normal, far or very far | normal |
 | `map`, the map in a race | on or off | on |
 | `skipintro`, a start straight on the title | on or off | off |

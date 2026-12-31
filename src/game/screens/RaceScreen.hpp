@@ -225,6 +225,8 @@ namespace ace::game {
     // The player's machine's.
     [[nodiscard]] const Sparks& SparksOff() const;
     [[nodiscard]] const Smoke& SmokeOver() const;
+    // While it still drives.
+    [[nodiscard]] const DamageSmoke& SmokeBehind() const;
     [[nodiscard]] const CourseDressing& Dressing() const;
     void AddTo(Fingerprint& fingerprint) const;
 
@@ -331,6 +333,7 @@ namespace ace::game {
     int failureTicks = 0;
     Sparks sparks;
     Smoke smoke;
+    DamageSmoke damageSmoke;
     std::array<Rush, CARS> rushes;
     // Since the player picked a view.
     int viewTicks = LONG_AGO;

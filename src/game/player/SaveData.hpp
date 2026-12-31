@@ -82,6 +82,9 @@ namespace ace::game {
     bool reflections = true;
     Shadows shadows = Shadows::MACHINES;
     SpeedEffects speedEffects = SpeedEffects::SOFT;
+    // Whether the player's machine smokes in a race, the more the less power
+    // it has.
+    bool damageSmoke = true;
 
     void AddTo(Fingerprint& fingerprint) const;
 
@@ -143,6 +146,9 @@ namespace ace::game {
     bool reflections = true;
     Shadows shadows = Shadows::MACHINES;
     SpeedEffects speedEffects = SpeedEffects::SOFT;
+    // Whether the player's machine smokes in a race, the more the less power
+    // it has.
+    bool damageSmoke = true;
 
     bool operator==(const Detail&) const = default;
   };

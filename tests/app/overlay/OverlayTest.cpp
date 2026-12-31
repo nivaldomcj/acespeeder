@@ -889,6 +889,7 @@ TEST_CASE("the graphics' page shows how each of them is set") {
                              {"Reflections", "ON"},
                              {"Shadows", "MACHINES"},
                              {"Speed Effects", "SOFT"},
+                             {"Damage Smoke", "ON"},
                              {"Smooth Edges", "2X"},
                              {"Glow", "ON"},
                              {"Sky", "ON"},
@@ -902,7 +903,7 @@ TEST_CASE("the graphics' page shows how each of them is set") {
     CHECK(quality() == preset);
   }
   // All of them changed by hand, from the second on.
-  for (int row = 1; row < 11; ++row) {
+  for (int row = 1; row < 12; ++row) {
     menu.Press(Control::DOWN);
     menu.Press(Control::RIGHT);
   }
@@ -913,6 +914,7 @@ TEST_CASE("the graphics' page shows how each of them is set") {
                              {"Reflections", off},
                              {"Shadows", "EVERYTHING"},
                              {"Speed Effects", "STRONG"},
+                             {"Damage Smoke", off},
                              {"Smooth Edges", "4X"},
                              {"Glow", off},
                              {"Sky", off},

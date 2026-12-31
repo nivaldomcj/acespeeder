@@ -30,6 +30,7 @@ namespace ace::game {
         .reflections = graphics.reflections,
         .shadows = graphics.shadows,
         .speedEffects = graphics.speedEffects,
+        .damageSmoke = graphics.damageSmoke,
     };
   }
 
@@ -55,6 +56,7 @@ namespace ace::game {
     fingerprint.Add(reflections);
     fingerprint.Add(static_cast<int>(shadows));
     fingerprint.Add(static_cast<int>(speedEffects));
+    fingerprint.Add(damageSmoke);
   }
 
   bool SaveData::HasRank(int stage) const {

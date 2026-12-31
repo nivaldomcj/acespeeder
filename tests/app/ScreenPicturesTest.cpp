@@ -355,6 +355,16 @@ TEST_CASE("a machine without power has its ring and smoke where it is drawn") {
     Run(game, 1, {Control::BUTTON, Control::LEFT});
   }
   REQUIRE(race().FailureOf() == RaceScreen::Failure::POWER_DOWN);
+  // What it trailed until then came out of it as it is drawn, too.
+  const auto trail = race().SmokeBehind().Puffs();
+  REQUIRE(!trail.empty());
+  const ace::math::Vector3 newest =
+      trail.back().At(1.0f) -
+      14.0f * race().PictureOfCar(1.0f).machine.orientation.up;
+  const Scene wreck = pictures.Draw(game, 1.0f);
+  CHECK(std::ranges::any_of(wreck.items, [&](const auto& item) {
+    return Length(item.placement.position - newest) < 0.01f;
+  }));
   Run(game, 2);
   const Scene scene = pictures.Draw(game, 1.0f);
   const auto lower = [&](const ace::math::Vector3& place) {
@@ -371,6 +381,31 @@ TEST_CASE("a machine without power has its ring and smoke where it is drawn") {
   const auto puffs = race().SmokeOver().Puffs();
   REQUIRE(!puffs.empty());
   CHECK(isAt(lower(puffs.front().At(1.0f))));
+}
+
+TEST_CASE("a damaged machine's smoke is drawn unless the player wants none") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  const bool isOn = GENERATE(true, false);
+  ace::game::SaveData save = WithLegacyShadows();
+  save.options.graphics.damageSmoke = isOn;
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  Game game(1, {}, save);
+  GoToPractice(game);
+  const ace::game::Course course = ace::tests::WideRing();
+  pictures.Prepare(course);
+  game.GiveCourse(course);
+  const auto puffs = [&] {
+    return std::get<RaceScreen>(game.CurrentScreen()).SmokeBehind().Puffs();
+  };
+  constexpr int LONGEST = 3000;
+  for (int tick = 0; puffs().empty(); ++tick) {
+    REQUIRE(tick < LONGEST);
+    Run(game, 1, {Control::BUTTON, Control::LEFT});
+  }
+  CHECK((ItemsAt(pictures.Draw(game, 1.0f), puffs().back().At(1.0f)) == 1) ==
+        isOn);
 }
 
 TEST_CASE("all that belongs to a machine is drawn as much lower as it is") {

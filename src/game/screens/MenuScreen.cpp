@@ -581,6 +581,9 @@ namespace ace::game {
             Around(static_cast<int>(graphics.speedEffects), step,
                    game::SPEED_EFFECTS));
         break;
+      case SettingRow::DAMAGE_SMOKE:
+        flip(graphics.damageSmoke);
+        break;
       case SettingRow::SMOOTHING:
         graphics.smoothing =
             Around(graphics.smoothing, step, Graphics::SMOOTHINGS);
@@ -822,9 +825,9 @@ namespace ace::game {
             SettingRow::QUALITY,      SettingRow::TEXTURES,
             SettingRow::SKY_LIGHT,    SettingRow::REFLECTIONS,
             SettingRow::SHADOWS,      SettingRow::SPEED_EFFECTS,
-            SettingRow::SMOOTHING,    SettingRow::GLOW,
-            SettingRow::SKY,          SettingRow::SCENERY,
-            SettingRow::SEARCHLIGHTS,
+            SettingRow::DAMAGE_SMOKE, SettingRow::SMOOTHING,
+            SettingRow::GLOW,         SettingRow::SKY,
+            SettingRow::SCENERY,      SettingRow::SEARCHLIGHTS,
         };
       case SettingsPage::SCREEN: {
         std::vector<SettingRow> rows;

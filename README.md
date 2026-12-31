@@ -50,6 +50,7 @@ The racing is the original's, with the same courses, machines, opponents and rac
 - Every machine has a shadow, where the original gives one only to yours. It lies on the road, with a soft edge. On the side away from the sky's light machines throw a second one in their own shape, and if you like, so do the buildings, the gates and the walls.
 - The searchlights no longer shine through the road, and their beams have soft edges.
 - You feel the speed: the road blurs as it rushes past, and on a boost your view opens a little and the flames grow.
+- Your machine smokes when it is damaged, the more the less power it has.
 - A small map in the corner shows the course and where every machine is on it.
 - The power bar also says how much is left, in percent.
 - Textures four times as large, and clouds straight above where the original's sky ends in a flat color, if you make them from your copy of the game ([docs/dev.md](docs/dev.md), "The enlarged textures").
@@ -74,7 +75,7 @@ The racing is the original's, with the same courses, machines, opponents and rac
 - The music sounds the same on every system, played with one free sound bank.
 - A counter shows how many pictures a second you get, if you like.
 
-You can turn each of these off in the settings: the glow, the smooth edges, the shadows, the speed effects, the enlarged textures, the sky's light, its reflection, the wide picture, the map and the vibration. One row there, Quality, brings back all of the graphics of 2005 at once.
+You can turn each of these off in the settings: the glow, the smooth edges, the shadows, the speed effects, the damage smoke, the enlarged textures, the sky's light, its reflection, the wide picture, the map and the vibration. One row there, Quality, brings back all of the graphics of 2005 at once.
 
 ## No game files here
 
