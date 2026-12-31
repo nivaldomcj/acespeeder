@@ -29,6 +29,7 @@ There are no releases, so the dates say when a task was finished.
 - **0.21** (2026-12-28) The viewer moved from `src/` to `tools/`, for programs that only development needs.
 - **0.22** (2026-12-28) The viewer has a panel: a list to search in, switches for the look, sliders, details and a button that saves a picture.
 - **0.23** (2026-12-28) The repository made ready for the public: the source alone, this changelog, a before and after in the README, and notices for what is by others.
+- **0.24** (2026-12-31) The guide for players says how a stage's rank comes about.
 
 ## Phase 1: studying the original
 

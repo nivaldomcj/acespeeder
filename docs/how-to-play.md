@@ -10,7 +10,7 @@ Cross the finish line after the last lap before the time at the top left runs ou
 
 There are three ways to play:
 
-- **Racing** gives you five machines for a stage. Each time you run out of time or power, or fall, one is gone and the race starts again. After the stage's last course you get a rank from A to F, for your time, the machines you needed and the power you had left, and the next stage opens.
+- **Racing** gives you five spare machines for a stage. Each time you run out of time or power, or fall, one is gone and the race starts again. After the stage's last course you get a rank from A to F, for your time, the machines you needed and the power you had left ([Ranks](#ranks)), and the next stage opens.
 - **Practice** is for learning a course: one race, on any stage that is open.
 - **Replay** shows a whole run of any course, at first the one that came with the game. When you finish a race in the other two modes, the game asks whether to save it; a run you save is shown from then on.
 
@@ -134,6 +134,41 @@ The first four machines are yours from the start; finishing Stage 1, 2, 3 and 4 
 Where you pick a machine, bars show its speed, steering and jump out of 100, as the original rates them. Machines with numbers close to each other can be the same: there are four top speeds, the highest 18 % above the lowest, and three strengths of jump. The steering is the port's own: in the original the bar is only shown and all eight steer the same. Here the fourth machine turns a quarter less sharply than there and the fifth a quarter more, with the others in between. A replay shows the steering it was driven with, so the ones that came with the game look as they always did.
 
 If the game was built with AceSpeeder! Remix too, its stages, Remix 1 to 3 with four courses each, follow Stage 6. The first opens when you have finished that one.
+
+## Ranks
+
+Only Racing gives ranks, one for each stage you finish. The game adds up your times of the stage's courses, without the runs that failed, and compares the sum with the stage's target:
+
+| Stage | Target |
+| --- | --- |
+| 1 | 464 s |
+| 2 | 483 s |
+| 3 | 492 s |
+| 4 | 537 s |
+| 5 | 552 s |
+| 6 | 564 s |
+| Remix 1 | 647 s |
+| Remix 2 | 694 s |
+| Remix 3 | 723 s |
+
+Under the target is an A, and each twelfth of it on top costs one rank:
+
+| Rank | Your time | On Stage 1 |
+| --- | --- | --- |
+| A | under the target | under 464 s |
+| B | less than 1/12 over it | under 503 s |
+| C | less than 2/12 over it | under 541 s |
+| D | less than 3/12 over it | under 580 s |
+| E | less than 4/12 over it | under 619 s |
+| F | anything slower | 619 s or more |
+
+Then the machines you have left count 100 each, and the power left after the last course is added:
+
+- **More than 400** makes the rank one better: you lost one machine at most.
+- **From 200 to 400** leaves it as it is: you lost two or three.
+- **Less than 200** makes it one worse: you lost four or five. Only a fourth with full power at the end still gets away with it.
+
+No rank is better than A or worse than F. The game keeps your best one for each stage, and any rank opens the next stage.
 
 ## Your times and saves
 
