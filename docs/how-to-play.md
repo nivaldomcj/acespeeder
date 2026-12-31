@@ -16,15 +16,15 @@ There are three ways to play:
 
 ## The controls
 
-|            | Keyboard        | Gamepad                             | Touch        |
-| ---------- | --------------- | ----------------------------------- | ------------ |
-| Steer      | Left, Right     | left stick, directional pad         | left thumb   |
-| Push       | Enter, Space, X | A, X, right shoulder, right trigger | right thumb  |
-| Pause      | Esc             | Start, B, left shoulder             | upper corner |
-| Camera     | C, F1 to F4     | Y                                   | upper corner |
-| Fullscreen | F11, Alt+Enter  |                                     |              |
+|            | Keyboard           | Gamepad                             | Touch        |
+| ---------- | ------------------ | ----------------------------------- | ------------ |
+| Steer      | Left, Right, A, D  | left stick, directional pad         | left thumb   |
+| Push       | Enter, Space, X, W | A, X, right shoulder, right trigger | right thumb  |
+| Pause      | Esc                | Start, B, left shoulder             | upper corner |
+| Camera     | C, F1 to F4        | Y                                   | upper corner |
+| Fullscreen | F11, Alt+Enter     |                                     |              |
 
-W, A, S and D and the numeric keypad work like the arrow keys, and the keypad's Enter like the other one.
+In the menu W, A, S and D work like the arrow keys. In a race W is one more key to push with, also where Enter goes on or answers a question, and S does nothing. The numeric keypad's arrows and Enter work like the others everywhere.
 
 ### In the menu
 

@@ -52,9 +52,15 @@ namespace ace::platform {
     // together with another one.
     constexpr SDL_Scancode NEXT_VIEW = SDL_SCANCODE_C;
 
+    // Unlike in the original, W pushes in a race, where up does nothing.
+    Control ControlOf(const Key& key, const Keyboard::Use& use) {
+      return use.isRace && key.scancode == SDL_SCANCODE_W ? Control::BUTTON
+                                                          : key.control;
+    }
+
     // Whether a key does something in this use.
     bool Works(const Key& key, const Keyboard::Use& use) {
-      switch (key.control) {
+      switch (ControlOf(key, use)) {
         case Control::BACK:
           return !use.isRace || key.scancode == SDL_SCANCODE_ESCAPE ||
                  key.scancode == SDL_SCANCODE_AC_BACK;
@@ -110,7 +116,7 @@ namespace ace::platform {
       if (!Works(key, use)) {
         held.reset(place);
       } else if (held.test(place) || tapped.test(place)) {
-        controls.Add(key.control);
+        controls.Add(ControlOf(key, use));
       }
     }
     // Held down it does no more: each view is followed by the next.

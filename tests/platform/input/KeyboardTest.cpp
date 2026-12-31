@@ -107,6 +107,24 @@ TEST_CASE("in a race only Esc goes back, in the menu other keys too") {
   }
 }
 
+TEST_CASE("W pushes in a race, and goes up in the menu") {
+  Keyboard keyboard;
+  Press(keyboard, SDL_SCANCODE_W);
+  Press(keyboard, SDL_SCANCODE_A);
+  CHECK(keyboard.TakeControls(MENU) == ControlSet{Control::UP, Control::LEFT});
+  CHECK(keyboard.TakeControls(RACE) ==
+        ControlSet{Control::BUTTON, Control::LEFT});
+  LetGo(keyboard, SDL_SCANCODE_A);
+  // Like the button's other keys, it has to be pressed again after a replay.
+  CHECK(keyboard.TakeControls(REPLAY) == ControlSet{});
+  CHECK(keyboard.TakeControls(RACE) == ControlSet{});
+  LetGo(keyboard, SDL_SCANCODE_W);
+  // The other keys for up don't push.
+  Press(keyboard, SDL_SCANCODE_UP);
+  Press(keyboard, SDL_SCANCODE_KP_8);
+  CHECK(keyboard.TakeControls(RACE) == ControlSet{Control::UP});
+}
+
 TEST_CASE("the button's keys do nothing while a replay runs") {
   Keyboard keyboard;
   Press(keyboard, SDL_SCANCODE_RETURN);
