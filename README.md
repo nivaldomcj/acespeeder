@@ -70,7 +70,7 @@ The racing is the original's, with the same courses, machines, opponents and rac
 - The original's stages and the remix's in one game.
 - Machines open as you go: four from the start, and one more for each of Stages 1 to 4 that you finish. The menu shows machines and stages that aren't open yet in grey.
 - The credits play once, when you have finished all six stages, and not after each of them: there you only see your rank.
-- The game waits while it can't be seen, and a race pauses by itself when you leave the app on a phone, lock a PC or lose the gamepad.
+- The game waits while you are in another window, and a race pauses by itself: then, and when you leave the app on a phone, lock a PC or lose the gamepad.
 - A replay you save never writes over the one that came with the game.
 - The music sounds the same on every system, played with one free sound bank.
 - A counter shows how many pictures a second you get, if you like.

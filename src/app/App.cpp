@@ -236,13 +236,11 @@ namespace ace::app {
         pausesRace = true;
         RestartClock();
         break;
-#ifdef SDL_PLATFORM_ANDROID
       case SDL_EVENT_WINDOW_FOCUS_LOST:
-        // The notifications lie over the game, or the player is in the app
-        // beside it: it runs on, but without them.
+        // Also when it is back before the next tick, as from behind a window
+        // that covered this one.
         pausesRace = true;
         break;
-#endif
       default:
         break;
     }
@@ -269,6 +267,7 @@ namespace ace::app {
       // would let it race on behind a locked screen.
       constexpr std::uint32_t PAUSE_MS = 20;
       wasHidden = true;
+      pausesRace = true;
       SetQuiet(true);
       SDL_Delay(PAUSE_MS);
       return SDL_APP_CONTINUE;
@@ -285,8 +284,11 @@ namespace ace::app {
     KeepAwake();
     touches.SetWindow(ShapeOf(window.Handle()), Frame().aspect);
     const std::uint64_t now = SDL_GetTicksNS();
-    const std::chrono::nanoseconds frameTime{
+    std::chrono::nanoseconds frameTime{
         static_cast<std::int64_t>(now - lastFrameNs)};
+    if (!HasFocus() && WaitsForFocus(game)) {
+      frameTime = {};
+    }
     lastFrameNs = now;
     const bool hasLoaded = runner.Advance(
         game, frameTime, [this] { return TakeControls(); },
@@ -327,15 +329,11 @@ namespace ace::app {
   }
 
   game::ControlSet App::TakeControls() {
-    const auto* const race =
-        std::get_if<game::RaceScreen>(&game.CurrentScreen());
     game::ControlSet controls = keyboard.TakeControls(KeyboardUseOf(game));
     controls.Add(gamepads.TakeControls(GamepadUseOf(game)));
     controls.Add(touches.TakeControls(TouchUseOf(game)));
-    const bool isRacing = race != nullptr &&
-                          race->CurrentPhase() == game::RaceScreen::Phase::RACE;
-    if (std::exchange(pausesRace, false) && isRacing) {
-      controls.Add(game::Control::BACK);
+    if (std::exchange(pausesRace, false) || !HasFocus()) {
+      controls.Add(game::Control::PAUSE);
     }
     return controls;
   }

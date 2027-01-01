@@ -118,8 +118,8 @@ namespace {
       return std::get<RaceScreen>(game.CurrentScreen());
     }
 
-    // Drives the race to its end, straight on, and through the results.
-    void FinishRace() {
+    // Drives the race to its end, straight on.
+    void DriveToResults() {
       constexpr int LONGEST = 3000;
       FlyBy();
       for (int tick = 0; Race().CurrentPhase() == RaceScreen::Phase::RACE;
@@ -128,6 +128,12 @@ namespace {
         Tick(ace::tests::KeepToSide(Race().PlayersCar().State()));
       }
       REQUIRE(Race().CurrentPhase() == RaceScreen::Phase::RESULTS);
+    }
+
+    // The same, and through the results.
+    void FinishRace() {
+      constexpr int LONGEST = 3000;
+      DriveToResults();
       for (int tick = 0; IsOn<RaceScreen>() && !Race().IsFlyingBy(); ++tick) {
         REQUIRE(tick < LONGEST);
         Press(Control::BUTTON);
@@ -382,6 +388,32 @@ TEST_CASE("a race waits for its course") {
   game.GiveCourse(ace::tests::WideRing());
   CHECK(!game.NeededCourse().has_value());
   CHECK(std::holds_alternative<RaceScreen>(game.CurrentScreen()));
+}
+
+TEST_CASE("a finished stage has its rank however its last race is left") {
+  using Phase = RaceScreen::Phase;
+  Player player;
+  player.StartRace(Choice::RACING);
+  for (int course = 0; course < 5; ++course) {
+    player.FinishRace();
+  }
+  player.DriveToResults();
+  const Phase phase = GENERATE(Phase::RESULTS, Phase::CLOSING);
+  while (player.Race().CurrentPhase() != phase) {
+    player.Press(Control::BUTTON);
+  }
+  player.Press(Control::PAUSE);
+  player.Press(Control::RIGHT);
+  player.Press(Control::BUTTON);
+  REQUIRE(player.Race().CurrentPhase() == Phase::LEAVING);
+  while (player.IsOn<RaceScreen>()) {
+    player.Tick();
+  }
+  REQUIRE(player.IsOn<ClosingScreen>());
+  CHECK(player.Played().Saved().bestRanks.front() ==
+        player.Closing().StageRank());
+  CHECK(player.Played().Saved().IsOpen(1));
+  CHECK(player.Played().Saved().RecordOf({.course = 5}).raceTime < 30.0);
 }
 
 TEST_CASE("Racing runs a stage's six courses, then the closing sequence") {

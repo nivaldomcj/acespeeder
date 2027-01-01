@@ -20,6 +20,11 @@ namespace ace::app {
   // not, it leads out of the game on Android.
   bool HasWayBack(const game::Game& game);
 
+  // Whether the game stands still while another window has the focus. A race
+  // doesn't: it goes into its pause, where it stays when the player comes
+  // back. Nor does the way out of the game.
+  bool WaitsForFocus(const game::Game& game);
+
   // What the last tick adds to a vibration, and how the motors run after it.
   // None where nothing is felt: only the race the player drives is, and how
   // it fails, but not its fly-by, its pause or what follows the goal, nor a

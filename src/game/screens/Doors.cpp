@@ -2,6 +2,8 @@
 
 #include "game/screens/Easing.hpp"
 
+#include <cmath>
+
 namespace ace::game {
 
   namespace {
@@ -23,6 +25,10 @@ namespace ace::game {
     areShown = false;
   }
 
+  void Doors::Stay() {
+    before = now;
+  }
+
   void Doors::Open(double time) {
     constexpr double PACE = 0.015;
     const double height = SlideOpen(time * PACE);
@@ -33,6 +39,12 @@ namespace ace::game {
   void Doors::Close(double time) {
     constexpr double PACE = 0.008;
     MoveTo(Bounce(time * PACE));
+    areShown = true;
+  }
+
+  void Doors::Shut() {
+    constexpr float PACE = 3.0f;
+    now = std::fmax(now - PACE, SHUT);
     areShown = true;
   }
 

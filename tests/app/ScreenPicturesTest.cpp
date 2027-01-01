@@ -576,6 +576,63 @@ TEST_CASE("a race shows its speed as much as the player wants") {
   CHECK(!pictures.Draw(game, 1.0f).rush);
 }
 
+TEST_CASE("nothing moves in the picture of a pause, and then all goes on") {
+  const TestGpu gpu;
+  const MadeData data = AllModels();
+  ScreenPictures pictures(gpu.Get(), data.Path(), GameText(MadeTexts()),
+                          MadeGameFont());
+  Game game(1);
+  GoToPractice(game);
+  pictures.Prepare(ace::tests::RingCourse());
+  game.GiveCourse(ace::tests::RingCourse());
+  const auto phase = [&] {
+    return std::get<RaceScreen>(game.CurrentScreen()).CurrentPhase();
+  };
+  // While the doors open, or in the race with sparks on the way.
+  const bool isRacing = GENERATE(false, true);
+  CAPTURE(isRacing);
+  Run(game, 20);
+  if (isRacing) {
+    while (phase() != RaceScreen::Phase::RACE) {
+      Run(game, 1);
+    }
+    Run(game, 30, {Control::BUTTON, Control::LEFT});
+  }
+  const auto isSame = [](const Scene& one, const Scene& other) {
+    const auto isSameItem = [](const auto& a, const auto& b) {
+      return a.mesh == b.mesh && a.texture == b.texture &&
+             a.placement.position == b.placement.position &&
+             a.placement.orientation == b.placement.orientation &&
+             a.placement.scale == b.placement.scale &&
+             a.look.moveU == b.look.moveU && a.look.moveV == b.look.moveV &&
+             a.look.scaleU == b.look.scaleU && a.look.scaleV == b.look.scaleV;
+    };
+    return one.camera.position == other.camera.position &&
+           one.camera.orientation == other.camera.orientation &&
+           std::ranges::equal(one.items, other.items, isSameItem) &&
+           std::ranges::equal(one.front, other.front, isSameItem);
+  };
+  const Scene last = pictures.Draw(game, 1.0f);
+  REQUIRE(last.items.size() > 10);
+  REQUIRE(last.front.empty() == isRacing);
+  Run(game, 1, {Control::PAUSE});
+  REQUIRE(phase() == RaceScreen::Phase::PAUSE);
+  for (const int ticks : {0, 1, 40}) {
+    Run(game, ticks);
+    for (const float part : {0.0f, 0.4f, 1.0f}) {
+      const Scene paused = pictures.Draw(game, part);
+      CHECK(isSame(paused, last));
+      // The doors would hide what the pause asks.
+      CHECK(paused.areFlatsOverFront);
+    }
+  }
+  // No step back as it goes on.
+  Run(game, 1, {Control::BUTTON});
+  REQUIRE(phase() != RaceScreen::Phase::PAUSE);
+  CHECK(isSame(pictures.Draw(game, 0.0f), last));
+  CHECK(!isSame(pictures.Draw(game, 1.0f), last));
+}
+
 TEST_CASE("another graphics setting dresses the same course anew") {
   const TestGpu gpu;
   const MadeData data = AllModels();

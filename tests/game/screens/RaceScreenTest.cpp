@@ -413,6 +413,161 @@ TEST_CASE("a paused race goes on as if it had never stopped") {
   CHECK(paused.Screen().Clock().Time() == once.Screen().Clock().Time());
 }
 
+TEST_CASE("a race pauses in every phase while the player is away") {
+  const auto [phase, fails] = GENERATE(
+      std::pair{Phase::FLY_BY, false}, std::pair{Phase::RACE, false},
+      std::pair{Phase::RESULTS, false}, std::pair{Phase::CLOSING, false},
+      std::pair{Phase::FAILURE, true}, std::pair{Phase::GAME_OVER, true});
+  CAPTURE(static_cast<int>(phase));
+  const auto start = [phase, fails] {
+    Race race(ace::tests::StraightCourse(),
+              {
+                  .retries = phase == Phase::GAME_OVER ? 0 : 1,
+                  .power = fails ? 1.0f : 100.0f,
+              });
+    const auto isThere = [&race, phase] {
+      return race.Screen().CurrentPhase() == phase;
+    };
+    while (!isThere()) {
+      REQUIRE(race.Screen().Ticks() < 10'000);
+      // Along the wall the power soon runs out.
+      race.Tick(
+          fails ? ControlSet{Control::BUTTON, Control::LEFT}
+                : ace::tests::KeepToSide(race.Screen().PlayersCar().State()));
+    }
+    race.Hold({}, 10);
+    REQUIRE(isThere());
+    return race;
+  };
+  const auto stateOf = [](const Race& race) {
+    ace::game::Fingerprint fingerprint;
+    race.Screen().AddTo(fingerprint);
+    return fingerprint.Value();
+  };
+  Race race = start();
+  Race other = start();
+  const int ticks = race.Screen().Ticks();
+  race.Tick({Control::PAUSE});
+  CHECK(race.Screen().CurrentPhase() == Phase::PAUSE);
+  CHECK(race.Screen().Ticks() == ticks);
+  // It lasts as long as the player is away, and after that too. Nothing
+  // moves in it.
+  const auto paused = stateOf(race);
+  race.Hold({Control::PAUSE}, 500);
+  race.Hold({}, 500);
+  CHECK(race.Screen().CurrentPhase() == Phase::PAUSE);
+  CHECK(stateOf(race) == paused);
+  // Then it goes on where it was. The press itself takes a tick, in which the
+  // cars stand still.
+  race.Tick({Control::BUTTON});
+  CHECK(race.Screen().CurrentPhase() == phase);
+  CHECK(race.Screen().PlayersCar().State() ==
+        other.Screen().PlayersCar().State());
+  const int left = phase == Phase::RACE ? 20 : 10'000;
+  race.Hold({}, left);
+  other.Hold({}, left);
+  CHECK(race.End() == other.End());
+  CHECK(race.HasTaken() == other.HasTaken());
+  CHECK(race.Screen().CurrentPhase() == other.Screen().CurrentPhase());
+}
+
+TEST_CASE("the press that ends a pause does nothing else") {
+  // A gamepad's Start, which goes back in a pause and pushes the button
+  // elsewhere, or the button itself.
+  const Control first = GENERATE(Control::BACK, Control::BUTTON);
+  const auto goOn = [first](Race& race) {
+    race.Press(Control::PAUSE);
+    race.Tick({first});
+    race.Hold({Control::BUTTON}, 5);
+  };
+  SECTION("at the results") {
+    Race race(ace::tests::StraightCourse());
+    race.DriveToTheEnd();
+    race.Through(ResultStep::GOAL);
+    race.Hold({}, 20);
+    REQUIRE(race.Screen().CurrentResultStep() == ResultStep::FIGURES);
+    goOn(race);
+    CHECK(race.Screen().CurrentResultStep() == ResultStep::FIGURES);
+    // Let go, it does what it always does.
+    race.Tick();
+    race.Tick({Control::BUTTON});
+    CHECK(race.Screen().CurrentResultStep() == ResultStep::REPLAY_QUESTION);
+  }
+  SECTION("at the game over") {
+    Race race(ace::tests::StraightCourse(), {.retries = 0, .power = 1.0f});
+    race.FlyBy();
+    race.Through(Phase::RACE, {Control::BUTTON, Control::LEFT});
+    race.Through(Phase::FAILURE);
+    race.Through(EndingStep::WORD);
+    REQUIRE(race.Screen().CurrentEndingStep() == EndingStep::WAITING);
+    goOn(race);
+    CHECK(race.Screen().CurrentPhase() == Phase::GAME_OVER);
+    CHECK(race.Screen().CurrentEndingStep() == EndingStep::WAITING);
+    race.Tick();
+    race.Hold({Control::BUTTON}, 2);
+    CHECK(race.Screen().CurrentEndingStep() == EndingStep::CLOSING);
+  }
+  SECTION("but a race is pushed on at once") {
+    Race race(ace::tests::StraightCourse());
+    race.FlyBy();
+    goOn(race);
+    CHECK(race.Screen().RaceReplay().ticks.back().button);
+  }
+}
+
+TEST_CASE("a race is left from a pause without a flash of its doors") {
+  Race race(ace::tests::StraightCourse());
+  const auto height = [&race](float part) {
+    return race.Screen().DoorsAhead().At(part, {}).front().position.y;
+  };
+  // Half open, or still shut.
+  race.Hold({}, GENERATE(1, 25));
+  race.Press(Control::PAUSE);
+  race.Press(Control::RIGHT);
+  race.Tick({Control::BUTTON});
+  REQUIRE(race.Screen().CurrentPhase() == Phase::LEAVING);
+  float last = height(1.0f);
+  const float shut = Race(ace::tests::StraightCourse())
+                         .Screen()
+                         .DoorsAhead()
+                         .At(1.0f, {})
+                         .front()
+                         .position.y;
+  while (!race.IsOver()) {
+    CHECK(race.Screen().DoorsAhead().AreShown());
+    CHECK_THAT(height(0.0f), WithinAbs(last, 1.0e-4));
+    CHECK(height(1.0f) < last + 1.0e-4f);
+    last = height(1.0f);
+    race.Tick();
+  }
+  CHECK(last == shut);
+  CHECK(race.End() == Event::QUIT);
+}
+
+TEST_CASE("the times count of a finished race that is left from its pause") {
+  Race race(ace::tests::StraightCourse());
+  race.DriveToTheEnd();
+  REQUIRE(race.Screen().CurrentPhase() == Phase::RESULTS);
+  race.Press(Control::PAUSE);
+  race.Press(Control::RIGHT);
+  CHECK(!race.HasTaken());
+  race.Press(Control::BUTTON);
+  CHECK(race.HasTaken());
+  CHECK(race.Screen().CurrentPhase() == Phase::LEAVING);
+  race.Hold({}, 1000);
+  CHECK(race.End() == Event::QUIT);
+}
+
+TEST_CASE("a race that isn't finished has no times when it is left") {
+  Race race(ace::tests::StraightCourse());
+  race.FlyBy();
+  race.Press(Control::PAUSE);
+  race.Press(Control::RIGHT);
+  race.Hold({Control::BUTTON}, 1000);
+  CHECK(race.End() == Event::QUIT);
+  CHECK(!race.HasTaken());
+}
+
 TEST_CASE("Return Menu leaves the race") {
   Race race(ace::tests::RingCourse());
   race.FlyBy();

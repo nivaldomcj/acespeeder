@@ -1299,6 +1299,15 @@ TEST_CASE("flat pictures lie over the scene, and more can stand before them") {
   scene.front = {At(green, 20.0f)};
   CHECK(Near(PixelAt(renderer.Draw(scene, SIZE, SIZE), 33, 33), ORANGE));
 
+  // Or behind it, and seen through its hole.
+  scene.front = {At(green, 5.0f)};
+  scene.areFlatsOverFront = true;
+  picture = renderer.Draw(scene, SIZE, SIZE);
+  CHECK(Near(PixelAt(picture, 28, 18), {.red = 0.5f}));
+  CHECK(Near(PixelAt(picture, 18, 32), {.green = 1.0f}));
+  CHECK(Near(PixelAt(picture, 40, 18), {.green = 1.0f}));
+  scene.areFlatsOverFront = false;
+
   // Over what is in front, too.
   scene.front = {At(green, 5.0f)};
   scene.top.push_back({

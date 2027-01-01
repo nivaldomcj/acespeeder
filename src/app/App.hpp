@@ -155,8 +155,9 @@ namespace ace::app {
     // Set while iOS has the app inactive or in the background: no GPU work
     // is allowed then, and that time is not game time.
     bool inBackground = false;
-    // Set when the player comes back from there, or to a screen that was
-    // locked or asleep, in a race: it is then in its pause.
+    // Set when the player leaves the window or can't see it, or comes back
+    // from there or to a screen that was locked or asleep: a race is then in
+    // its pause, and stays there.
     bool pausesRace = false;
     bool isAwake = true;
     // Whether the last way out of the menu was the player's choice.

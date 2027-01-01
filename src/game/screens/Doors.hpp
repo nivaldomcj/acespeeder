@@ -16,10 +16,15 @@ namespace ace::game {
     // Starts the next tick, out of sight.
     void Advance();
 
+    // They stay where they are in this tick, in sight or not.
+    void Stay();
+
     // Opening or closing, so long on the screen's clock since they began to.
     // Once open they are out of sight. Original: 0x40df00 and 0x40dfd0.
     void Open(double time);
     void Close(double time);
+    // Evenly on from wherever they are, until they are shut.
+    void Shut();
 
     [[nodiscard]] bool AreShown() const;
 

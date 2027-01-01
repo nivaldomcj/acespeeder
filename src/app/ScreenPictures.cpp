@@ -325,7 +325,16 @@ namespace ace::app {
                                      const PictureFrame& frame) {
     // The app dresses the course before, to restart its clock after.
     Dress(game);
+    const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
+    const bool isPaused =
+        race != nullptr && race->CurrentPhase() == RaceScreen::Phase::PAUSE;
+    if (isPaused) {
+      // No next tick is on its way: all stands where the last one left it.
+      part = 1.0f;
+    }
     render::Scene scene = DrawModels(game, part);
+    // It can begin while the doors are shut, which would hide its words.
+    scene.areFlatsOverFront = isPaused;
     scene.aspect = frame.aspect;
     if (const game::Doors* const doors = DoorsOf(game)) {
       AddDoors(scene.front, Models(), *doors, part,
@@ -336,7 +345,6 @@ namespace ace::app {
                frame.aspect);
     }
     AddMap(scene, game, part, frame);
-    const auto* const race = std::get_if<RaceScreen>(&game.CurrentScreen());
     if (race != nullptr && race->CurrentPhase() == RaceScreen::Phase::FLY_BY) {
       // The first of these is behind the doors, as with the map.
       painter.Ready(RaceLetters(texts), frame);

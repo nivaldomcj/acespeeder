@@ -284,6 +284,8 @@ namespace ace::render {
     // Over all of those, and then what stands in front of these again.
     std::vector<FlatItem> flats;
     std::vector<SceneItem> front;
+    // Whether the flat ones are over those too.
+    bool areFlatsOverFront = false;
     // For what is lit there, if not the same.
     std::optional<Light> frontLight;
     // How many times wider than high the picture is. It is as large as it

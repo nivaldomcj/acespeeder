@@ -105,6 +105,11 @@ namespace ace::app {
     return std::holds_alternative<RaceScreen>(game.CurrentScreen());
   }
 
+  bool WaitsForFocus(const game::Game& game) {
+    return !std::holds_alternative<RaceScreen>(game.CurrentScreen()) &&
+           !game.IsLeaving();
+  }
+
   std::optional<game::Motors> Feel(const game::Game& game,
                                    game::Vibration& vibration) {
     const RaceScreen* const race = OwnRace(game);

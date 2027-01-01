@@ -190,6 +190,9 @@ namespace ace::render {
     void DrawItem(const SceneItem& item, const Scene& scene,
                   SDL_GPUCommandBuffer* commands, PassState& state,
                   bool isRushing = false);
+    // What stands in front of the flat items, in its own light.
+    void DrawFront(const Scene& scene, float aspect,
+                   SDL_GPUCommandBuffer* commands, PassState& state);
     // width and height: of the screen the item is placed on, in its units.
     void DrawTop(const Scene& scene, std::uint32_t width, std::uint32_t height,
                  SDL_GPUCommandBuffer* commands, PassState& state, bool isOver);

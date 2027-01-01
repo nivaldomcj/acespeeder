@@ -387,7 +387,7 @@ namespace ace::app {
           .size = 14.0f,
           .align = Align::CENTER,
       });
-      const bool isMarked = IsMarked(race);
+      const bool isMarked = IsMarkedAt(race.PauseTime());
       const bool isReplay = setup.mode == RaceMode::REPLAY;
       const Text usual =
           isReplay ? Text::PAUSE_CONTINUE_REPLAY : Text::PAUSE_CONTINUE_GAME;

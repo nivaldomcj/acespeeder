@@ -41,7 +41,8 @@ namespace ace::game {
       FLY_BY,
       // 20.
       RACE,
-      // 100: back was pressed.
+      // 100: back was pressed, or the player is away. Nothing moves, and it
+      // goes on where it was.
       PAUSE,
       // 110: to the menu, from the pause.
       LEAVING,
@@ -121,7 +122,7 @@ namespace ace::game {
       // results go on.
       REPLAY_SAVED,
       // The results are done with: the race's times can be kept. The race
-      // goes on closing.
+      // goes on closing, or is left.
       RESULTS_TAKEN,
       // The screen is over.
       FINISHED,
@@ -156,14 +157,16 @@ namespace ace::game {
     RaceScreen(const Course& course, const RaceSetup& setup, std::uint64_t seed,
                Replay played = {}, int view = 1);
 
-    std::optional<Event> Advance(const Course& course,
-                                 const Controls& controls);
+    std::optional<Event> Advance(const Course& course, const Controls& held);
 
-    // Since the screen started.
+    // Since the screen started, without its pauses.
     [[nodiscard]] int Ticks() const;
-    // The screen's own clock, which starts again with most phases.
+    // The screen's own clock, which starts again with most phases and stands
+    // in a pause.
     // Original: 0x455250.
     [[nodiscard]] double ScreenTime() const;
+    // The same kind of clock for the pause alone, since it began.
+    [[nodiscard]] double PauseTime() const;
     [[nodiscard]] Phase CurrentPhase() const;
     // Whether Back does something: it pauses the race, or ends the pause.
     [[nodiscard]] bool TakesBack() const;
@@ -191,7 +194,8 @@ namespace ace::game {
     // Save.
     [[nodiscard]] bool IsLeaving() const;
     [[nodiscard]] bool IsDeclining() const;
-    // Part of the way (0 to 1) from the last tick but one to the last.
+    // Part of the way (0 to 1) from the last tick but one to the last. None in
+    // a pause.
     [[nodiscard]] std::optional<Message> MessageShown(float part = 1.0f) const;
 
     // The player's first.
@@ -240,7 +244,10 @@ namespace ace::game {
     [[nodiscard]] bool IsPlayedOut() const;
     // After a race tick: the last ending that applies, if any.
     void CheckEndings(const Course& course);
-    void Pause(const Controls& controls);
+    void StartPause();
+    // No part of the picture moves in this tick.
+    void HoldPicture();
+    std::optional<Event> Pause(const Controls& controls);
     std::optional<Event> Leave();
     std::optional<Event> ShowResults(const Course& course,
                                      const Controls& controls);
@@ -290,6 +297,15 @@ namespace ace::game {
     int retries = 0;
     int ticks = 0;
     Phase phase = Phase::FLY_BY;
+    // Where a pause goes on.
+    Phase pausedPhase = Phase::FLY_BY;
+    // Whether the press that ended the pause is still held: until it is let
+    // go it does nothing else, also if a gamepad's button means something
+    // else again.
+    bool isPressSpent = false;
+    // Whether the doors weren't open when the race was left: they go on from
+    // where they are.
+    bool isBehindDoors = false;
     Failure failure = Failure::FELL_OFF;
     EndingStep endingStep = EndingStep::WORD;
     ResultStep resultStep = ResultStep::GOAL;
@@ -335,6 +351,7 @@ namespace ace::game {
     Smoke smoke;
     DamageSmoke damageSmoke;
     std::array<Rush, CARS> rushes;
+    int pauseTicks = 0;
     // Since the player picked a view.
     int viewTicks = LONG_AGO;
     Random chance;

@@ -16,6 +16,7 @@ using ace::app::GamepadUseOf;
 using ace::app::HasWayBack;
 using ace::app::KeyboardUseOf;
 using ace::app::TouchUseOf;
+using ace::app::WaitsForFocus;
 using ace::game::Control;
 using ace::game::ControlSet;
 using ace::game::Game;
@@ -158,6 +159,37 @@ TEST_CASE("there is a way back from everywhere but the start") {
   CHECK(HasWayBack(played.game));
   played.WaitFor(RaceScreen::Phase::RACE);
   CHECK(HasWayBack(played.game));
+}
+
+TEST_CASE("only a race and the way out go on without the focus") {
+  KeyedGame played;
+  // The opening.
+  CHECK(WaitsForFocus(played.game));
+  while (!played.IsInMenu()) {
+    played.Tick();
+  }
+  CHECK(WaitsForFocus(played.game));
+  SECTION("a race pauses by itself") {
+    played.GoTo(MenuScreen::Choice::PRACTICE);
+    CHECK(!WaitsForFocus(played.game));
+    played.Hold({Control::PAUSE});
+    CHECK(played.Race().CurrentPhase() == RaceScreen::Phase::PAUSE);
+    // Back with the focus, it stays so until the player goes on.
+    played.Hold({});
+    played.Tick(100);
+    CHECK(played.Race().CurrentPhase() == RaceScreen::Phase::PAUSE);
+    played.Press(Control::BUTTON);
+    CHECK(played.Race().CurrentPhase() == RaceScreen::Phase::FLY_BY);
+  }
+  SECTION("the doors shut and the game ends") {
+    played.Tick(60);
+    played.GoOnPage([&] { played.Press(Control::BUTTON); });
+    played.Press(Control::LEFT);
+    played.Tick(15);
+    played.Press(Control::BUTTON);
+    REQUIRE(played.game.IsLeaving());
+    CHECK(!WaitsForFocus(played.game));
+  }
 }
 
 TEST_CASE("fingers know which answer of the menu's question is chosen") {

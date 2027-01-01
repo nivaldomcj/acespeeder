@@ -140,3 +140,4 @@ There are no releases, so the dates say when a task was finished.
 - **11.41** (2026-12-31) A brake, with S, Down or a gamepad's left trigger; replays keep it.
 - **11.42** (2026-12-31) The player's machine smokes when it is damaged, the more the less power it has.
 - **11.43** (2027-01-01) Machines closer to each other: thrust, boost and jump of the port's own, so that each can win, and bars in the menu that say so. A replay keeps the strength it was driven with.
+- **11.44** (2027-01-01) The game pauses while another window has the focus, a race in any part of it, and stays paused until the player goes on. A pause stops all that moves, the searchlights too.

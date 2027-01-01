@@ -701,9 +701,24 @@ namespace ace::render {
       SDL_SetGPUScissor(pass, &inside);
       Smear(scene, area, commands, state);
     }
-    for (const FlatItem& item : scene.flats) {
-      DrawFlat(item, across, SCREEN_HEIGHT, commands, state, isRushing);
+    const auto drawFlats = [&] {
+      for (const FlatItem& item : scene.flats) {
+        DrawFlat(item, across, SCREEN_HEIGHT, commands, state, isRushing);
+      }
+    };
+    if (!scene.areFlatsOverFront) {
+      drawFlats();
     }
+    DrawFront(scene, aspect, commands, state);
+    if (scene.areFlatsOverFront) {
+      drawFlats();
+    }
+    DrawTop(scene, width, height, commands, state, isRushing);
+    SDL_EndGPURenderPass(pass);
+  }
+
+  void Renderer::DrawFront(const Scene& scene, float aspect,
+                           SDL_GPUCommandBuffer* commands, PassState& state) {
     if (scene.frontLight && !scene.front.empty()) {
       const ViewUniforms front =
           ViewUniformsOf(scene, aspect, *scene.frontLight);
@@ -712,8 +727,6 @@ namespace ace::render {
     for (const SceneItem& item : scene.front) {
       DrawItem(item, scene, commands, state);
     }
-    DrawTop(scene, width, height, commands, state, isRushing);
-    SDL_EndGPURenderPass(pass);
   }
 
   void Renderer::DrawTop(const Scene& scene, std::uint32_t width,

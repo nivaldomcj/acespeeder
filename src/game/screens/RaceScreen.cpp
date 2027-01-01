@@ -96,17 +96,27 @@ namespace ace::game {
     dressing = DressCourse(course, random);
   }
 
-  std::optional<RaceScreen::Event> RaceScreen::Advance(
-      const Course& course, const Controls& controls) {
-    ++ticks;
+  std::optional<RaceScreen::Event> RaceScreen::Advance(const Course& course,
+                                                       const Controls& held) {
     bumps.clear();
     sounds = {};
-    lastMessage = std::exchange(message, std::nullopt);
-    ++viewTicks;
-    if (TakesView() && IsViewPicked(controls)) {
-      viewTicks = 0;
+    // A race is driven on with what is still held.
+    isPressSpent = isPressSpent && phase != Phase::RACE &&
+                   (held.IsHeld(Control::BUTTON) || held.IsHeld(Control::BACK));
+    const Controls controls = isPressSpent ? Controls{} : held;
+    if (held.IsHeld(Control::PAUSE) && phase != Phase::PAUSE &&
+        phase != Phase::LEAVING) {
+      StartPause();
+      return std::nullopt;
     }
-    doors.Advance();
+    if (phase != Phase::PAUSE) {
+      lastMessage = std::exchange(message, std::nullopt);
+      ++viewTicks;
+      if (TakesView() && IsViewPicked(controls)) {
+        viewTicks = 0;
+      }
+      doors.Advance();
+    }
     if (isAttract && controls.IsPressed(Control::BUTTON) &&
         (phase == Phase::FLY_BY || phase == Phase::RACE ||
          phase == Phase::RESULTS)) {
@@ -123,7 +133,7 @@ namespace ace::game {
         Drive(course, controls);
         break;
       case Phase::PAUSE:
-        Pause(controls);
+        event = Pause(controls);
         break;
       case Phase::LEAVING:
         event = Leave();
@@ -141,9 +151,12 @@ namespace ace::game {
         event = ShowGameOver(course, controls);
         break;
     }
-    // Both clocks go on in every phase, the pause too, as the original's
-    // scenery does: its gates turn, its searchlights sway and its sparks
-    // fly while the cars stand still.
+    if (phase == Phase::PAUSE) {
+      // Everything waits. In the original the scenery goes on: its gates turn,
+      // its searchlights sway and its sparks fly while the cars stand still.
+      return event;
+    }
+    ++ticks;
     ++stepTicks;
     ++clockTicks;
     sparks.Advance();
@@ -208,10 +221,7 @@ namespace ace::game {
     // replay it is the player's own press, not a recorded one.
     if (controls.IsPressed(Control::BACK) ||
         (mode == RaceMode::REPLAY && controls.IsPressed(Control::BUTTON))) {
-      phase = Phase::PAUSE;
-      sounds.Start(Sound::CONFIRM);
-      StandStill();
-      camera.Stay();
+      StartPause();
       return;
     }
     ++raceTicks;
@@ -298,17 +308,41 @@ namespace ace::game {
     GoTo(Phase::RESULTS);
   }
 
-  void RaceScreen::Pause(const Controls& controls) {
+  void RaceScreen::StartPause() {
+    pausedPhase = phase;
+    phase = Phase::PAUSE;
+    pauseTicks = 0;
+    isLowOnPower = false;
+    sounds.Start(Sound::CONFIRM);
+    HoldPicture();
+  }
+
+  void RaceScreen::HoldPicture() {
     StandStill();
     camera.Stay();
+    doors.Stay();
+    lastMessage = message;
+  }
+
+  std::optional<RaceScreen::Event> RaceScreen::Pause(const Controls& controls) {
+    ++pauseTicks;
+    HoldPicture();
+    std::optional<Event> event;
     if (controls.IsPressed(Control::BUTTON) ||
         controls.IsPressed(Control::BACK)) {
       sounds.Start(Sound::CONFIRM);
       if (isLeaving) {
         phase = Phase::LEAVING;
         clockTicks = 0;
+        message.reset();
+        isBehindDoors = doors.AreShown();
+        if (pausedPhase == Phase::RESULTS) {
+          // The race is finished, so its times count.
+          event = Event::RESULTS_TAKEN;
+        }
       } else {
-        phase = Phase::RACE;
+        phase = pausedPhase;
+        isPressSpent = true;
       }
     }
     if (controls.IsPressed(Control::RIGHT)) {
@@ -319,6 +353,7 @@ namespace ace::game {
       sounds.Start(Sound::CURSOR);
       isLeaving = !isLeaving;
     }
+    return event;
   }
 
   std::optional<RaceScreen::Event> RaceScreen::Leave() {
@@ -327,9 +362,16 @@ namespace ace::game {
     StandStill();
     camera.ShowPowerDown(cars.front().State(), clockTicks);
     const double time = ScreenTimeAt(clockTicks);
-    CloseDoors(time, DOORS_FROM);
-    if (time > LENGTH) {
-      return Event::QUIT;
+    if (isBehindDoors) {
+      doors.Shut();
+    } else {
+      CloseDoors(time, DOORS_FROM);
+    }
+    if (time > (isBehindDoors ? LENGTH - DOORS_FROM : LENGTH)) {
+      // With its last race finished, a stage has its rank.
+      const bool isStageDone = isLastCourse && (pausedPhase == Phase::RESULTS ||
+                                                pausedPhase == Phase::CLOSING);
+      return isStageDone ? Event::FINISHED : Event::QUIT;
     }
     return std::nullopt;
   }
@@ -709,6 +751,10 @@ namespace ace::game {
     return ScreenTimeAt(clockTicks);
   }
 
+  double RaceScreen::PauseTime() const {
+    return ScreenTimeAt(pauseTicks);
+  }
+
   bool RaceScreen::TakesBack() const {
     return phase == Phase::RACE || phase == Phase::PAUSE;
   }
@@ -782,6 +828,9 @@ namespace ace::game {
 
   std::optional<RaceScreen::Message> RaceScreen::MessageShown(
       float part) const {
+    if (phase == Phase::PAUSE) {
+      return std::nullopt;
+    }
     std::optional<Message> shown = message;
     if (shown && lastMessage && shown->word == lastMessage->word) {
       shown->progress = lastMessage->progress +
@@ -905,6 +954,9 @@ namespace ace::game {
     fingerprint.Add(retries);
     fingerprint.Add(ticks);
     fingerprint.Add(static_cast<int>(phase));
+    fingerprint.Add(static_cast<int>(pausedPhase));
+    fingerprint.Add(isPressSpent);
+    fingerprint.Add(isBehindDoors);
     fingerprint.Add(static_cast<int>(failure));
     fingerprint.Add(static_cast<int>(endingStep));
     fingerprint.Add(static_cast<int>(resultStep));

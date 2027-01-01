@@ -37,7 +37,7 @@ The menu opens on the race you picked last, also after a new start. Enter skips 
 
 ### In a race
 
-A race starts with the fly-by, about 9 seconds in which you can only pick the camera. Then you can push and steer. Esc pauses, in a replay too.
+A race starts with the fly-by, about 9 seconds in which you can only pick the camera. Then you can push and steer. Esc pauses, in a replay too. In a pause everything stands still.
 
 The brake slows the machine down faster than letting go of the button does, also while you still hold it, but never drives it backwards. On a gamepad Down brakes only while you don't steer, so that a thumb that sinks a little in a bend doesn't; the left trigger always does. There is no brake by touch.
 
@@ -123,7 +123,7 @@ A phone or tablet doesn't have the first three rows.
 
 Alt and Enter, or F11, go into fullscreen and back, and so do a Mac's own ways. The game starts as it was last left.
 
-While the window can't be seen at all, the game and its sound wait. On Windows that is while it is minimized, or the screen is locked or asleep; on Linux a minimized game can play on for three seconds. While another window has the focus, the game plays on without a sound. When you come back to a PC with Windows or Linux that was locked or asleep, a race is in its pause.
+The game pauses while another window has the focus, while its own can't be seen, and while a PC with Windows or Linux is locked or asleep. A race goes into its pause then, also in the fly-by and at the results, and stays there when you come back, until you go on. In the menus, which have no pause, everything stands still until you are back.
 
 ## Stages and machines
 

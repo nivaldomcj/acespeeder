@@ -27,6 +27,9 @@ namespace ace::game {
     VIEW_4,
     // Slows down in a race. Not one of the original's.
     BRAKE,
+    // Pauses a race, whatever it is going through, and never ends a pause. No
+    // key has it: it is for when the player is away. Not one of the original's.
+    PAUSE,
     COUNT,
   };
 
