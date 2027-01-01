@@ -751,16 +751,16 @@ TEST_CASE("a number beside each of a machine's bars says how long it is") {
   Menu menu;
   menu.Press(Control::BUTTON);
   menu.Press(Control::BUTTON);
-  // The speed, the steering and the jump of each, in the original's order.
+  // The speed, the steering and the jump of each, in the menu's order.
   for (const auto& numbers : std::vector<std::array<std::string, 3>>{
-           {"80", "70", "70"},
-           {"40", "90", "40"},
-           {"60", "60", "80"},
-           {"100", "30", "60"},
-           {"30", "100", "90"},
-           {"70", "80", "30"},
-           {"50", "50", "50"},
-           {"90", "40", "100"},
+           {"86", "70", "80"},
+           {"80", "90", "70"},
+           {"74", "60", "100"},
+           {"100", "30", "70"},
+           {"70", "100", "100"},
+           {"90", "80", "70"},
+           {"82", "50", "90"},
+           {"86", "40", "90"},
        }) {
     CAPTURE(menu.Screen().Setup().machine);
     const Overlay now = menu.Now();

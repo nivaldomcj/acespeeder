@@ -1,6 +1,7 @@
 #include "game/Game.hpp"
 #include "game/GamePlayer.hpp"
 #include "game/MadeCourse.hpp"
+#include "game/car/Machines.hpp"
 #include "game/player/Quality.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -617,7 +618,7 @@ TEST_CASE("Practice and Replay go back to the menu, however they end") {
   CHECK(player.IsOn<MenuScreen>());
 }
 
-TEST_CASE("the player's machine steers as its number says, the others don't") {
+TEST_CASE("the player's machine has its own steering and strength, only it") {
   const Choice choice = GENERATE(Choice::RACING, Choice::PRACTICE);
   // The one that steers the least and the one that steers the best.
   const auto [machine, percent] = GENERATE(std::pair{3, 75}, std::pair{4, 125});
@@ -629,24 +630,36 @@ TEST_CASE("the player's machine steers as its number says, the others don't") {
   player.FlyBy();
   const auto& cars = player.Race().Cars();
   CHECK(cars.front().State().steeringPercent == percent);
+  const ace::game::MachineStrength strength = ace::game::StrengthOf(machine);
+  CHECK(cars.front().State().strength == strength);
   for (std::size_t other = 1; other < cars.size(); ++other) {
     CHECK(cars.at(other).State().steeringPercent ==
           ace::game::ORIGINAL_STEERING);
+    CHECK_FALSE(cars.at(other).State().strength);
   }
-  // The settings keep the pick, not how it steers.
+  // The settings keep the pick, not how it drives.
   CHECK(player.Played().Picked().steeringPercent ==
         ace::game::ORIGINAL_STEERING);
   if (choice == Choice::PRACTICE) {
     player.FinishRace();
     CHECK(player.Played().KeptReplay().steeringPercent == percent);
+    CHECK(player.Played().KeptReplay().strength == strength);
   }
 }
 
-TEST_CASE("a replay steers as it was driven, whatever its machine does now") {
+TEST_CASE("a replay drives as it was driven, whatever its machine does now") {
   const int percent = GENERATE(ace::game::ORIGINAL_STEERING, 90);
   Player player;
   Replay replay = ace::tests::DrivenOn(ace::tests::StraightCourse(), 3);
   replay.steeringPercent = percent;
+  // The original's own say nothing of a strength, and get none from the menu.
+  const auto strength = GENERATE(std::optional<ace::game::MachineStrength>{},
+                                 std::optional(ace::game::MachineStrength{
+                                     .topThrust = 2.8f,
+                                     .boost = 9.0f,
+                                     .jump = 4.5f,
+                                 }));
+  replay.strength = strength;
   player.Bring(replay);
   player.StartRace(Choice::REPLAY);
   // Not what the machine does that the menu stood on.
@@ -654,6 +667,12 @@ TEST_CASE("a replay steers as it was driven, whatever its machine does now") {
   CHECK(player.Played().Setup().steeringPercent == percent);
   player.FlyBy();
   CHECK(player.Race().PlayersCar().State().steeringPercent == percent);
+  CHECK(player.Played().Setup().strength == strength);
+  const auto& cars = player.Race().Cars();
+  CHECK(cars.front().State().strength == strength);
+  for (std::size_t other = 1; other < cars.size(); ++other) {
+    CHECK_FALSE(cars.at(other).State().strength);
+  }
 }
 
 TEST_CASE("Practice keeps the best times, and a replay doesn't") {

@@ -262,6 +262,8 @@ namespace ace::tests {
                        game::Replay replay = game.KeptReplay();
                        if (number != game.KeptReplayCourse()) {
                          replay.machine = OTHER_MACHINE;
+                         // As strong as the original's.
+                         replay.strength.reset();
                        }
                        return std::optional(replay);
                      });

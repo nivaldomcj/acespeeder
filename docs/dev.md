@@ -247,7 +247,7 @@ The procedures that agents follow come from a skill kit, the public repository `
 
 - The feel list, how each item was measured in the original and its tolerance are in `docs/original.md`, "Feel".
 - `build/dev/ace_game_tests "[feel]"` measures the port the same way (`tests/game/FeelTest.cpp`); a row out of tolerance says OUT. The cameras in motion, the menu's pages and the steps of the results are in the tests it names at its top: run the whole of `ace_game_tests`. `scripts/dev/compare-builds.sh` runs it on the other builds.
-- The list and all references are about the original's steering, which a car or a race that is set up without `Game` has too. `Game` gives the player's machine its own (`src/game/car/Machines.cpp`), in percent of that.
+- The list and all references are about the original's machines, whose steering, thrust, boost and jump a car or a race that is set up without `Game` has too. `Game` gives the player's machine its own (`src/game/car/Machines.cpp`): the steering in percent of the original's, the strength in its units.
 
 ### simulation-tests
 

@@ -96,7 +96,7 @@ namespace {
   Script Finish() {
     Script race;
     race.Wait(FLY_BY - 3).Hold({Control::BUTTON}, 40);
-    Zigzag(race, 6);
+    Zigzag(race, 4);
     race.Hold({Control::BUTTON}, 100);
     PressOn(race, 1500);
     return race;
@@ -207,20 +207,20 @@ namespace {
   Script EveryScreen() {
     Script script = ToPractice({});
     Add(script, Practice(), 477);
-    Add(script, Watch(), 1061);
+    Add(script, Watch(), 1048);
     script.Append(Settings());
     script.Wait(3520);
     // Each machine jumps in a way of its own, and this one falls.
     Add(script, Pick{.mode = Choice::RACING, .machine = 2}, AFTER_REPLAY);
-    Add(script, Finish(), 507);
+    Add(script, Finish(), 475);
     Add(script, FallOff(), 375);
     Add(script, FallOff(), 375);
-    Add(script, Finish(), 507);
+    Add(script, Finish(), 475);
     Add(script, Lapped(), 754);
-    Add(script, Finish(), 487);
-    Add(script, Finish(), 487);
+    Add(script, Finish(), 495);
+    Add(script, Finish(), 495);
     // With the stage's Congratulation.
-    Add(script, Finish(), 801);
+    Add(script, Finish(), 809);
     // The rank, and the menu after it.
     return script.Wait(400);
   }
@@ -252,7 +252,7 @@ namespace {
 // every build must give this number.
 TEST_CASE("a played game goes the same way on every platform") {
   const ace::tests::Played played = Play(EveryScreen(), Straight, TICK_LENGTH);
-  CHECK(played.fingerprint == 0x6624AD5F297899CFU);
+  CHECK(played.fingerprint == 0xFDA0BD57558C4326U);
   // All but the way out.
   CHECK(played.screens == std::set<std::size_t>{0, 1, 2, 3, 4});
   CHECK(played.zones ==

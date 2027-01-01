@@ -15,6 +15,7 @@ using ace::assets::DataError;
 using ace::assets::ReadReplay;
 using ace::assets::WriteReplay;
 using ace::game::CarInput;
+using ace::game::MachineStrength;
 using ace::game::Replay;
 
 TEST_CASE("a replay is a machine, a time and runs of inputs") {
@@ -103,6 +104,37 @@ TEST_CASE("a replay says how the machine steered, if not as the original's") {
   replay.steeringPercent = ace::game::ORIGINAL_STEERING;
   CHECK(WriteReplay(replay) == "4\n0.033000\n1\n21\n");
   CHECK(ReadReplay("4\n0.033000\n1\n21\n", "made.dat") == replay);
+}
+
+TEST_CASE("a replay says how strong the machine was, if not the original's") {
+  Replay replay{
+      .machine = 4,
+      .seconds = 0.033,
+      .strength = MachineStrength{.topThrust = 2.8f, .boost = 10, .jump = 3.5f},
+      .ticks = {{.left = true}, {.left = true}},
+  };
+  CHECK(WriteReplay(replay) == "4\n0.033000\n1\n21\nstrength 2.8 10 3.5\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
+  // Between the other two lines.
+  replay.steeringPercent = 125;
+  replay.ticks.front().brake = true;
+  CHECK(WriteReplay(replay) ==
+        "4\n0.033000\n1\n21\nsteering 125\nstrength 2.8 10 3.5\n"
+        "brakes 0 1\n");
+  CHECK(ReadReplay(WriteReplay(replay), "made.dat") == replay);
+}
+
+TEST_CASE("a replay of a machine that can't be is refused") {
+  const std::string line = GENERATE(
+      "strength", "strength ", "strength 2.8 10", "strength 2.8 10 5 1",
+      "strength2.8 10 5", "strength 0 10 5", "strength -1 10 5",
+      "strength 11 10 5", "strength 2.8 -1 5", "strength 2.8 101 5",
+      "strength 2.8 10 -1", "strength 2.8 10 101", "strength nan 10 5",
+      "strength 2.8 nan 5", "strength 2.8 10 inf", "strength a b c",
+      "strength 2.8 10 5\nstrength 2.8 10 5",
+      "strength 2.8 10 5\nsteering 125");
+  CAPTURE(line);
+  CHECK_THROWS(ReadReplay("4\n0.033000\n1\n21\n" + line + "\n", "made.dat"));
 }
 
 TEST_CASE("a replay says when the machine braked, if it did") {

@@ -131,7 +131,7 @@ Racing runs the six courses of a stage in a row. Finish them all and the next st
 
 The first four machines are yours from the start; finishing Stage 1, 2, 3 and 4 opens the fifth, sixth, seventh and eighth. Replays show any machine.
 
-Where you pick a machine, bars show its speed, steering and jump out of 100, as the original rates them. Machines with numbers close to each other can be the same: there are four top speeds, the highest 18 % above the lowest, and three strengths of jump. The steering is the port's own: in the original the bar is only shown and all eight steer the same. Here the fourth machine turns a quarter less sharply than there and the fifth a quarter more, with the others in between. A replay shows the steering it was driven with, so the ones that came with the game look as they always did.
+Where you pick a machine, bars show its speed, steering and jump out of 100. What they stand for is the port's own. In the original the strongest machine takes a sixth less time for a race than the weakest, and all eight steer the same; here every machine can win. The top speeds are close, the highest 5 % above the lowest. A machine with a long JUMP bar gets more out of a jump and, as a rule, out of a boost pad. The fourth machine turns a quarter less sharply than all do in the original and the fifth a quarter more, with the others in between. The other machines in a race drive as they always did. A replay shows the machine as it was when the race was driven, so the ones that came with the game look as they always did.
 
 If the game was built with AceSpeeder! Remix too, its stages, Remix 1 to 3 with four courses each, follow Stage 6. The first opens when you have finished that one.
 

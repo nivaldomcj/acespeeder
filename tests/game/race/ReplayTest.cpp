@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -278,15 +279,22 @@ TEST_CASE("races driven on the game's own courses play back the same") {
     INFO("course " << number.Index());
     const int steering =
         STEERINGS.at(static_cast<std::size_t>(stage) % STEERINGS.size());
+    // Every other one with a strength of its own.
+    std::optional<ace::game::MachineStrength> strength;
+    if (stage % 2 == 1) {
+      strength = {.topThrust = 2.95f, .boost = 9.0f, .jump = 4.5f};
+    }
     const Run driven = Watch(course,
                              {
                                  .mode = RaceMode::PRACTICE,
                                  .machine = stage,
                                  .steeringPercent = steering,
+                                 .strength = strength,
                              },
                              Scout(course));
     REQUIRE(driven.end == Phase::RESULTS);
     CHECK(driven.replay.steeringPercent == steering);
+    CHECK(driven.replay.strength == strength);
     // By way of its file.
     const Replay kept = ace::assets::ReadReplay(
         ace::assets::WriteReplay(driven.replay), "made.dat");

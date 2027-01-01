@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/course/RaceSetup.hpp"
+
 namespace ace::game {
 
   // What the menu says of a machine, each out of 100.
@@ -10,6 +12,10 @@ namespace ace::game {
   };
 
   MachineRatings RatingsOf(int machine);
+
+  // How strong a machine is in the player's hands (RaceSetup::strength). In the
+  // original the strongest takes a sixth less time than the weakest.
+  MachineStrength StrengthOf(int machine);
 
   // How sharply a machine turns in the player's hands, in percent of the
   // original's (RaceSetup::steeringPercent). The original only shows its

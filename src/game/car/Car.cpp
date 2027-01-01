@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 
 namespace ace::game {
 
@@ -19,8 +20,10 @@ namespace ace::game {
         2.85f, 2.55f, 2.7f, 3.0f, 2.55f, 2.85f, 2.7f, 3.0f,
     };
 
-    float TopThrust(int machine) {
-      return TOP_THRUSTS.at(static_cast<std::size_t>(machine));
+    float TopThrust(const CarState& car) {
+      return car.strength
+                 ? car.strength->topThrust
+                 : TOP_THRUSTS.at(static_cast<std::size_t>(car.machine));
     }
 
     // World units a tick for each unit of velocity, and of thrust.
@@ -113,20 +116,23 @@ namespace ace::game {
     return Bump{.toOther = toOther, .distance = distance, .push = push};
   }
 
-  void Car::TakeWheel(int machine, int steeringPercent) {
+  void Car::TakeWheel(int machine, int steeringPercent,
+                      const std::optional<MachineStrength>& strength) {
     state.machine = machine;
     state.steeringPercent = steeringPercent;
+    state.strength = strength;
     state.drivesItself = false;
   }
 
   void Car::LetGo() {
     state.machine = 0;
     state.steeringPercent = ORIGINAL_STEERING;
+    state.strength.reset();
     state.drivesItself = true;
   }
 
   float Car::Push() const {
-    return state.thrust / TopThrust(state.machine);
+    return state.thrust / TopThrust(state);
   }
 
   void Car::ThrustAndSteer(const CarInput& input) {
@@ -142,13 +148,13 @@ namespace ace::game {
     // Letting go doesn't cap it: the flying start's thrust can be higher
     // than the machine's own.
     if (state.drivesItself) {
-      state.thrust = TopThrust(SELF_DRIVING_MACHINE);
+      state.thrust = TOP_THRUSTS.at(SELF_DRIVING_MACHINE);
     } else if (input.brake) {
       state.thrust =
           std::max(static_cast<float>(state.thrust - BRAKE_CHANGE), 0.0f);
     } else if (input.button) {
       state.thrust = std::min(static_cast<float>(state.thrust + THRUST_CHANGE),
-                              TopThrust(state.machine));
+                              TopThrust(state));
     } else {
       state.thrust =
           std::max(static_cast<float>(state.thrust - THRUST_CHANGE), 0.0f);

@@ -7,6 +7,7 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 namespace ace::game {
 
@@ -21,6 +22,22 @@ namespace ace::game {
   // How sharply a machine turns, in percent of the original's, which all turn
   // alike.
   constexpr int ORIGINAL_STEERING = 100;
+
+  // How strong a machine is, where that isn't the original's.
+  struct MachineStrength {
+    float topThrust = 0.0f;
+    // What a boost pad and a jump add to its velocity in each tick.
+    float boost = 0.0f;
+    float jump = 0.0f;
+
+    void AddTo(Fingerprint& fingerprint) const {
+      fingerprint.Add(topThrust);
+      fingerprint.Add(boost);
+      fingerprint.Add(jump);
+    }
+
+    bool operator==(const MachineStrength&) const = default;
+  };
 
   // Which course; both count from 0.
   struct CourseNumber {
@@ -68,6 +85,8 @@ namespace ace::game {
     int machine = 0;
     // How sharply it turns in the player's hands, or in the replay's.
     int steeringPercent = ORIGINAL_STEERING;
+    // How strong it is there; without it, as strong as the original's.
+    std::optional<MachineStrength> strength;
     // A replay that the attract mode shows, not one the player picked.
     bool isAttract = false;
     // Only Racing uses these two up.
@@ -82,6 +101,9 @@ namespace ace::game {
       fingerprint.Add(course.Index());
       fingerprint.Add(machine);
       fingerprint.Add(steeringPercent);
+      if (strength) {
+        strength->AddTo(fingerprint);
+      }
       fingerprint.Add(isAttract);
       fingerprint.Add(retries);
       fingerprint.Add(power);

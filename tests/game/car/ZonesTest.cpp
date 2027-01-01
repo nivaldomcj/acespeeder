@@ -3,6 +3,7 @@
 #include "game/MadeCourse.hpp"
 #include "game/car/Car.hpp"
 #include "game/car/Walls.hpp"
+#include "game/car/Zones.hpp"
 #include "game/course/Road.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -99,6 +100,33 @@ TEST_CASE("a boost pad pushes for 8 ticks after the car has left it") {
   // One in every tick inside but the first, and 8 more.
   CHECK(pushes == ticksInside - 1 + 8);
   CHECK(!car.State().zone.isActive);
+}
+
+TEST_CASE("a pad and a jump push a machine as its own strength says") {
+  ace::game::CarState car{
+      .machine = 1,
+      .strength =
+          ace::game::MachineStrength{
+              .topThrust = 2.8f,
+              .boost = 9.0f,
+              .jump = 4.5f,
+          },
+      .zone = {.isActive = true, .age = 0},
+  };
+  SECTION("a boost pad") {
+    ace::game::PushByZone(car);
+    CHECK(car.velocity == ace::math::Vector3{.z = 9.0f});
+  }
+  SECTION("a jump") {
+    car.zone.kind = ZoneKind::JUMP;
+    ace::game::PushByZone(car);
+    CHECK(car.velocity == ace::math::Vector3{.y = 4.5f, .z = 4.5f});
+  }
+  SECTION("without one, as the original's") {
+    car.strength.reset();
+    ace::game::PushByZone(car);
+    CHECK(car.velocity == ace::math::Vector3{.z = 6.0f});
+  }
 }
 
 TEST_CASE("a zone works only close to the ground and between its sides") {

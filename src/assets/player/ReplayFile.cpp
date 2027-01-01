@@ -26,8 +26,10 @@ namespace ace::assets {
     constexpr int RUN = 10;
 
     // The lines after the runs, where the original no longer reads. The
-    // first has a number in percent.
+    // first has a number in percent, the second the machine's top thrust, its
+    // boost and its jump.
     constexpr std::string_view STEERING = "steering ";
+    constexpr std::string_view STRENGTH = "strength ";
     // Ticks without the brake and ticks with it, in turn, up to the last one
     // with it.
     constexpr std::string_view BRAKES = "brakes ";
@@ -55,6 +57,32 @@ namespace ace::assets {
         lines.Fail("no car steers like this");
       }
       return percent;
+    }
+
+    // The strength in its line.
+    game::MachineStrength ToStrength(const TextLines& lines) {
+      // Far past what any machine has; no machine drives without a thrust.
+      constexpr float LEAST_THRUST = 0.1f;
+      constexpr float MOST_THRUST = 10.0f;
+      constexpr float MOST_PUSH = 100.0f;
+      const std::vector<std::string_view> words = lines.Words();
+      if (words.size() != 4) {
+        lines.Fail("not a machine's strength");
+      }
+      const game::MachineStrength strength{
+          .topThrust = lines.ToFloat(words.at(1)),
+          .boost = lines.ToFloat(words.at(2)),
+          .jump = lines.ToFloat(words.at(3)),
+      };
+      const auto isWithin = [](float value, float least, float most) {
+        return value >= least && value <= most;
+      };
+      if (!isWithin(strength.topThrust, LEAST_THRUST, MOST_THRUST) ||
+          !isWithin(strength.boost, 0.0f, MOST_PUSH) ||
+          !isWithin(strength.jump, 0.0f, MOST_PUSH)) {
+        lines.Fail("no machine is as strong as this");
+      }
+      return strength;
     }
 
     // Puts the brake, from its line, into the ticks.
@@ -135,13 +163,18 @@ namespace ace::assets {
       replay.steeringPercent = ToSteering(lines);
       hasMore = lines.Next();
     }
+    const bool hasStrength = hasMore && lines.Line().starts_with(STRENGTH);
+    if (hasStrength) {
+      replay.strength = ToStrength(lines);
+      hasMore = lines.Next();
+    }
     const bool hasBrakes = hasMore && lines.Line().starts_with(BRAKES);
     if (hasBrakes) {
       Brake(lines, replay.ticks);
       hasMore = lines.Next();
     }
     if (hasMore) {
-      lines.Fail(hasSteering || hasBrakes
+      lines.Fail(hasSteering || hasStrength || hasBrakes
                      ? "there is more than a replay in the file"
                      : "there are more runs than the file says");
     }
@@ -173,6 +206,10 @@ namespace ace::assets {
     if (replay.steeringPercent != game::ORIGINAL_STEERING) {
       std::format_to(std::back_inserter(text), "{}{}\n", STEERING,
                      replay.steeringPercent);
+    }
+    if (const auto& strength = replay.strength) {
+      std::format_to(std::back_inserter(text), "{}{} {} {}\n", STRENGTH,
+                     strength->topThrust, strength->boost, strength->jump);
     }
     if (const std::string brakes = ToBrakes(replay.ticks); !brakes.empty()) {
       std::format_to(std::back_inserter(text), "{}{}\n", BRAKES, Trim(brakes));

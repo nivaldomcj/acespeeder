@@ -6,6 +6,8 @@
 #include "game/course/Road.hpp"
 #include "math/space/Pose.hpp"
 
+#include <optional>
+
 namespace ace::game {
 
   // Long ago, for what counts the ticks since something happened.
@@ -46,6 +48,9 @@ namespace ace::game {
     float steering = 0.0f;
     // How sharply that turns it. A car that drives itself has the original's.
     int steeringPercent = ORIGINAL_STEERING;
+    // Without it the machine is as strong as the original's, and so is every
+    // car that drives itself.
+    std::optional<MachineStrength> strength;
     // Not yet fallen off.
     bool isOnCourse = true;
     // Between the road's walls, or over where they would be.

@@ -213,6 +213,28 @@ TEST_CASE("the player takes the wheel of a car that drives itself") {
   CHECK(car.State().thrust == 0.0f);
 }
 
+TEST_CASE("a car is as strong as it is told while the player has the wheel") {
+  const Course course = ace::tests::StraightCourse();
+  const ace::game::MachineStrength strength{
+      .topThrust = 2.8f,
+      .boost = 9.0f,
+      .jump = 4.5f,
+  };
+  Car car(course, 0.0f, 7, FULL_POWER);
+  car.TakeWheel(1, 100, strength);
+  CHECK(car.State().strength == strength);
+  for (int tick = 0; tick < 60; ++tick) {
+    car.Advance(course, {.button = true});
+  }
+  CHECK(car.State().thrust == 2.8f);
+  CHECK(car.Push() == 1.0f);
+  // Like any other that drives itself, once the race is over.
+  car.LetGo();
+  CHECK_FALSE(car.State().strength);
+  car.Advance(course, {});
+  CHECK(car.State().thrust == 3.0f);
+}
+
 TEST_CASE("the brake takes the thrust away, down to nothing") {
   const Course course = ace::tests::StraightCourse();
   const bool isPushing = GENERATE(false, true);
